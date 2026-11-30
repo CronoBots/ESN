@@ -5387,3 +5387,27 @@ button.meet-nav-btn:active {
   font-size: 14px;
   line-height: 1.45;
 }
+
+/* Texte d'aide replié sous une carte (« Comment se fait la sélection ? ») */
+.foot-details {
+  margin: 6px 0;
+}
+
+.foot-details summary {
+  color: var(--brand-blue);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.foot-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.foot-details summary::after {
+  content: ' ›';
+}
+
+.foot-details[open] summary {
+  margin-bottom: 4px;
+}
