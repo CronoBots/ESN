@@ -1,6 +1,7 @@
 import type { Course, NationalRank, Stroke } from '../store/types';
 import { tokenize } from './swimrankings';
 import { isValidEvent } from './events';
+import { seasonOf, seasonShort, todayISO } from './dates';
 
 /**
  * Classements nationaux (swimrankings.net) des nageurs du club : relevés dans le navigateur de
@@ -67,15 +68,21 @@ export function ranksFor(rankings: NationalRank[] | undefined, swimmerId: string
   return sortRanks((rankings ?? []).filter((r) => r.swimmerId === swimmerId && r.course === course && r.distance === distance && r.stroke === stroke));
 }
 
-/** « 12e en Belgique » : le meilleur rang de la saison la plus récente, pour une ligne de liste. */
-export function latestRankText(list: NationalRank[]): string | null {
+/**
+ * « 12e en Belgique · 12 ans » : le meilleur rang de la saison la plus récente, pour une ligne de liste ;
+ * la saison n'est écrite que si ce n'est pas la saison en cours (« · saison 2025/26 », « · 2025 » en grand bassin).
+ */
+export function latestRankText(list: NationalRank[], today = todayISO()): string | null {
   const r = list[0];
   if (!r) return null;
-  return `${rankLabel(r.rank)} ${/belg/i.test(r.label) ? 'en Belgique' : 'au classement'} (${rankCategory(r.label)}, ${r.season})`;
+  const current = r.season === seasonOf(today) || r.season === today.slice(0, 4);
+  const when = current ? '' : /^\d{4}$/.test(r.season) ? ` · ${r.season}` : ` · saison ${seasonShort(r.season)}`;
+  return `${rankLabel(r.rank)} ${/belg/i.test(r.label) ? 'en Belgique' : 'au classement'} · ${rankCategory(r.label)}${when}`;
 }
 
-/** Catégorie d'un classement, sans le pays : « 12 ans », « Cat. générale », « 19 ans et plus ». */
+/** Catégorie d'un classement, sans le pays : « 12 ans », « tous âges » (« Cat. générale »), « 19 ans et plus ». */
 export function rankCategory(label: string): string {
   const i = label.indexOf('·');
-  return (i >= 0 ? label.slice(i + 1) : label).trim();
+  const c = (i >= 0 ? label.slice(i + 1) : label).trim();
+  return /^cat(\.|égorie)?\s*générale$/i.test(c) ? 'tous âges' : c;
 }

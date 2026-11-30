@@ -11,7 +11,7 @@ import { todayISO, swimDate, addDays } from '../lib/dates';
 import { formatTime } from '../lib/time';
 import type { Course, Gender } from '../store/types';
 
-/** Onglet Records, côté club : records et classements de l'ESN, et les records du club battus cette année. */
+/** Onglet Records, côté club : records et classements de l'ESN, et les records du club battus ces 12 derniers mois. */
 export function ClubRecordsHub() {
   const data = useData();
   // Records du club (tous âges, puis par âge) établis ces 12 derniers mois et toujours en vigueur ;
@@ -22,8 +22,8 @@ export function ClubRecordsHub() {
     if (data.officialRecords)
       return officialRecordsBeaten(data.officialRecords, data.swims, data.swimmers, since)
         .slice(0, 15)
-        .map((r) => ({ ...r, band: r.section.label }));
-    const out = new Map<string, ClubRecord & { band: string }>();
+        .map((r) => ({ ...r, band: r.section.label, previousCs: r.previous?.timeCs }));
+    const out = new Map<string, ClubRecord & { band: string; previousCs?: number }>();
     for (const band of AGE_BANDS.filter((b) => b.id !== 'masters'))
       for (const course of ['SCM', 'LCM'] as Course[])
         for (const gender of ['F', 'M'] as Gender[])
@@ -42,9 +42,9 @@ export function ClubRecordsHub() {
         </div>
       </Section>
       {recent.length > 0 && (
-        <Section title="Records du club battus cette année">
+        <Section title="Nouveaux records du club">
           <div className="list">
-            {recent.map(({ swim, swimmer, band }) => (
+            {recent.map(({ swim, swimmer, band, previousCs }) => (
               <button key={swim.id} className="row" onClick={() => navigate(`/swim/${swim.id}`)}>
                 <StrokeTag stroke={swim.stroke} distance={swim.distance} size={36} />
                 <div className="row-body">
@@ -52,6 +52,12 @@ export function ClubRecordsHub() {
                   <div className="row-sub">
                     {eventLabel(swim.distance, swim.stroke)} {courseLabel(swim.course)} · {band} · {swimDate(swim)}
                   </div>
+                  {previousCs != null && swim.timeCs != null && previousCs > swim.timeCs && (
+                    <div className="row-sub">
+                      Ancien record <span className="tnum">{formatTime(previousCs)}</span> ·{' '}
+                      <span className="good tnum">−{formatTime(previousCs - swim.timeCs)}</span>
+                    </div>
+                  )}
                 </div>
                 <span className="row-end">
                   <b className="tnum">{formatTime(swim.timeCs)}</b>
@@ -62,7 +68,7 @@ export function ClubRecordsHub() {
           </div>
           <div className="section-foot">
             {data.officialRecords
-              ? `Records de la liste officielle du club (au ${data.officialRecords.asOf.split('-').reverse().join('/')}) battus ces 12 derniers mois, tous bassins.`
+              ? `Records de la liste officielle du club (arrêtée au ${data.officialRecords.asOf.split('-').reverse().join('/')}) battus ces 12 derniers mois, en petit ou en grand bassin.`
               : 'Records du club (tous âges et par âge) encore en vigueur, établis ces 12 derniers mois.'}
           </div>
         </Section>

@@ -116,17 +116,20 @@ export function SwimDetail({ id }: { id: string }) {
             </div>
           )}
           {t != null && swim.status === 'OK' && (
-            <div className="tiles three" style={{ marginTop: 18, textAlign: 'left' }}>
+            // Allure : aux 100 m au-delà du 100 m, aux 50 m sur un 100 m, rien sur un 50 m (ce serait le temps)
+            <div className={`tiles${swim.distance > 50 ? ' three' : ''}`} style={{ marginTop: 18, textAlign: 'left' }}>
               <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
                 <div className="tile-label">Points</div>
                 <div className="tile-value">{pts ?? '—'}</div>
                 <div className="tile-sub">{swim.points != null ? 'officiels' : 'estimés'}</div>
               </div>
-              <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
-                <div className="tile-label">Allure</div>
-                <div className="tile-value tnum">{formatTime(pacePer100(t, swim.distance))}</div>
-                <div className="tile-sub">aux 100 m</div>
-              </div>
+              {swim.distance > 50 && (
+                <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
+                  <div className="tile-label">Allure</div>
+                  <div className="tile-value tnum">{formatTime(swim.distance > 100 ? pacePer100(t, swim.distance) : Math.round(t / 2))}</div>
+                  <div className="tile-sub">{swim.distance > 100 ? 'aux 100 m' : 'aux 50 m'}</div>
+                </div>
+              )}
               <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
                 <div className="tile-label">Vitesse</div>
                 <div className="tile-value tnum">{speed(t, swim.distance).toLocaleString('fr-BE', { maximumFractionDigits: 2 })}</div>

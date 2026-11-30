@@ -189,13 +189,13 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
   const [view, setView] = useState<'overall' | 'category'>('overall');
   useEffect(() => {
     let alive = true;
-    loadEventSheet(meet.liveId!, ev.no!, live, settled)
+    loadEventSheet(meet.liveId!, ev.no!, live, settled, ev.round)
       .then((s) => alive && setSheet(s))
       .catch(() => alive && setSheet(null));
     return () => {
       alive = false;
     };
-  }, [meet.liveId, ev.no, live, settled]);
+  }, [meet.liveId, ev.no, ev.round, live, settled]);
   if (sheet === undefined) return <div className="section-foot center">Chargement…</div>;
   if (!sheet || (!sheet.results.length && !sheet.heats.length))
     return <div className="section-foot center">Pas encore de séries ni de classement publiés pour cette épreuve.</div>;

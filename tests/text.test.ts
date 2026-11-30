@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { listName, placeName } from '../src/lib/text';
+
+/* Noms fictifs. */
+describe('noms et lieux de la liste des records du club', () => {
+  it('« NOM Prénom » devient « Prénom NOM », comme dans le reste de l’application', () => {
+    expect(listName('DUPONT Emma')).toBe('Emma DUPONT');
+    expect(listName('VAN DE VELDE Anne-Sophie')).toBe('Anne-Sophie VAN DE VELDE');
+    expect(listName('DURAND P.')).toBe('P. DURAND');
+    expect(listName('Emma Dupont')).toBe('Emma Dupont');
+    expect(listName('DUPONT')).toBe('DUPONT');
+  });
+
+  it('lieu en capitales ou collé à sa parenthèse', () => {
+    expect(placeName('SINT AMANDSBERG')).toBe('Sint Amandsberg');
+    expect(placeName('Gent(Sint-Amandsberg)')).toBe('Gent (Sint-Amandsberg)');
+    expect(placeName('LA LOUVIERE')).toBe('La Louviere');
+    expect(placeName('Liège')).toBe('Liège');
+  });
+});

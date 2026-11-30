@@ -10,3 +10,24 @@ export function placeLabel(place: number): string {
 
 /** « samedi 14 novembre » → « Samedi 14 novembre » */
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Nom écrit « NOM Prénom » dans une liste (records du club) → « Prénom NOM », comme le reste de l'application :
+ * « DUPONT Emma » → « Emma DUPONT », « VAN DE VELDE Anne-Sophie » → « Anne-Sophie VAN DE VELDE »,
+ * « DURAND P. » → « P. DURAND ». Sans prénom reconnaissable, le nom est rendu tel quel.
+ */
+export function listName(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const upper = (w: string) => /\p{L}/u.test(w) && w === w.toUpperCase() && !w.endsWith('.');
+  let i = 0;
+  while (i < words.length && upper(words[i])) i++;
+  if (i === 0 || i === words.length) return name.trim();
+  return [...words.slice(i), ...words.slice(0, i)].join(' ');
+}
+
+/** Lieu écrit en capitales ou collé à sa parenthèse : « SINT AMANDSBERG » → « Sint Amandsberg », « Gent(Sint-Amandsberg) » → « Gent (Sint-Amandsberg) ». */
+export function placeName(place: string): string {
+  const t = place.trim().replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')');
+  if (/\p{Ll}/u.test(t)) return t;
+  return t.toLowerCase().replace(/(^|[\s(\-'’])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+}
