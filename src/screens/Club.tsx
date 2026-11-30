@@ -254,13 +254,13 @@ export function groupsLabel(groups: RosterGroup[]): string {
   return letters ? `${names.length > 1 ? 'groupes' : 'groupe'}\u00a0${list}` : list;
 }
 
-/** « années 2008 à 2016 » */
+/** « nés de 2008 à 2016 » */
 export function yearsLabel(swimmers: Swimmer[]): string {
   const years = swimmers.map((s) => s.birthYear).filter((y): y is number => !!y);
   if (!years.length) return '';
   const min = Math.min(...years);
   const max = Math.max(...years);
-  return min === max ? `année\u00a0${min}` : `années ${min} à\u00a0${max}`;
+  return min === max ? `nés en\u00a0${min}` : `nés de ${min} à\u00a0${max}`;
 }
 
 /** Résumé de la liste du club : groupes s'il y en a, sinon années de naissance. */

@@ -5411,3 +5411,19 @@ button.meet-nav-btn:active {
 .foot-details[open] summary {
   margin-bottom: 4px;
 }
+
+/* Week-end du club : la compétition du nageur sous son nom (quand le club en nageait plusieurs) */
+.weekend-swimmer-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.weekend-swimmer-meet {
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
