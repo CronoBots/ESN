@@ -25,7 +25,7 @@ export function Home() {
           <Empty
             icon="person"
             title="Quels nageurs suivre ?"
-            text="Choisissez dans la liste du club les nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats, records et progression s’afficheront ici."
+            text="Choisissez dans la liste du club les nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats, records et progression s’afficheront ici."
             action={
               <div className="stack" style={{ width: '100%', maxWidth: 320 }}>
                 <button className="btn block" onClick={() => openFollowPicker()}>

@@ -3755,6 +3755,11 @@ textarea.textinput {
   white-space: nowrap;
 }
 
+/* Plusieurs jours : « sam. 09:00 » et « dim. 09:00 » n'ont pas la même largeur, colonne fixe pour aligner les pastilles */
+.agenda.multi .agenda-time {
+  min-width: 6.4em;
+}
+
 .agenda-name {
   min-width: 0;
   padding: 8px 0;
@@ -5426,4 +5431,9 @@ button.meet-nav-btn:active {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* Réglages de notification choisis avant l'activation : enregistrés, mais pas encore actifs */
+.push-pending {
+  opacity: 0.5;
 }
