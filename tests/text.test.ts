@@ -18,3 +18,13 @@ describe('noms et lieux de la liste des records du club', () => {
     expect(placeName('Liège')).toBe('Liège');
   });
 });
+
+describe('élision devant un prénom', () => {
+  it('« d’Adèle », « qu’Emma », mais « de Léa », « que Hugo » reste élidé (h muet)', async () => {
+    const { deName, queName } = await import('../src/lib/text');
+    expect(deName('Adèle')).toBe('d’Adèle');
+    expect(deName('Léa')).toBe('de Léa');
+    expect(queName('Emma')).toBe('qu’Emma');
+    expect(queName('Louis')).toBe('que Louis');
+  });
+});

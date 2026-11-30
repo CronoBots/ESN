@@ -1033,7 +1033,8 @@ a.row:active {
   position: relative;
   z-index: 1;
   flex: 1;
-  min-height: 32px;
+  /* 36 px + 2 px de marge de chaque côté : 40 px à toucher au bord du bassin */
+  min-height: 36px;
   padding: 4px 10px;
   border: 0;
   border-radius: 7px;
@@ -2062,6 +2063,13 @@ textarea.textinput {
 
 .toggle.on {
   background: #34c759;
+}
+
+/* Interrupteur : zone à toucher agrandie (45 px) sans changer son dessin */
+.toggle::before {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
 }
 
 .toggle.on::after {
@@ -5403,6 +5411,9 @@ button.meet-nav-btn:active {
   font-weight: 600;
   cursor: pointer;
   list-style: none;
+  /* Zone à toucher de 40 px de haut, pour un texte d'une ligne */
+  padding-block: 10px;
+  margin-block: -6px;
 }
 
 .foot-details summary::-webkit-details-marker {

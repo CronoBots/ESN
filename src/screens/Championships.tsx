@@ -1,3 +1,4 @@
+import { deName } from '../lib/text';
 import { useData } from '../store/store';
 import { swimsOf, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar } from '../components/ui';
@@ -11,7 +12,7 @@ export function ChampionshipsScreen() {
   if (!swimmer) return <Empty icon="person" title="Aucun nageur suivi" />;
   return (
     <>
-      <NavBar title="Championnats" subtitle={`Temps limites ${swimmer.firstName ? `de ${swimmer.firstName}` : ''}`.trim()} back="/records" />
+      <NavBar title="Championnats" subtitle={swimmer.firstName ? `Temps limites ${deName(swimmer.firstName)}` : 'Temps limites'} back="/records" />
       <main className="page">
         <SwimmerChips swimmer={swimmer} />
         <QualifyingGoals swimmer={swimmer} swims={swimsOf(data.swims, swimmer.id)} all />
