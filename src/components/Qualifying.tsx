@@ -1,3 +1,4 @@
+import { queName } from '../lib/text';
 import { useEffect, useMemo, useState } from 'react';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
 import { pointsFor } from '../lib/stats';
@@ -473,7 +474,7 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
           <Empty
             icon="trophy"
             title="Pas encore de limite à portée"
-            text={`Les championnats apparaissent ici dès que ${swimmer.firstName} réalise un temps limite ou s’en approche (moins de 10 % d’écart).`}
+            text={`Les championnats apparaissent ici dès ${queName(swimmer.firstName)} réalise un temps limite ou s’en approche (moins de 10 % d’écart).`}
           />
         </div>
       </Section>

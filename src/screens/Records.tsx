@@ -11,7 +11,7 @@ import { todayISO, swimDate, seasonOf, seasonLabel, sportAge } from '../lib/date
 import { formatTime } from '../lib/time';
 import type { Course, Gender, Stroke, Swim, Swimmer } from '../store/types';
 import { findResultsNow } from './autoResults';
-import { deName } from '../lib/text';
+import { deName, queName } from '../lib/text';
 import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
@@ -341,12 +341,12 @@ export function Rankings() {
           </div>
           {selected?.birthYear && (
             <label className="hstack between" style={{ padding: '12px 4px 4px', fontSize: 15 }}>
-              <span>Même année que {selected.firstName} ({selected.birthYear})</span>
+              <span>Même année {queName(selected.firstName)} ({selected.birthYear})</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={sameYear}
-                aria-label={`Même année que ${selected.firstName} (${selected.birthYear})`}
+                aria-label={`Même année ${queName(selected.firstName)} (${selected.birthYear})`}
                 className={`toggle${sameYear ? ' on' : ''}`}
                 onClick={() => setSameYear((v) => !v)}
               />

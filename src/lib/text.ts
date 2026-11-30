@@ -3,6 +3,11 @@ export function deName(name: string): string {
   return /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name.trim()) ? `d’${name}` : `de ${name}`;
 }
 
+/** « que Léa » / « qu’Emma » : élision devant une voyelle ou un h muet. */
+export function queName(name: string): string {
+  return /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name.trim()) ? `qu’${name}` : `que ${name}`;
+}
+
 /** « 11e place », « 1re place » (espaces insécables). */
 export function placeLabel(place: number): string {
   return `${place}${place === 1 ? 're' : 'e'}\u00a0place`;
