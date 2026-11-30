@@ -1,8 +1,8 @@
 import type { Meet, Swim, Swimmer } from '../store/types';
 import type { OfficialRecordsList } from './officialRecordsList';
 import { isValidResult, type PbInfo } from './stats';
-import { medalSwims } from './medals';
-import { clubRecords, recordComplete, recordKey } from './clubRecords';
+import { medalSwims, type MedalSwim } from './medals';
+import { AGE_BANDS, ageAt, bandForAge, clubRecords, recordComplete, recordKey } from './clubRecords';
 import { limitStatus, type Championship } from './qualifying';
 import { courseLabel, eventLabel } from './events';
 import { formatRange } from './dates';
@@ -15,6 +15,9 @@ import { formatTime } from './time';
  */
 
 type Valid = Swim & { timeCs: number };
+
+/** Médaille d'une place (1 à 3). */
+export const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
 export interface SwimmerRecap {
   swimmer: Swimmer;
@@ -44,8 +47,16 @@ export interface MeetRecap {
   podiums: number;
   /** Courses de finale (nageurs qualifiés). */
   finals: { swim: Valid; swimmer: Swimmer }[];
-  /** Records du club (tous âges) établis à cette compétition et toujours en vigueur. */
-  records: { swim: Valid; swimmer: Swimmer }[];
+  /**
+   * Records du club établis à cette compétition et toujours en vigueur : tous âges, sinon celui de son âge
+   * (`band` : « tous âges », « 15 ans », « 10 ans et moins »…).
+   */
+  records: { swim: Valid; swimmer: Swimmer; band: string }[];
+  /**
+   * Podiums et finales, par nageur : ses médailles (places 1 à 3 d'une finale ou d'une finale directe), puis
+   * ses autres finales ; les nageurs médaillés d'abord (le plus d'or, puis d'argent, de bronze).
+   */
+  board: { swimmer: Swimmer; medals: MedalSwim[]; finals: Valid[] }[];
   /** Jours de course (programme compris), dans l'ordre. */
   days: string[];
 }
@@ -105,20 +116,44 @@ export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[],
     .map((swim) => ({ swim, swimmer: byId.get(swim.swimmerId)! }))
     .sort((a, b) => (a.swim.place ?? 99) - (b.swim.place ?? 99));
 
-  // Records du club : la course est-elle (toujours) le record de son épreuve, tous âges ?
+  // Records du club : la course est-elle (toujours) le record de son épreuve, tous âges, sinon de son âge ?
   const records: MeetRecap['records'] = [];
   const cache = new Map<string, ReturnType<typeof clubRecords>>();
+  const recordOf = (s: Valid, sw: Swimmer, band: (typeof AGE_BANDS)[number]) => {
+    const k = `${s.course}|${sw.gender}|${band.id}`;
+    let recs = cache.get(k);
+    if (!recs) {
+      recs = clubRecords(allSwims, swimmers, { course: s.course, gender: sw.gender, band, official });
+      cache.set(k, recs);
+    }
+    return recs.get(recordKey(s.distance, s.stroke))?.swim.id === s.id;
+  };
   for (const s of valid) {
     const sw = byId.get(s.swimmerId)!;
     if (!sw.member || sw.former || s.context !== 'competition' || !recordComplete(s.course, s.distance, s.stroke)) continue;
-    const k = `${s.course}|${sw.gender}`;
-    let recs = cache.get(k);
-    if (!recs) {
-      recs = clubRecords(allSwims, swimmers, { course: s.course, gender: sw.gender, official });
-      cache.set(k, recs);
+    if (recordOf(s, sw, AGE_BANDS[0])) records.push({ swim: s, swimmer: sw, band: 'tous âges' });
+    else {
+      const band = bandForAge(ageAt(s, sw));
+      if (band && recordOf(s, sw, band)) records.push({ swim: s, swimmer: sw, band: band.label });
     }
-    if (recs.get(recordKey(s.distance, s.stroke))?.swim.id === s.id) records.push({ swim: s, swimmer: sw });
   }
+
+  // Podiums et finales par nageur (médailles d'abord)
+  const medalList = medalSwims(swims).filter((s) => byId.has(s.swimmerId));
+  const medalIds = new Set(medalList.map((s) => s.id));
+  const board: MeetRecap['board'] = [];
+  for (const id of new Set([...medalList.map((s) => s.swimmerId), ...finals.map((f) => f.swim.swimmerId)])) {
+    board.push({
+      swimmer: byId.get(id)!,
+      medals: medalList.filter((s) => s.swimmerId === id).sort((a, b) => a.place - b.place || a.distance - b.distance),
+      finals: finals.filter((f) => f.swim.swimmerId === id && !medalIds.has(f.swim.id)).map((f) => f.swim),
+    });
+  }
+  const tally = (m: MedalSwim[]) => [1, 2, 3].map((p) => m.filter((s) => s.place === p).length);
+  board.sort((a, b) => {
+    const [x, y] = [tally(a.medals), tally(b.medals)];
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || b.finals.length - a.finals.length || byName(a.swimmer, b.swimmer);
+  });
 
   return {
     swimmers: rows,
@@ -130,6 +165,7 @@ export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[],
     podiums: rows.reduce((a, r) => a + r.podiums, 0),
     finals,
     records,
+    board,
     days,
   };
 }
@@ -206,17 +242,21 @@ export function recapText(
   if (r.records.length) {
     lines.push('');
     lines.push('🏆 Records du club');
-    for (const { swim, swimmer } of r.records) lines.push(`• ${name(swimmer)} · ${ev(swim)} ${courseLabel(swim.course)} en ${formatTime(swim.timeCs)}`);
+    for (const { swim, swimmer, band } of r.records) lines.push(`• ${name(swimmer)} · ${ev(swim)} ${courseLabel(swim.course)} en ${formatTime(swim.timeCs)} (${band})`);
   }
   if (quals.length) {
     lines.push('');
     lines.push('🎯 Temps limites atteints');
     for (const q of quals) lines.push(`• ${name(q.swimmer)} · ${ev(q.swim)} en ${formatTime(q.swim.timeCs)} · ${champName(q.championship)}${q.label === 'Limite' ? '' : ` (${q.label})`}`);
   }
-  if (r.finals.length) {
+  if (r.board.length) {
     lines.push('');
-    lines.push('🏁 Finales');
-    for (const { swim, swimmer } of r.finals) lines.push(`• ${name(swimmer)} · ${ev(swim)} en ${formatTime(swim.timeCs)}${swim.place ? ` · ${place(swim.place)}` : ''}`);
+    lines.push('🏅 Podiums et finales');
+    for (const { swimmer, medals, finals } of r.board) {
+      const m = medals.map((s) => `${MEDAL[s.place]} ${ev(s)} ${formatTime(s.timeCs)}`);
+      const f = finals.length ? [`finales : ${finals.map((s) => `${s.place ? `${place(s.place)} ` : ''}${ev(s)}`).join(', ')}`] : [];
+      lines.push(`• ${name(swimmer)} : ${[...m, ...f].join(' · ')}`);
+    }
   }
   lines.push('');
   for (const s of r.swimmers) {

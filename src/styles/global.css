@@ -5303,3 +5303,74 @@ button.meet-nav-btn:active {
   font-weight: 700;
   font-size: 16px;
 }
+
+/* Récap d'une compétition : podiums et finales, un bloc par nageur */
+.recap-board {
+  margin-top: 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.recap-board-title {
+  padding: 12px 16px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+
+.recap-board-row {
+  display: block;
+  width: 100%;
+  padding: 10px 16px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.recap-board-row + .recap-board-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+.recap-board-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.recap-tally {
+  display: inline-flex;
+  gap: 8px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.recap-medal {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 0 38px;
+  font-size: 15px;
+}
+
+.recap-medal-icon {
+  width: 20px;
+  text-align: center;
+}
+
+.recap-record {
+  color: #b8860b;
+  font-weight: 600;
+}
+
+.recap-finals {
+  margin: 6px 0 0 38px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.45;
+}

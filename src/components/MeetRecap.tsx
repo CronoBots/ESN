@@ -4,7 +4,7 @@ import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, overlay, Section, Segmented } from './ui';
 import { Icon } from './Icon';
 import { championshipShort, useQualifying } from './Qualifying';
-import { meetQualifications, meetRecap, recapText, type MeetRecap } from '../lib/meetRecap';
+import { MEDAL, meetQualifications, meetRecap, recapText, type MeetRecap } from '../lib/meetRecap';
 import { capitalize } from '../lib/text';
 import { courseLabel, eventLabel } from '../lib/events';
 import { formatLongDay, formatShortWeekday } from '../lib/dates';
@@ -111,13 +111,13 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
         </div>
       )}
 
-      {(r.records.length > 0 || quals.length > 0 || r.finals.length > 0) && (
+      {(r.records.length > 0 || quals.length > 0) && (
         <div className="club-record-lines recap-lines">
-          {r.records.map(({ swim, swimmer }) => (
+          {r.records.map(({ swim, swimmer, band }) => (
             <span key={`r${swim.id}`} className="club-record-line">
               <Icon name="trophy" aria-hidden="true" />
               <span>
-                <b>Record du club</b> · {fullName(swimmer)} · {eventLabel(swim.distance, swim.stroke)} {courseLabel(swim.course)} en{' '}
+                <b>Record du club {band}</b> · {fullName(swimmer)} · {eventLabel(swim.distance, swim.stroke)} {courseLabel(swim.course)} en{' '}
                 <b className="tnum">{formatTime(swim.timeCs)}</b>
               </span>
             </span>
@@ -131,15 +131,56 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
               </span>
             </span>
           ))}
-          {r.finals.map(({ swim, swimmer }) => (
-            <span key={`f${swim.id}`} className="club-record-line">
-              <Icon name="flag" aria-hidden="true" />
-              <span>
-                <b>Finale</b> · {fullName(swimmer)} · {eventLabel(swim.distance, swim.stroke)} en <b className="tnum">{formatTime(swim.timeCs)}</b>
-                {swim.place ? ` · ${placeText(swim.place)}` : ''}
-              </span>
-            </span>
-          ))}
+        </div>
+      )}
+
+      {/* Podiums et finales : un bloc par nageur, ses médailles puis ses autres finales */}
+      {r.board.length > 0 && (
+        <div className="recap-board">
+          <div className="recap-board-title">Podiums et finales</div>
+          {r.board.map(({ swimmer, medals, finals }) => {
+            const tally = [1, 2, 3].map((p) => medals.filter((m) => m.place === p).length);
+            const recordIds = new Set(r.records.map((x) => x.swim.id));
+            return (
+              <button key={swimmer.id} className="recap-board-row" onClick={() => onJump?.(swimmer.id)}>
+                <div className="recap-board-head">
+                  <Avatar swimmer={swimmer} size={28} />
+                  <b className="grow">{fullName(swimmer)}</b>
+                  {medals.length > 0 && (
+                    <span className="recap-tally" aria-label={`${tally[0]} or, ${tally[1]} argent, ${tally[2]} bronze`}>
+                      {tally.map((n, i) => (n ? <span key={i}>{`${MEDAL[i + 1]}${n > 1 ? `\u00a0${n}` : ''}`}</span> : null))}
+                    </span>
+                  )}
+                </div>
+                {medals.map((m) => (
+                  <div key={m.id} className="recap-medal">
+                    <span className="recap-medal-icon" aria-hidden="true">
+                      {MEDAL[m.place]}
+                    </span>
+                    <span className="grow">
+                      {eventLabel(m.distance, m.stroke)}
+                      {/* Compétition avec finales : une épreuve sans séries est une finale directe */}
+                      {m.round === 'TIM' && r.finals.length > 0 ? <span className="muted"> · finale directe</span> : null}
+                      {recordIds.has(m.id) && <span className="recap-record"> · record du club</span>}
+                    </span>
+                    <b className="tnum">{formatTime(m.timeCs)}</b>
+                  </div>
+                ))}
+                {finals.length > 0 && (
+                  <div className="recap-finals">
+                    {medals.length ? 'Autres finales' : finals.length > 1 ? 'Finales' : 'Finale'} :{' '}
+                    {finals.map((f, i) => (
+                      <span key={f.id} className="nowrap">
+                        {i > 0 ? ' · ' : ''}
+                        {f.place ? `${placeText(f.place)} ` : ''}
+                        {eventLabel(f.distance, f.stroke)} <span className="tnum">{formatTime(f.timeCs)}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 

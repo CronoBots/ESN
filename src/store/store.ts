@@ -38,6 +38,31 @@ function emptyData(): AppData {
 const DEMO_CLUB = 'Club de démonstration';
 
 /** Valide et complète des données (sauvegarde ou stockage local). */
+/**
+ * Même course enregistrée deux fois (finale lue en direct sous un autre numéro d'épreuve que dans le fichier
+ * définitif) : même nageur, même compétition, même épreuve, même tour, même jour, même temps. La plus
+ * complète est gardée (place, temps de passage, numéro d'épreuve).
+ */
+export function dedupeSwims(swims: Swim[]): Swim[] {
+  const best = new Map<string, Swim>();
+  const score = (x: Swim) => (x.place != null ? 4 : 0) + (x.splits?.length ? 2 : 0) + (x.eventNo != null ? 1 : 0);
+  const keyOf = (x: Swim) =>
+    x.meetId && x.timeCs != null && x.status === 'OK'
+      ? [x.swimmerId, x.meetId, x.course, x.distance, x.stroke, x.round, x.date, x.timeCs].join('|')
+      : null;
+  for (const x of swims) {
+    const k = keyOf(x);
+    if (!k) continue;
+    const cur = best.get(k);
+    if (!cur || score(x) > score(cur)) best.set(k, x);
+  }
+  const out = swims.filter((x) => {
+    const k = keyOf(x);
+    return !k || best.get(k) === x;
+  });
+  return out.length === swims.length ? swims : out;
+}
+
 export function normalizeData(raw: unknown): AppData {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<AppData>;
   const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -47,6 +72,7 @@ export function normalizeData(raw: unknown): AppData {
     .filter((s) => s && s.id && s.swimmerId)
     // Disqualification ou forfait gardé avec un temps 0 (fichier LENEX lu par une ancienne version) : sans temps
     .map((s) => (s.status !== 'OK' && s.timeCs === 0 ? { ...s, timeCs: null } : s));
+  swims = dedupeSwims(swims);
   let goals = arr<Goal>(d.goals).filter((g) => g && g.id);
   let selectedSwimmerId = d.settings?.selectedSwimmerId;
   // Exemple de démonstration gardé par un navigateur depuis une ancienne version : retiré
@@ -374,15 +400,23 @@ function isDuplicate(existing: Swim[], s: Pick<Swim, 'course' | 'distance' | 'st
 }
 
 /** Même course déjà enregistrée (même épreuve, même temps, à quelques jours près). */
-function findDuplicate(existing: Swim[], s: Pick<Swim, 'course' | 'distance' | 'stroke' | 'timeCs' | 'date' | 'status' | 'meetId' | 'eventNo'>): Swim | undefined {
+function findDuplicate(
+  existing: Swim[],
+  s: Pick<Swim, 'course' | 'distance' | 'stroke' | 'timeCs' | 'date' | 'status' | 'meetId' | 'eventNo'> & { round?: Swim['round'] },
+): Swim | undefined {
   const t = new Date(s.date).getTime();
   return existing.find(
     (x) =>
       x.course === s.course &&
       x.distance === s.distance &&
       x.stroke === s.stroke &&
-      // Séries et finale d'une même épreuve (numéros d'épreuve différents) : deux courses, même au même temps
-      (x.eventNo == null || s.eventNo == null || x.eventNo === s.eventNo) &&
+      // Séries et finale d'une même épreuve (numéros d'épreuve différents) : deux courses, même au même temps.
+      // Même tour de la même compétition, même jour et même temps : la même course, même si son numéro a changé
+      // (finale numérotée autrement dans le fichier en direct que dans le fichier définitif)
+      (x.eventNo == null ||
+        s.eventNo == null ||
+        x.eventNo === s.eventNo ||
+        (s.timeCs != null && !!s.round && x.round === s.round && !!s.meetId && x.meetId === s.meetId && x.date === s.date)) &&
       (s.timeCs != null
         ? x.timeCs === s.timeCs ||
           // Disqualification déjà enregistrée sans temps (feuille PDF) : le fichier LENEX la complète
@@ -791,6 +825,7 @@ export const actions = {
             status: rs.status,
             meetId: meet.id,
             eventNo: rs.eventNo,
+            round: rs.round,
           };
           // Programme déjà connu : on met à jour série, ligne, heure et engagement s'ils ont changé
           if (rs.timeCs == null && rs.status === 'OK') {

@@ -77,7 +77,12 @@ describe('récap de l’ESN à une compétition', () => {
     // Une ancienne nageuse plus rapide : pas de record
     const ancienne = { ...sw('a', 'Anne', 'ANCIENNE'), former: true };
     const faster = swim({ swimmerId: 'a', meetId: 'x', date: '2019-05-01', timeCs: 6800 });
-    expect(meetRecap('m', [...all, faster], [emma, lea, hugo, ancienne], pb).records.map((x) => x.swim.id)).not.toContain(s1.id);
+    expect(meetRecap('m', [...all, faster], [emma, lea, hugo, ancienne], pb).records.find((x) => x.swim.id === s1.id)?.band).not.toBe('tous âges');
+    // Record de son âge (le plus rapide des nageuses de son âge) : signalé avec son âge
+    const older = { ...sw('o', 'Olga', 'AINEE'), birthYear: 1990 };
+    const fasterOlder = swim({ swimmerId: 'o', meetId: 'x', date: '2019-05-01', timeCs: 6800 });
+    const rec = meetRecap('m', [...all, fasterOlder], [emma, lea, hugo, older], pb).records.find((x) => x.swim.id === s1.id);
+    expect(rec?.band).toMatch(/ans/);
   });
 
   it('temps limites atteints (nouvelle limite seulement)', () => {
@@ -108,7 +113,9 @@ describe('récap de l’ESN à une compétition', () => {
     expect(t).toContain('3 nageurs · 4 courses');
     expect(t).toContain('• Hugo BERNARD : forfait');
     expect(t).toContain('1 record perso (1 nageur)');
-    expect(t).toContain('🏁 Finales');
+    expect(t).toContain('🏅 Podiums et finales');
+    expect(t).toContain('• Emma DUPONT : 🥈 100 m Libre 1:10.00 · finales : 6e 50 m Dos');
+    expect(t).toContain('(tous âges)');
     expect(t).toContain('• Emma DUPONT : 3 courses, 1 PB (−2.00), meilleure place 2e (100 m Libre)');
     expect(t).toContain('https://exemple.test/');
   });
