@@ -46,18 +46,18 @@ const DEMO_CLUB = 'Club de démonstration';
 export function dedupeSwims(swims: Swim[]): Swim[] {
   const best = new Map<string, Swim>();
   const score = (x: Swim) => (x.place != null ? 4 : 0) + (x.splits?.length ? 2 : 0) + (x.eventNo != null ? 1 : 0);
-  const keyOf = (x: Swim) =>
-    x.meetId && x.timeCs != null && x.status === 'OK'
-      ? [x.swimmerId, x.meetId, x.course, x.distance, x.stroke, x.round, x.date, x.timeCs].join('|')
-      : null;
-  for (const x of swims) {
-    const k = keyOf(x);
-    if (!k) continue;
+  // Clé calculée une seule fois par course (24 000 courses à chaque ouverture)
+  const keys = swims.map((x) =>
+    x.meetId && x.timeCs != null && x.status === 'OK' ? `${x.swimmerId}|${x.meetId}|${x.course}|${x.distance}|${x.stroke}|${x.round}|${x.date}|${x.timeCs}` : null,
+  );
+  swims.forEach((x, i) => {
+    const k = keys[i];
+    if (!k) return;
     const cur = best.get(k);
     if (!cur || score(x) > score(cur)) best.set(k, x);
-  }
-  const out = swims.filter((x) => {
-    const k = keyOf(x);
+  });
+  const out = swims.filter((x, i) => {
+    const k = keys[i];
     return !k || best.get(k) === x;
   });
   return out.length === swims.length ? swims : out;

@@ -366,6 +366,20 @@ export function MeetDetail({ id }: { id: string }) {
   const swims = useMemo(() => data.swims.filter((s) => s.meetId === id).sort(chronoCompare), [data.swims, id]);
   const swimmers = sortSwimmers(data.swimmers);
   const include = data.settings.includeTraining;
+  // Record personnel avant chaque course : courses des nageurs de cette compétition rangées par épreuve,
+  // calculé une fois (et non en reparcourant toutes les courses pour chaque ligne)
+  const byEvent = useMemo(() => {
+    const who = new Set(swims.map((x) => x.swimmerId));
+    const m = new Map<string, Swim[]>();
+    for (const x of data.swims) {
+      if (!who.has(x.swimmerId) || !countsForRecords(x, include)) continue;
+      const k = `${x.swimmerId}|${x.course}|${x.distance}|${x.stroke}`;
+      const list = m.get(k);
+      if (list) list.push(x);
+      else m.set(k, [x]);
+    }
+    return m;
+  }, [data.swims, swims, include]);
   // Navigation chronologique : compétition précédente / suivante du nageur.
   // Le nageur choisi s'il a nagé, sinon un nageur suivi (enfant ou favori) ; jamais un nageur quelconque.
   const selected = useSelectedSwimmer();
@@ -539,17 +553,10 @@ export function MeetDetail({ id }: { id: string }) {
   };
 
   const bestOf = (swimmerId: string, s: Swim) => {
-    const list = data.swims.filter(
-      (x) =>
-        x.swimmerId === swimmerId &&
-        x.id !== s.id &&
-        x.course === s.course &&
-        x.distance === s.distance &&
-        x.stroke === s.stroke &&
-        countsForRecords(x, include) &&
-        x.date <= s.date,
-    );
-    return list.length ? Math.min(...list.map((x) => x.timeCs!)) : null;
+    let best: number | null = null;
+    for (const x of byEvent.get(`${swimmerId}|${s.course}|${s.distance}|${s.stroke}`) ?? [])
+      if (x.id !== s.id && x.date <= s.date && (best == null || x.timeCs! < best)) best = x.timeCs!;
+    return best;
   };
 
   return (
