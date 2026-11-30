@@ -112,15 +112,25 @@ const norm = (s: string) => {
   return n;
 };
 
+/** Nom normalisé (sans accents, majuscules, lettres seules), comme pour comparer les détenteurs. */
+export const normHolderName = norm;
+
+/** Coupures possibles « NOM | Prénom » du détenteur écrit dans la liste (« LA FONTAINE Léa » : 2 mots de nom, puis 1). */
+export function holderSplits(holder: string): { last: string; first: string }[] {
+  const w = holder.replace(/\./g, ' ').trim().split(/\s+/);
+  const out: { last: string; first: string }[] = [];
+  for (let i = w.length - 1; i >= 1; i--) out.push({ last: norm(w.slice(0, i).join(' ')), first: norm(w.slice(i).join(' ')) });
+  return out;
+}
+
+/** Prénom de la liste (parfois une initiale : « P. ») et prénom du nageur, normalisés. */
+export const firstNameMatches = (listFirst: string, first: string) => first === listFirst || (listFirst.length === 1 && first.startsWith(listFirst));
+
 /** Le détenteur écrit dans la liste (« LA FONTAINE Léa », « DURAND P. ») est-il ce nageur ? */
 export function holderMatches(holder: string, person: { lastName: string; firstName: string }): boolean {
-  const w = holder.replace(/\./g, ' ').trim().split(/\s+/);
-  for (let i = w.length - 1; i >= 1; i--) {
-    const last = norm(w.slice(0, i).join(' '));
-    const first = norm(w.slice(i).join(' '));
-    if (norm(person.lastName) === last && (norm(person.firstName) === first || (first.length === 1 && norm(person.firstName).startsWith(first)))) return true;
-  }
-  return false;
+  const last = norm(person.lastName);
+  const first = norm(person.firstName);
+  return holderSplits(holder).some((h) => h.last === last && firstNameMatches(h.first, first));
 }
 
 /** Liste lue depuis les données enregistrées ou déchiffrées : gardée seulement si elle a la bonne forme. */

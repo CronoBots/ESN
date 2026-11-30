@@ -1,7 +1,7 @@
 import type { Gender, Stroke, Swim, Swimmer } from '../store/types';
 import type { ClubRecord } from './clubRecords';
 import { chronoCompare, countsForRecords } from './stats';
-import { holderMatches, type OfficialRecord, type OfficialRecordsList } from './officialRecordsList';
+import { firstNameMatches, holderSplits, normHolderName, type OfficialRecord, type OfficialRecordsList } from './officialRecordsList';
 
 export { holderMatches, parseOfficialRecordsText, validOfficialRecords, type OfficialRecord, type OfficialRecordsList } from './officialRecordsList';
 
@@ -29,10 +29,42 @@ export const OFFICIAL_SECTIONS: OfficialSection[] = [
   { id: 'seniors', label: 'Seniors (19 ans et plus)', short: 'Seniors', test: (a) => a != null && a >= 19 },
 ];
 
+/**
+ * Membres du club rangés par nom normalisé (le leur et leurs autres noms), et détenteurs déjà retrouvés :
+ * la liste (400 records) est comparée aux membres à chaque écran des records, sans tout reparcourir.
+ */
+const holderIndex = new WeakMap<Swimmer[], { byLast: Map<string, { sw: Swimmer; first: string }[]>; found: Map<string, Swimmer | undefined> }>();
+
+function indexFor(swimmers: Swimmer[]) {
+  let ix = holderIndex.get(swimmers);
+  if (!ix) {
+    const byLast = new Map<string, { sw: Swimmer; first: string }[]>();
+    for (const sw of swimmers) {
+      if (!sw.member) continue;
+      for (const p of [sw, ...(sw.aliases ?? [])]) {
+        const k = normHolderName(p.lastName);
+        const list = byLast.get(k);
+        const e = { sw, first: normHolderName(p.firstName) };
+        if (list) list.push(e);
+        else byLast.set(k, [e]);
+      }
+    }
+    holderIndex.set(swimmers, (ix = { byLast, found: new Map() }));
+  }
+  return ix;
+}
+
 /** Membre du club qui détient ce record (nom de la liste du club ou l'un de ses autres noms), s'il est connu. */
 export function holderSwimmer(rec: Pick<OfficialRecord, 'holder' | 'gender'>, swimmers: Swimmer[]): Swimmer | undefined {
-  const found = swimmers.filter((s) => s.member && s.gender === rec.gender && (holderMatches(rec.holder, s) || s.aliases?.some((a) => holderMatches(rec.holder, a))));
-  return found.length === 1 ? found[0] : undefined;
+  const ix = indexFor(swimmers);
+  const key = `${rec.gender}|${rec.holder}`;
+  if (ix.found.has(key)) return ix.found.get(key);
+  const found = new Set<Swimmer>();
+  for (const h of holderSplits(rec.holder))
+    for (const c of ix.byLast.get(h.last) ?? []) if (c.sw.gender === rec.gender && firstNameMatches(h.first, c.first)) found.add(c.sw);
+  const sw = found.size === 1 ? [...found][0] : undefined;
+  ix.found.set(key, sw);
+  return sw;
 }
 
 /** Catégories de la liste couvertes par une tranche d'âge de l'application (AGE_BANDS). */
@@ -68,19 +100,34 @@ const STROKE_ORDER: Stroke[] = ['FREE', 'BACK', 'BREAST', 'FLY', 'IM'];
 
 /** Meilleure course de chaque épreuve depuis la date de la liste (membres, compétition, tous bassins). */
 function bestSince(list: OfficialRecordsList, swims: Swim[], swimmers: Swimmer[], gender: Gender, section: OfficialSection): Map<string, ClubRecord> {
+  return bestSinceAll(list, swims, swimmers, gender).get(section.id) ?? new Map();
+}
+
+/** Toutes les catégories de la liste en un seul passage sur les courses, gardé tant que les données ne changent pas. */
+const sinceCache: { list: OfficialRecordsList; swims: Swim[]; swimmers: Swimmer[]; gender: Gender; result: Map<string, Map<string, ClubRecord>> }[] = [];
+
+function bestSinceAll(list: OfficialRecordsList, swims: Swim[], swimmers: Swimmer[], gender: Gender): Map<string, Map<string, ClubRecord>> {
+  const hit = sinceCache.find((c) => c.list === list && c.swims === swims && c.swimmers === swimmers && c.gender === gender);
+  if (hit) return hit.result;
   const members = new Map(swimmers.filter((s) => s.member && s.gender === gender).map((s) => [s.id, s]));
-  const out = new Map<string, ClubRecord>();
+  const result = new Map<string, Map<string, ClubRecord>>();
   for (const s of swims) {
-    if (s.date <= list.asOf || !countsForRecords(s, false)) continue;
+    if (s.date <= list.asOf) continue;
     const sw = members.get(s.swimmerId);
-    if (!sw) continue;
+    if (!sw || !countsForRecords(s, false)) continue;
     const age = ageAt(s, sw);
-    if (!section.test(age)) continue;
     const k = `${s.distance}-${s.stroke}`;
-    const cur = out.get(k);
-    if (!cur || s.timeCs < cur.swim.timeCs || (s.timeCs === cur.swim.timeCs && chronoCompare(s, cur.swim) < 0)) out.set(k, { swim: s, swimmer: sw, age });
+    for (const section of OFFICIAL_SECTIONS) {
+      if (!section.test(age)) continue;
+      let out = result.get(section.id);
+      if (!out) result.set(section.id, (out = new Map()));
+      const cur = out.get(k);
+      if (!cur || s.timeCs < cur.swim.timeCs || (s.timeCs === cur.swim.timeCs && chronoCompare(s, cur.swim) < 0)) out.set(k, { swim: s, swimmer: sw, age });
+    }
   }
-  return out;
+  sinceCache.unshift({ list, swims, swimmers, gender, result });
+  sinceCache.length = Math.min(sinceCache.length, 4);
+  return result;
 }
 
 /** Records d'une catégorie de la liste, filles ou garçons, mis à jour par les courses nagées depuis la liste. */

@@ -63,12 +63,24 @@ export function recordComplete(_course: Course, distance: number, _stroke: Strok
   return distance >= 50;
 }
 
+const holdersCache: { swims: Swim[]; swimmers: Swimmer[]; official: OfficialRecordsList | null; result: Set<string> }[] = [];
+
 /**
  * Membres du club qui détiennent au moins un record (une épreuve, un bassin, une tranche d'âge,
  * tous âges compris), comme clubRecords, et ceux de la liste officielle du club. Sert à n'afficher que les
  * anciens membres qui ont marqué le club.
  */
 export function recordHolders(swims: Swim[], swimmers: Swimmer[], official?: OfficialRecordsList | null): Set<string> {
+  // Gardé tant que les données ne changent pas (liste du club, classements, fiche : même calcul)
+  const hit = holdersCache.find((c) => c.swims === swims && c.swimmers === swimmers && c.official === (official ?? null));
+  if (hit) return new Set(hit.result);
+  const result = computeHolders(swims, swimmers, official);
+  holdersCache.unshift({ swims, swimmers, official: official ?? null, result });
+  holdersCache.length = Math.min(holdersCache.length, 3);
+  return new Set(result);
+}
+
+function computeHolders(swims: Swim[], swimmers: Swimmer[], official?: OfficialRecordsList | null): Set<string> {
   const members = new Map(swimmers.filter((s) => s.member).map((s) => [s.id, s]));
   const best = new Map<string, Swim & { timeCs: number }>();
   for (const s of swims) {
@@ -102,25 +114,50 @@ export function clubRecords(
   swimmers: Swimmer[],
   opts: { course: Course; gender: Gender; band?: AgeBand; official?: OfficialRecordsList | null },
 ): Map<string, ClubRecord> {
-  const members = new Map(swimmers.filter((s) => s.member && s.gender === opts.gender).map((s) => [s.id, s]));
   const band = opts.band ?? AGE_BANDS[0];
-  const out = new Map<string, ClubRecord>();
+  // Tranche d'âge de la liste : toutes calculées en un seul passage et gardées tant que les données ne changent pas
+  const all = AGE_BANDS.includes(band) ? allClubRecords(swims, swimmers, opts.gender, opts.official ?? null) : null;
+  if (all) return new Map(all.get(`${band.id}|${opts.course}`));
+  return computeRecords(swims, swimmers, opts.gender, [band], opts.official ?? null).get(`${band.id}|${opts.course}`) ?? new Map();
+}
+
+/** Derniers calculs (une compétition, un week-end, la fiche d'un nageur… demandent les mêmes records). */
+const recordsCache: { swims: Swim[]; swimmers: Swimmer[]; gender: Gender; official: OfficialRecordsList | null; result: Map<string, Map<string, ClubRecord>> }[] = [];
+
+function allClubRecords(swims: Swim[], swimmers: Swimmer[], gender: Gender, official: OfficialRecordsList | null): Map<string, Map<string, ClubRecord>> {
+  const hit = recordsCache.find((c) => c.swims === swims && c.swimmers === swimmers && c.gender === gender && c.official === official);
+  if (hit) return hit.result;
+  const result = computeRecords(swims, swimmers, gender, AGE_BANDS, official);
+  recordsCache.unshift({ swims, swimmers, gender, official, result });
+  recordsCache.length = Math.min(recordsCache.length, 6);
+  return result;
+}
+
+/** Un seul passage sur les courses : records par « tranche|bassin », puis épreuve. */
+function computeRecords(swims: Swim[], swimmers: Swimmer[], gender: Gender, bands: AgeBand[], official: OfficialRecordsList | null): Map<string, Map<string, ClubRecord>> {
+  const members = new Map(swimmers.filter((s) => s.member && s.gender === gender).map((s) => [s.id, s]));
+  const out = new Map<string, Map<string, ClubRecord>>();
   for (const s of swims) {
-    if (s.course !== opts.course || !countsForRecords(s, false)) continue;
     const swimmer = members.get(s.swimmerId);
-    if (!swimmer) continue;
+    if (!swimmer || !countsForRecords(s, false)) continue;
     const age = ageAt(s, swimmer);
-    if (!band.test(age)) continue;
     const k = recordKey(s.distance, s.stroke);
-    const cur = out.get(k);
-    if (!cur || s.timeCs < cur.swim.timeCs || (s.timeCs === cur.swim.timeCs && chronoCompare(s, cur.swim) < 0)) {
-      out.set(k, { swim: s, swimmer, age });
+    for (const band of bands) {
+      if (!band.test(age)) continue;
+      const bk = `${band.id}|${s.course}`;
+      let m = out.get(bk);
+      if (!m) out.set(bk, (m = new Map()));
+      const cur = m.get(k);
+      if (!cur || s.timeCs < cur.swim.timeCs || (s.timeCs === cur.swim.timeCs && chronoCompare(s, cur.swim) < 0)) m.set(k, { swim: s, swimmer, age });
     }
   }
-  if (opts.official)
-    for (const [k, r] of out) {
-      const best = officialBest(opts.official, opts.gender, band.id, r.swim.distance, r.swim.stroke);
-      if (best && r.swim.timeCs > best.timeCs) out.delete(k);
+  if (official)
+    for (const [bk, m] of out) {
+      const bandId = bk.slice(0, bk.indexOf('|'));
+      for (const [k, r] of m) {
+        const best = officialBest(official, gender, bandId, r.swim.distance, r.swim.stroke);
+        if (best && r.swim.timeCs > best.timeCs) m.delete(k);
+      }
     }
   return out;
 }
