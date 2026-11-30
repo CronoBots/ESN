@@ -48,7 +48,7 @@ export function SwimmerMedals({
   }, [swims, swimmer.id]);
   if (!SHOW_MEDAL_COUNTS || swimmer.former || !since) return null;
   return (
-    <Section title="Médailles" action={count.total ? <span className="muted small">{count.total}</span> : undefined}>
+    <Section title="Médailles">
       <div className="tiles three">
         {KINDS.map((k) => (
           <div key={k.id} className={`tile medal-tile medal-${k.id}`}>

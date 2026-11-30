@@ -244,7 +244,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </div>
           <div className="hero-stat" role="listitem">
             <b>{summary.pbsThisSeason}</b>
-            <span>RP cette saison</span>
+            <span>PB cette saison</span>
           </div>
         </div>
 
