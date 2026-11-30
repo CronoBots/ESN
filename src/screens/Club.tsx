@@ -530,7 +530,7 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
       <SearchField value={q} onChange={setQ} label="Nom ou prénom du nageur" sticky />
       {!q && (
         <p className="sheet-hint">
-          Touchez le cœur des nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats s’affichent sur l’accueil.
+          Touchez le cœur des nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats s’affichent sur l’accueil.
         </p>
       )}
       {sections.length === 0 && <Empty icon="person" title="Aucun nageur trouvé" />}

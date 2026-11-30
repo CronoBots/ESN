@@ -436,7 +436,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                   </div>
                 </div>
                 {upcomingEntries.length > 0 && (
-                  <span className="agenda">
+                  <span className={`agenda${multiDay ? ' multi' : ''}`}>
                     {upcomingEntries.slice(0, 8).map((s) => (
                       <span key={s.id} className="agenda-row">
                         <span className="agenda-time">

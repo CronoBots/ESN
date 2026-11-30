@@ -1,5 +1,5 @@
 import { actions, getState, useData } from '../store/store';
-import { fullName, isActiveMember, mySwimmers } from '../store/hooks';
+import { fullName, isActiveMember, mySwimmers, sortSwimmers } from '../store/hooks';
 import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
@@ -185,9 +185,8 @@ export function Settings() {
             <SyncNowRow />
           </div>
           <div className="section-foot">
-            Tout est automatique : programme et résultats publiés par les organisateurs (live.swimrankings.net ou livetiming de la fédération, fichiers
-            officiels et feuilles PDF), historique des saisons passées relevé par le club, nouveaux nageurs de l’ESN ajoutés à la liste. Vérification à
-            chaque ouverture, et toutes les 5 min pendant une compétition.
+            Rien à faire : inscriptions du club, programme et résultats des organisateurs, historique des saisons passées et nouveaux nageurs de
+            l’ESN arrivent tout seuls. Vérification à chaque ouverture, et toutes les 5 minutes pendant une compétition.
           </div>
         </Section>
 
@@ -280,9 +279,10 @@ export function About() {
         </Section>
         <Section title="Vos données">
           <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
-            Tout est enregistré <b>uniquement sur votre appareil</b>&nbsp;: pas de compte, pas de serveur, pas de publicité. Sur un autre
-            téléphone, il suffit d’ouvrir l’application&nbsp;: la liste du club et les résultats reviennent automatiquement&nbsp;;
-            choisissez à nouveau vos nageurs suivis.
+            Vos choix et vos nageurs suivis sont enregistrés <b>uniquement sur votre appareil</b>&nbsp;: pas de compte, pas de publicité. Seule
+            exception, si vous activez les notifications&nbsp;: l’adresse de notification de ce téléphone et un code par nageur suivi sont gardés
+            par le club pour les envoyer, sans nom ni e-mail. Sur un autre téléphone, il suffit d’ouvrir l’application&nbsp;: la liste du club et
+            les résultats reviennent automatiquement&nbsp;; choisissez à nouveau vos nageurs suivis.
           </div>
         </Section>
         <Section title="Points World Aquatics">
@@ -295,8 +295,7 @@ export function About() {
         <Section title="swimrankings.net">
           <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
             L’application ESN Compétition n’est pas affiliée à swimrankings.net. Elle lit les résultats publiés par les organisateurs sur
-            live.swimrankings.net ou sur le livetiming de la fédération, et l’historique relevé par le club ; aucune donnée n’est envoyée
-            à un tiers.
+            live.swimrankings.net ou sur le livetiming de la fédération, et l’historique relevé par le club&nbsp;; elle n’y envoie rien.
           </div>
         </Section>
         <Section title="Hors-ligne">
@@ -498,7 +497,8 @@ function NotificationsSection() {
   const [busy, setBusy] = useState(false);
   /** Dernier échec de l'activation : quoi faire, et l'erreur exacte du navigateur. */
   const [problem, setProblem] = useState<{ text: string; detail?: string } | null>(null);
-  const followed = data.swimmers.filter((s) => s.relation === 'child' || s.favorite);
+  // Même ordre que « Nageurs suivis » (enfants, puis favoris, par prénom)
+  const followed = sortSwimmers(data.swimmers.filter((s) => s.relation === 'child' || s.favorite));
   /** Activation demandée et pas encore aboutie : reprise toute seule dès que l'autorisation est accordée. */
   const wanted = useRef(false);
   const busyRef = useRef(false);
@@ -605,17 +605,17 @@ function NotificationsSection() {
           />
         </div>
         {!followed.length && state !== 'on' && <Row icon="users" iconBg="var(--brand-green)" title="Choisir mes nageurs" sub="Dans la liste du club" chevron onClick={() => openFollow()} />}
-        {/* Choix toujours visibles : enregistrés sur le téléphone, appliqués dès l'activation */}
+        {/* Choix toujours visibles : enregistrés sur le téléphone, appliqués dès l'activation (grisés d'ici là) */}
         {followed.length > 1 &&
           followed.map((sw) => (
-            <div className="field push-swimmer" key={sw.id}>
+            <div className={`field push-swimmer${state === 'on' ? '' : ' push-pending'}`} key={sw.id}>
               <Avatar swimmer={sw} size={30} />
               <span className="label grow">{fullName(sw)}</span>
               <Toggle on={!muted.has(sw.id)} onChange={(v) => setNotified(sw.id, v)} label={`Notifications pour ${fullName(sw)}`} />
             </div>
           ))}
         {/* Petit écran : le sélecteur passe sous « Résultats » plutôt que d'être coupé */}
-        <div className="field" style={{ flexWrap: 'wrap', paddingBlock: 8 }}>
+        <div className={`field${state === 'on' ? '' : ' push-pending'}`} style={{ flexWrap: 'wrap', paddingBlock: 8 }}>
           <span className="label" style={{ minWidth: 0 }}>
             Résultats
           </span>
@@ -632,7 +632,7 @@ function NotificationsSection() {
             />
           </div>
         </div>
-        <div className="field">
+        <div className={`field${state === 'on' ? '' : ' push-pending'}`}>
           <span className="label grow">Programme et finales</span>
           <Toggle on={prefs.entries} onChange={(v) => updatePrefs({ ...prefs, entries: v })} label="Notifier le programme publié et les qualifications en finale" />
         </div>
