@@ -36,7 +36,9 @@ describe('classements nationaux', () => {
     const list: NationalRank[] = parseRankingsText(TEXT).map((r) => ({ swimmerId: 's1', ...r }));
     const free = ranksFor(list, 's1', 'SCM', 100, 'FREE');
     expect(free.map((r) => r.season)).toEqual(['2026-2027', '2025-2026']);
-    expect(latestRankText(free)).toBe('12e en Belgique (filles nées en 2015, 2026-2027)');
+    expect(latestRankText(free, '2026-11-30')).toBe('12e en Belgique · filles nées en 2015');
+    expect(latestRankText(free, '2027-10-01')).toBe('12e en Belgique · filles nées en 2015 · saison 2026/27');
+    expect(latestRankText([{ ...free[0], label: 'Belgique · Cat. générale', course: 'LCM', season: '2025' }], '2026-11-30')).toBe('12e en Belgique · tous âges · 2025');
     expect(ranksFor(list, 's2', 'SCM', 100, 'FREE')).toEqual([]);
     expect(latestRankText([])).toBeNull();
   });

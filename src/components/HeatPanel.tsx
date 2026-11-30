@@ -53,7 +53,7 @@ function useSheet(meet: Meet, swim: Swim) {
     if (!meet.liveId || !swim.eventNo) return;
     let alive = true;
     const load = () =>
-      loadEventSheet(meet.liveId!, swim.eventNo!, live, settled)
+      loadEventSheet(meet.liveId!, swim.eventNo!, live, settled, swim.round)
         .then((s) => alive && setSheet(s))
         .catch(() => alive && setSheet((cur) => cur ?? null));
     load();
@@ -63,7 +63,7 @@ function useSheet(meet: Meet, swim: Swim) {
       alive = false;
       if (timer) clearInterval(timer);
     };
-  }, [meet.liveId, swim.eventNo, live, settled]);
+  }, [meet.liveId, swim.eventNo, swim.round, live, settled]);
   return { sheet, live };
 }
 
@@ -115,18 +115,25 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   }
 
   const entry = swim.entryCs ?? heat?.rows.find((r) => isSwimmer(r, swimmer))?.entryCs;
+  // Finales (A, B…) et demi-finales : même présentation que les séries, avec leur nom
+  const unit = swim.round === 'FINAL' ? 'Finale' : swim.round === 'SEMI' ? 'Demi-finale' : 'Série';
+  const units = swim.round === 'FINAL' ? 'finales' : swim.round === 'SEMI' ? 'demi-finales' : 'séries';
+  const swum = swim.timeCs != null || swim.status !== 'OK';
   return (
     <>
       <div className="tiles three heat-summary">
         <div className="tile">
-          <div className="tile-label">Heure estimée</div>
+          <div className="tile-label">{swum ? 'Heure' : 'Heure estimée'}</div>
           <div className="tile-value tnum">{heat?.start ? `≈ ${heat.start}` : swim.startTime ?? '—'}</div>
           <div className="tile-sub">{swim.date ? swimDate(swim) : ''}</div>
         </div>
         <div className="tile">
           <div className="tile-label">Engagement</div>
           <div className="tile-value tnum">{entry ? formatTime(entry) : 'NT'}</div>
-          <div className="tile-sub">{heat ? `série ${heat.heat}${heat.total ? `/${heat.total}` : ''}${swim.lane != null ? `, ligne ${swim.lane}` : ''}` : ''}</div>
+          <div className="tile-sub">
+            {!entry && <div>sans temps</div>}
+            {heat && <div>{`${unit.toLowerCase()} ${heat.heat}${heat.total ? `/${heat.total}` : ''}${swim.lane != null ? `, ligne ${swim.lane}` : ''}`}</div>}
+          </div>
         </div>
         <div className="tile">
           <div className="tile-label">Record perso</div>
@@ -137,7 +144,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
 
       {sheet.heats.length > 0 && (
         <Section
-          title={showAllHeats ? `Séries · ${sheet.heats.length}` : `Série ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
+          title={showAllHeats ? `${units.charAt(0).toUpperCase()}${units.slice(1)} · ${sheet.heats.length}` : `${unit} ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
           action={!showAllHeats && heat?.start ? <span className="muted">≈ {heat.start}</span> : undefined}
         >
           {heat && sheet.heats.length > 1 && (
@@ -145,10 +152,10 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
               <Segmented
                 value={heatView}
                 onChange={setHeatView}
-                ariaLabel="Séries affichées"
+                ariaLabel={`${units.charAt(0).toUpperCase()}${units.slice(1)} affichées`}
                 options={[
-                  { id: 'mine', label: 'Sa série' },
-                  { id: 'all', label: `Toutes les séries (${sheet.heats.length})` },
+                  { id: 'mine', label: `Sa ${unit.toLowerCase()}` },
+                  { id: 'all', label: `Toutes les ${units} (${sheet.heats.length})` },
                 ]}
               />
             </div>
@@ -157,7 +164,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
             <div key={h.heat} className="heat-block">
               {showAllHeats && (
                 <div className="heat-cat">
-                  Série {h.heat}
+                  {unit} {h.heat}
                   {h.total ? ` sur ${h.total}` : ''}
                   {h.start ? ` · ≈ ${h.start}` : ''}
                 </div>
@@ -185,7 +192,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
       )}
 
       {groups.length > 0 && (
-        <Section title="Classement final">
+        <Section title={swim.round === 'HEAT' ? 'Classement des séries' : swim.round === 'SEMI' ? 'Classement des demi-finales' : 'Classement final'}>
           {groups.length > 1 && (
             <div className="heat-switch">
               <Segmented

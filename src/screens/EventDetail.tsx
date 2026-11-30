@@ -30,6 +30,7 @@ import { LevelLadder, levelYear } from '../components/Levels';
 import { levelStatus } from '../lib/levels';
 import { QualifyingSection } from '../components/Qualifying';
 import { NationalRankSection } from '../components/NationalRanks';
+import { listName } from '../lib/text';
 
 const COMPARE_COLORS = ['var(--chart-line)', 'var(--chart-2)', 'var(--chart-3)'];
 
@@ -71,7 +72,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
         return {
           key: `liste-${bandId}`,
           timeCs: off.timeCs,
-          who: holderSwimmer(off, data.swimmers) ? fullName(holderSwimmer(off, data.swimmers)!) : off.holder,
+          who: holderSwimmer(off, data.swimmers) ? fullName(holderSwimmer(off, data.swimmers)!) : listName(off.holder),
           year: off.date?.slice(0, 4),
           pool: off.course && off.course !== course ? courseLabel(off.course) : undefined,
           own: holderSwimmer(off, data.swimmers)?.id === swimmer.id,
@@ -280,6 +281,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
 
             <Section title="Statistiques">
               <div className="tiles">
+                {stats.count > 1 && (
                 <div className="tile">
                   <div className="tile-label">Progression totale</div>
                   <div className={`tile-value tnum ${stats.totalGainCs > 0 ? 'good' : ''}`}>
@@ -289,6 +291,9 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                     {stats.totalGainCs > 0 ? `${stats.totalGainPct.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} % depuis le 1er temps` : 'depuis le premier temps'}
                   </div>
                 </div>
+                )}
+                {/* Toute la progression date de cette année : la tuile répéterait la précédente */}
+                {stats.count > 1 && stats.yearGainCs !== stats.totalGainCs && (
                 <div className="tile">
                   <div className="tile-label">12 derniers mois</div>
                   <div className={`tile-value tnum ${stats.yearGainCs && stats.yearGainCs > 0 ? 'good' : ''}`}>
@@ -296,6 +301,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   </div>
                   <div className="tile-sub">{stats.yearGainCs != null && stats.yearGainCs <= 0 ? 'pas de record cette année' : 'gagnées sur le record'}</div>
                 </div>
+                )}
                 <div className="tile">
                   <div className="tile-label">Dernier temps</div>
                   <div className="tile-value tnum">{formatTime(stats.latest!.timeCs)}</div>
@@ -303,33 +309,43 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                     {stats.latestVsBestCs === 0 ? 'C’est le record !' : `${formatDelta(stats.latestVsBestCs!)} du record`}
                   </div>
                 </div>
+                {/* Tendance et régularité : seulement quand il y a assez de courses pour les calculer */}
+                {stats.trendCsPerMonth != null && (
                 <div className="tile">
                   <div className="tile-label">Tendance</div>
                   <div className={`tile-value tnum ${stats.trendCsPerMonth != null && stats.trendCsPerMonth < 0 ? 'good' : ''}`}>
                     {stats.trendCsPerMonth != null ? formatDelta(Math.round(stats.trendCsPerMonth)) : '—'}
                   </div>
-                  <div className="tile-sub">{stats.trendCsPerMonth != null ? 'par mois (10 dernières)' : 'min. 3 courses'}</div>
+                  <div className="tile-sub">par mois (10 dernières)</div>
                 </div>
+                )}
+                {stats.consistencyCs != null && (
                 <div className="tile">
                   <div className="tile-label">Régularité</div>
                   <div className="tile-value tnum">{stats.consistencyCs != null ? `±${formatTime(stats.consistencyCs)}` : '—'}</div>
                   <div className="tile-sub">écart sur les 5 dernières</div>
                 </div>
+                )}
                 <div className="tile">
                   <div className="tile-label">Courses</div>
                   <div className="tile-value">{stats.count}</div>
                   <div className="tile-sub">dont {stats.pbCount} record{stats.pbCount > 1 ? 's' : ''} battu{stats.pbCount > 1 ? 's' : ''}</div>
                 </div>
+                {/* Allure aux 100 m : utile au-delà du 100 m seulement */}
+                {distance > 100 && (
                 <div className="tile">
                   <div className="tile-label">Allure record</div>
                   <div className="tile-value tnum">{formatTime(pacePer100(best!.timeCs!, distance))}</div>
                   <div className="tile-sub">aux 100 m</div>
                 </div>
+                )}
+                {bestPts != null && (
                 <div className="tile">
                   <div className="tile-label">Points (record)</div>
-                  <div className="tile-value">{bestPts ?? '—'}</div>
+                  <div className="tile-value">{bestPts}</div>
                   <div className="tile-sub">World Aquatics{best!.points == null ? ' (estimé)' : ''}</div>
                 </div>
+                )}
               </div>
             </Section>
 

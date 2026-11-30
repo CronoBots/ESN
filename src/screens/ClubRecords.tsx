@@ -9,6 +9,7 @@ import { AGE_BANDS, ageAt, bandForAge, clubRecords, recordComplete, recordKey, s
 import { OFFICIAL_SECTIONS, officialStandings, type OfficialStanding } from '../lib/officialRecords';
 import { formatDate, swimDate } from '../lib/dates';
 import { formatTime } from '../lib/time';
+import { listName, placeName } from '../lib/text';
 import { pointsFor } from '../lib/stats';
 import type { Course, Gender } from '../store/types';
 import { ensureClub, isFollowed } from './Club';
@@ -152,9 +153,8 @@ export function ClubRecords() {
                           <div className="row-sub record-holder">
                             <b className={isFollowed(swimmer) ? 'followed' : undefined}>{fullName(swimmer)}</b>
                             {age != null ? ` · à ${age} ans` : ''}
-                            {swimmer.former ? ' · ancien membre' : ''}
                           </div>
-                          <div className="row-sub">{[swimDate(swim), meet?.name].filter(Boolean).join(' · ')}</div>
+                          <div className="row-sub">{[swimmer.former ? 'Ancien membre' : '', swimDate(swim), meet?.name].filter(Boolean).join(' · ')}</div>
                           {!recordComplete(course, d, st.id) && <div className="row-sub record-partial">Meilleur temps connu : anciens membres pas encore relevés</div>}
                         </div>
                         <div className="row-end">
@@ -252,7 +252,7 @@ function OfficialRow({ row }: { row: OfficialStanding }) {
           <div className="row-sub">{[swimDate(swim), courseLabel(swim.course)].join(' · ')}</div>
           {official && (
             <div className="row-sub muted">
-              Ancien record : {formatTime(official.timeCs)} · {official.holder}
+              Ancien record : {formatTime(official.timeCs)} · {listName(official.holder)}
               {official.date ? `, ${official.date.slice(0, 4)}` : ''}
             </div>
           )}
@@ -268,17 +268,18 @@ function OfficialRow({ row }: { row: OfficialStanding }) {
     );
   }
   if (!official) return null;
-  const where = [official.place, official.course ? courseLabel(official.course) : undefined].filter(Boolean).join(' · ');
+  const where = [official.place ? placeName(official.place) : undefined, official.course ? courseLabel(official.course) : undefined].filter(Boolean).join(' · ');
   const body = (
     <>
       <StrokeTag stroke={stroke} distance={distance} />
       <div className="row-body">
         <div className="row-title">{eventLabel(distance, stroke)}</div>
         <div className="row-sub record-holder">
-          <b className={holder && isFollowed(holder) ? 'followed' : undefined}>{holder ? fullName(holder) : official.holder}</b>
-          {holder?.former ? ' · ancien membre' : ''}
+          <b className={holder && isFollowed(holder) ? 'followed' : undefined}>{holder ? fullName(holder) : listName(official.holder)}</b>
         </div>
-        {(where || official.date) && <div className="row-sub">{[official.date ? formatDate(official.date) : '', where].filter(Boolean).join(' · ')}</div>}
+        {(where || official.date || holder?.former) && (
+          <div className="row-sub">{[holder?.former ? 'Ancien membre' : '', official.date ? formatDate(official.date) : '', where].filter(Boolean).join(' · ')}</div>
+        )}
       </div>
       <div className="row-end">
         <div style={{ textAlign: 'right' }}>

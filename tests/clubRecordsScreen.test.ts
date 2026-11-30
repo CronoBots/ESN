@@ -46,7 +46,7 @@ describe('records du club : liste officielle', () => {
     expect(page).toContain('Liste du club');
     expect(page).toContain('27.44');
     expect(page).toContain('1:14.00');
-    expect(page).toContain('LEROY Zoé');
+    expect(page).toContain('Zoé LEROY'); // « NOM Prénom » de la liste écrit « Prénom NOM »
     expect(page).not.toContain('Non vérifié');
     expect(page).not.toContain('À vérifier');
     expect(page).not.toContain('raison de test');

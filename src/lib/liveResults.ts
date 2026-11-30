@@ -1,7 +1,7 @@
 import { CLUB } from '../club';
 import { reportLiveMeet } from './push';
 import { actions, batch, getState } from '../store/store';
-import type { Swim, Swimmer } from '../store/types';
+import type { Round, Swim, Swimmer } from '../store/types';
 import { makeISO, monthFromToken, todayISO } from './dates';
 import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './lenex';
 import { computePbFlags } from './stats';
@@ -456,12 +456,17 @@ export async function readMeetPdfs(
 const sheetCache = new Map<string, { at: number; p: Promise<EventSheet | null> }>();
 
 /** Séries et classement d'une épreuve d'après le fichier LENEX. */
-export function sheetFromLenex(l: LenexMeet, eventNo: number): EventSheet | null {
+export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): EventSheet | null {
+  // Séries et finales portent le même numéro d'épreuve dans le fichier : une seule manche à la fois
+  // (celle demandée, sinon les séries), pour ne pas mêler la finale A à la série 1
+  const rounds = new Set(l.athletes.flatMap((a) => a.swims.filter((s) => s.eventNo === eventNo).map((s) => s.round)));
+  const want: Round | undefined =
+    round && rounds.has(round) ? round : (['HEAT', 'TIM', 'SEMI', 'FINAL'] as Round[]).find((r) => rounds.has(r));
   const rows: (SheetRow & { heat?: number })[] = [];
   let ref: LenexMeet['athletes'][number]['swims'][number] | undefined;
   for (const a of l.athletes) {
     for (const s of a.swims) {
-      if (s.eventNo !== eventNo) continue;
+      if (s.eventNo !== eventNo || s.round !== want) continue;
       ref ??= s;
       rows.push({
         heat: s.heat,
@@ -499,16 +504,17 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number): EventSheet | null
  * `live` : compétition en cours, relue toutes les 2 minutes au plus.
  * `settled` : résultats définitifs ; le classement est gardé sur l'appareil après la première lecture.
  */
-export function loadEventSheet(liveId: string, eventNo: number, live: boolean, settled = false): Promise<EventSheet | null> {
-  const key = `${liveId}/${eventNo}`;
+export function loadEventSheet(liveId: string, eventNo: number, live: boolean, settled = false, round?: Round): Promise<EventSheet | null> {
+  const key = `${liveId}/${eventNo}/${round ?? ''}`;
   const cached = sheetCache.get(key);
   // En direct : relue au bout de 50 secondes (rafraîchissement de l'écran toutes les minutes)
   if (cached && (!live || Date.now() - cached.at < 50000)) return cached.p;
-  const kept = liveUrl(liveId, `epreuve-${eventNo}.json`);
+  // Copie gardée par manche (les anciennes, qui mêlaient séries et finales, ne sont plus relues)
+  const kept = liveUrl(liveId, `epreuve-${eventNo}-${(round ?? 'tout').toLowerCase()}.json`);
   const p = (async () => {
     const saved = settled ? await readFinal(kept) : null;
     if (saved) return (await saved.json()) as EventSheet;
-    const sheet = await readEventSheet(liveId, eventNo, live, settled);
+    const sheet = await readEventSheet(liveId, eventNo, live, settled, round);
     // Classement publié d'une compétition terminée : plus besoin de relire le fichier ni les feuilles
     if (settled && sheet?.results.length) void keepFinal(kept, JSON.stringify(sheet));
     return sheet;
@@ -518,9 +524,9 @@ export function loadEventSheet(liveId: string, eventNo: number, live: boolean, s
   return p;
 }
 
-async function readEventSheet(liveId: string, eventNo: number, live: boolean, settled: boolean): Promise<EventSheet | null> {
+async function readEventSheet(liveId: string, eventNo: number, live: boolean, settled: boolean, round?: Round): Promise<EventSheet | null> {
   const l = await fetchLiveResults(liveId, live, settled).catch(() => null);
-  const fromLenex = l ? sheetFromLenex(l, eventNo) : null;
+  const fromLenex = l ? sheetFromLenex(l, eventNo, round) : null;
   if (fromLenex) return fromLenex;
   const docs = await loadMeetDocs(liveId, live);
   if (!docs) return null;

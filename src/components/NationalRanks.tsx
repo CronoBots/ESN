@@ -1,6 +1,6 @@
 import { useData } from '../store/store';
 import type { Course, Stroke } from '../store/types';
-import { rankLabel, ranksFor } from '../lib/rankings';
+import { rankCategory, rankLabel, ranksFor } from '../lib/rankings';
 import { formatTime } from '../lib/time';
 import { seasonShort } from '../lib/dates';
 import { Section } from './ui';
@@ -16,7 +16,8 @@ export function NationalRankSection({ swimmerId, course, distance, stroke }: { s
         {list.map((r) => (
           <div key={`${r.season}-${r.label}`} className="row">
             <div className="row-body">
-              <div className="row-title">{r.label}</div>
+              {/* « Belgique · Cat. générale » → « Belgique · tous âges » */}
+              <div className="row-title">{r.label.includes('·') ? `${r.label.slice(0, r.label.indexOf('·')).trim()} · ${rankCategory(r.label)}` : r.label}</div>
               <div className="row-sub">
                 Saison {seasonShort(r.season)}
                 {r.timeCs != null ? ` · ${formatTime(r.timeCs)}` : ''}
