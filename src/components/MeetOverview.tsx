@@ -144,7 +144,10 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
               Voir les {table.length} clubs médaillés
             </button>
           )}
-          <div className="section-foot">Une médaille par place de 1 à 3 de chaque classement par catégorie d’âge, comme sur les feuilles officielles.</div>
+          <div className="section-foot">
+            Une médaille par place de 1 à 3 de chaque classement par catégorie d’âge, relais compris. Quand une épreuve a une finale, seule la
+            finale compte (pas le classement des éliminatoires).
+          </div>
         </Section>
       )}
 
@@ -164,7 +167,8 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
                       <div className="row-title">{meetEventLabel(e)}</div>
                       <div className="row-sub">
                         {ROUND_LABEL[e.round]}
-                        {e.time ? ` · ${e.time}` : ''}
+                        {/* Heure de l'épreuve seulement si elle diffère du début de la séance (déjà en titre) */}
+                        {e.time && e.time !== s.time ? ` · ${e.time}` : ''}
                       </div>
                     </div>
                     <Icon name="chevronRight" className="chev" />

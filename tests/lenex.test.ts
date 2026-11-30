@@ -261,3 +261,32 @@ describe('liste des compétitions en direct', () => {
     ]);
   });
 });
+
+describe('médailles par club : une seule par podium réel', () => {
+  // Compétition fictive : 50 m libre avec éliminatoires et finale (même catégorie), 800 m libre au temps
+  const XML = `<?xml version="1.0" encoding="UTF-8"?>
+<LENEX version="3.0"><MEETS><MEET name="Meeting fictif" city="Testville" course="SCM">
+<SESSIONS><SESSION number="1" date="2026-11-28" daytime="09:00"><EVENTS>
+<EVENT eventid="1" number="1" round="PRE" gender="M"><SWIMSTYLE distance="50" stroke="FREE" relaycount="1"/>
+<AGEGROUPS><AGEGROUP agegroupid="1" agemin="15" agemax="16"><RANKINGS><RANKING place="1" resultid="11"/><RANKING place="2" resultid="12"/></RANKINGS></AGEGROUP></AGEGROUPS></EVENT>
+<EVENT eventid="3" number="3" round="TIM" gender="M"><SWIMSTYLE distance="800" stroke="FREE" relaycount="1"/>
+<AGEGROUPS><AGEGROUP agegroupid="3" agemin="15" agemax="16"><RANKINGS><RANKING place="2" resultid="31"/></RANKINGS></AGEGROUP></AGEGROUPS></EVENT>
+</EVENTS></SESSION>
+<SESSION number="2" date="2026-11-28" daytime="14:00"><EVENTS>
+<EVENT eventid="2" number="1" round="FIN" gender="M"><SWIMSTYLE distance="50" stroke="FREE" relaycount="1"/>
+<AGEGROUPS><AGEGROUP agegroupid="2" agemin="15" agemax="16"><RANKINGS><RANKING place="1" resultid="22"/><RANKING place="3" resultid="21"/></RANKINGS></AGEGROUP></AGEGROUPS></EVENT>
+</EVENTS></SESSION></SESSIONS>
+<CLUBS><CLUB name="Club Test" code="TST"><ATHLETES>
+<ATHLETE athleteid="1" firstname="Léo" lastname="Martin" gender="M" birthdate="2011-01-01"><RESULTS>
+<RESULT resultid="11" eventid="1" swimtime="00:00:26.06"/><RESULT resultid="21" eventid="2" swimtime="00:00:25.99"/><RESULT resultid="31" eventid="3" swimtime="00:10:00.00"/>
+</RESULTS></ATHLETE>
+<ATHLETE athleteid="2" firstname="Hugo" lastname="Petit" gender="M" birthdate="2011-01-01"><RESULTS>
+<RESULT resultid="12" eventid="1" swimtime="00:00:26.10"/><RESULT resultid="22" eventid="2" swimtime="00:00:25.50"/>
+</RESULTS></ATHLETE></ATHLETES></CLUB></CLUBS></MEET></MEETS></LENEX>`;
+
+  it('le classement des éliminatoires ne compte pas quand une finale suit ; la finale directe compte', () => {
+    const places = parseLenex(XML)!.overview!.medals.map((m) => m.place).sort();
+    // Finale : 1re et 3e ; 800 m au temps : 2e ; éliminatoires (1re et 2e) ignorées
+    expect(places).toEqual([1, 2, 3]);
+  });
+});

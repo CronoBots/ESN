@@ -166,6 +166,8 @@ export function parseLenex(xml: string): LenexMeet | null {
   const dates: string[] = [];
   const allEvents: MeetEvent[] = [];
   const podium: { resultid: string; place: 1 | 2 | 3 }[] = [];
+  /** Places 1 à 3 de chaque classement, avec l'épreuve, la catégorie d'âge et le tour (voir plus bas). */
+  const ranked: { resultid: string; place: 1 | 2 | 3; key: string; round: string }[] = [];
   for (const session of walk(meetNode, 'SESSION')) {
     const date = session.attrs.date;
     if (date) dates.push(date);
@@ -190,7 +192,14 @@ export function parseLenex(xml: string): LenexMeet | null {
         for (const ag of walk(ev, 'AGEGROUP'))
           for (const r of walk(ag, 'RANKING')) {
             const place = +(r.attrs.place ?? 0);
-            if (r.attrs.resultid && place >= 1 && place <= 3) podium.push({ resultid: r.attrs.resultid, place: place as 1 | 2 | 3 });
+            if (r.attrs.resultid && place >= 1 && place <= 3)
+              ranked.push({
+                resultid: r.attrs.resultid,
+                place: place as 1 | 2 | 3,
+                // Même épreuve, même catégorie d'âge : séries et finale
+                key: [g, style.attrs.distance, style.attrs.stroke, style.attrs.relaycount ?? 1, ag.attrs.agemin ?? '', ag.attrs.agemax ?? '', ag.attrs.gender ?? ''].join('|'),
+                round: ROUND[ev.attrs.round] ?? 'TIM',
+              });
           }
       const stroke = STROKE[style.attrs.stroke];
       const distance = +style.attrs.distance;
@@ -299,6 +308,13 @@ export function parseLenex(xml: string): LenexMeet | null {
     // Comme SplashMe : tous les clubs du fichier, même inscrits sans nageur
     if (used || club.attrs.name || club.attrs.code) clubCount++;
   }
+  // Une médaille par podium réel : le classement des séries (ou des demi-finales) ne compte pas quand une
+  // finale suit dans la même épreuve et la même catégorie d'âge (sinon les finalistes comptaient deux fois)
+  const withFinal = new Set(ranked.filter((x) => x.round === 'FINAL').map((x) => x.key));
+  const withSemi = new Set(ranked.filter((x) => x.round === 'SEMI').map((x) => x.key));
+  for (const x of ranked)
+    if (!(x.round === 'HEAT' && (withFinal.has(x.key) || withSemi.has(x.key))) && !(x.round === 'SEMI' && withFinal.has(x.key)))
+      podium.push({ resultid: x.resultid, place: x.place });
   const medals = podium.flatMap(({ resultid, place }) => {
     const o = owner.get(resultid);
     return o ? [{ ...o, place }] : [];

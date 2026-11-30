@@ -445,11 +445,13 @@ export function MeetDetail({ id }: { id: string }) {
                   const pb = pbFlags.get(s.id);
                   const prev = bestOf(swimmer.id, s);
                   // Ligne 1 : quand et où nager ; ligne 2 : le classement
+                  // Avant la course : tour, heure, série, couloir ; après : le tour seulement (le reste est dans le détail)
+                  const swum = s.timeCs != null || s.status !== 'OK';
                   const sub = [
                     s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
-                    s.startTime,
-                    s.heat ? `Série\u00a0${s.heat}` : null,
-                    s.lane != null ? `Ligne\u00a0${s.lane}` : null,
+                    swum ? null : s.startTime,
+                    swum ? null : s.heat ? `Série\u00a0${s.heat}` : null,
+                    swum ? null : s.lane != null ? `Ligne\u00a0${s.lane}` : null,
                   ].filter(Boolean);
                   const rank = s.place ? <PlaceLabel place={s.place} round={s.round} /> : null;
                   const targets = entryTargets(s, swimmer, data.swims, qualifying, today, championshipShort).slice(0, 2);
