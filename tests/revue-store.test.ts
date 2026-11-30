@@ -288,3 +288,15 @@ describe('enregistrement dans IndexedDB', () => {
     expect((await readIdb())?.settings.celebrate).toBe(false);
   });
 });
+
+describe('nom de compétition en code fédéral', () => {
+  it('« Bk-Cb-We-1_2026 », « Cb-Bk-Cat-We2-50m », « CB-OPEN-25m » deviennent le nom du championnat ; les autres noms ne changent pas', async () => {
+    const { prettyMeetName } = await import('../src/store/store');
+    expect(prettyMeetName('Bk-Cb-We-1_2026')).toBe('Championnats de Belgique 11-14 ans');
+    expect(prettyMeetName('Bk-Cat-We1')).toBe('Championnats de Belgique 11-14 ans');
+    expect(prettyMeetName('Cb-Bk-Cat-We2-50m')).toBe('Championnats de Belgique 15 ans et plus');
+    expect(prettyMeetName('Cb-Bk-Cat-We-2')).toBe('Championnats de Belgique 15 ans et plus');
+    expect(prettyMeetName('CB-OPEN-25m')).toBe('Championnats de Belgique Open');
+    expect(prettyMeetName('Meeting de Waremme')).toBe('Meeting de Waremme');
+  });
+});

@@ -194,7 +194,8 @@ export function Meets() {
             {cal && calEvents.length > 0 && (
               <div className="section-foot">
                 Annoncées par le calendrier du club (version du {formatDate(cal.version)}, jusqu’au {formatDate(cal.until)}). Le programme de
-                chaque nageur s’affiche dès la publication des listes de départ.
+                chaque nageur s’affiche dès que le club publie ses inscriptions, puis se précise (heure, série, couloir) avec les listes de départ
+                de l’organisateur.
               </div>
             )}
           </Section>
@@ -288,7 +289,7 @@ export function Meets() {
 
         {data.meets.length === 0 && seasons.length === 0 && (
           <div className="section-foot" style={{ marginTop: 12 }}>
-            Les compétitions apparaissent toutes seules : programme dès la publication des listes de départ, puis résultats.
+            Les compétitions apparaissent toutes seules : programme dès les inscriptions du club ou les listes de départ, puis résultats.
           </div>
         )}
       </main>

@@ -63,11 +63,24 @@ export function dedupeSwims(swims: Swim[]): Swim[] {
   return out.length === swims.length ? swims : out;
 }
 
+/**
+ * Nom de compétition écrit en code par la fédération dans ses fichiers : nom en clair.
+ * « Bk-Cb-We-1_2026 », « Cb-Bk-Cat-We2-50m » (championnats de Belgique des catégories, 1er week-end : 11-14 ans ;
+ * 2e : 15 ans et plus), « CB-OPEN-25m ». La date et le bassin sont affichés à côté.
+ */
+export function prettyMeetName(name: string): string {
+  const m = /^\s*(?:bk|cb)(?:[-_ ]?(?:bk|cb))?(?:[-_ ]?cat)?[-_ ]?(?:we[-_ ]?([12])|(open))(?:[-_ ]?(?:25|50)m)?(?:[-_ ]?\d{4})?\s*$/i.exec(name);
+  if (!m) return name;
+  return `Championnats de Belgique ${m[2] ? 'Open' : m[1] === '1' ? '11-14 ans' : '15 ans et plus'}`;
+}
+
 export function normalizeData(raw: unknown): AppData {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Partial<AppData>;
   const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   let swimmers = arr<Swimmer>(d.swimmers).filter((s) => s && s.id);
-  let meets = arr<Meet>(d.meets).filter((m) => m && m.id);
+  let meets = arr<Meet>(d.meets)
+    .filter((m) => m && m.id)
+    .map((m) => (prettyMeetName(m.name) !== m.name ? { ...m, name: prettyMeetName(m.name) } : m));
   let swims = arr<Swim>(d.swims)
     .filter((s) => s && s.id && s.swimmerId)
     // Disqualification ou forfait gardé avec un temps 0 (fichier LENEX lu par une ancienne version) : sans temps
@@ -786,11 +799,11 @@ export const actions = {
       const now = Date.now();
       let seq = 0;
       for (const r of reports) {
-        let meet = (r.meetId && meets.find((m) => m.id === r.meetId)) || findMeet(meets, r.meet.name, r.meet.startDate, r.meet.course, r.meet.city);
+        let meet = (r.meetId && meets.find((m) => m.id === r.meetId)) || findMeet(meets, prettyMeetName(r.meet.name), r.meet.startDate, r.meet.course, r.meet.city);
         if (!meet) {
           meet = {
             id: uid(),
-            name: r.meet.name,
+            name: prettyMeetName(r.meet.name),
             city: r.meet.city,
             organizer: r.meet.organizer,
             startDate: r.meet.startDate,
@@ -1062,7 +1075,7 @@ export const actions = {
           continue;
         }
         let meetId: string | undefined;
-        const meetName = p.meet || (p.city ? `Compétition à ${p.city.replace(/\s*\([A-Z]{3}\)$/, '')}` : 'Compétition');
+        const meetName = prettyMeetName(p.meet ?? '') || (p.city ? `Compétition à ${p.city.replace(/\s*\([A-Z]{3}\)$/, '')}` : 'Compétition');
         // Disqualification d'une compétition déjà présente sous un autre nom (résultats en direct) : celle des
         // autres courses du nageur ce jour-là, dans ce bassin
         const sameDay = p.status
