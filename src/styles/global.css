@@ -5345,9 +5345,22 @@ button.meet-nav-btn:active {
 
 .recap-tally {
   display: inline-flex;
-  gap: 8px;
+  gap: 6px;
   font-size: 15px;
   white-space: nowrap;
+}
+
+.recap-tally-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px 2px 4px;
+  border-radius: 999px;
+  background: var(--fill);
+}
+
+.recap-tally-item b {
+  font-size: 13px;
 }
 
 .recap-medal {

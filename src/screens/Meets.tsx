@@ -446,10 +446,10 @@ export function MeetDetail({ id }: { id: string }) {
                   const prev = bestOf(swimmer.id, s);
                   // Ligne 1 : quand et où nager ; ligne 2 : le classement
                   const sub = [
+                    s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
                     s.startTime,
                     s.heat ? `Série\u00a0${s.heat}` : null,
                     s.lane != null ? `Ligne\u00a0${s.lane}` : null,
-                    s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
                   ].filter(Boolean);
                   const rank = s.place ? <PlaceLabel place={s.place} round={s.round} /> : null;
                   const targets = entryTargets(s, swimmer, data.swims, qualifying, today, championshipShort).slice(0, 2);
@@ -506,7 +506,8 @@ export function MeetDetail({ id }: { id: string }) {
                                 ) : pb?.isFirst ? (
                                   <span className="badge first">1er temps</span>
                                 ) : pb?.deltaCs != null ? (
-                                  <span className="small muted tnum">{formatDelta(pb.deltaCs)}</span>
+                                  // Plus lent que son record perso : l'écart, dit en clair
+                                  <span className="small muted tnum">à {formatTime(Math.abs(pb.deltaCs))} du PB</span>
                                 ) : null}
                               </span>
                             </>

@@ -78,7 +78,7 @@ export function allEvents(course: Course): { distance: number; stroke: Stroke }[
 
 export const ROUNDS: { id: Round; label: string }[] = [
   { id: 'TIM', label: 'Finale directe' },
-  { id: 'HEAT', label: 'Séries' },
+  { id: 'HEAT', label: 'Éliminatoires' },
   { id: 'SEMI', label: 'Demi-finale' },
   { id: 'FINAL', label: 'Finale' },
 ];
