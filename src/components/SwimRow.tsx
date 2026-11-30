@@ -71,7 +71,8 @@ export function SwimRow({
             <SwimBadges swim={swim} pb={pb} />
             {pb && !pb.isFirst && pb.deltaCs != null && swim.status === 'OK' && (
               <span className={`small tnum ${pb.deltaCs < 0 ? 'good' : 'muted'}`} style={{ fontWeight: 600 }}>
-                {formatDelta(pb.deltaCs)}
+                {/* Record perso battu : le gain ; sinon l'écart à son record, dit en clair */}
+                {pb.deltaCs < 0 ? formatDelta(pb.deltaCs) : `à ${formatTime(pb.deltaCs)} du PB`}
               </span>
             )}
           </span>

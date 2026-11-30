@@ -25,7 +25,10 @@ export function useClubWeekend(): ClubWeekend | null {
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 function weekendTitle(w: ClubWeekend): string {
-  return w.end >= addDays(todayISO(), -6) ? 'Le club ce week-end' : 'Dernière compétition du club';
+  // En cours ou à venir dans la semaine : « ce week-end » ; terminé depuis peu : « le week-end dernier »
+  const today = todayISO();
+  if (w.end >= today) return 'Le club ce week-end';
+  return w.end >= addDays(today, -6) ? 'Le club le week-end dernier' : 'Dernière compétition du club';
 }
 
 function meetsLine(w: ClubWeekend): string {
@@ -166,20 +169,26 @@ export function ClubWeekendScreen() {
         <RecordLines w={w} />
         {bySwimmer.map(({ swimmer, swims }) => {
           const pbs = swims.filter((s) => pbFlags.get(s.id)?.isPB).length;
+          const own = [...new Set(swims.map((s) => s.meetId))];
+          const single = w.meets.length > 1 && own.length === 1 && own[0] ? meetsById.get(own[0]) : undefined;
           return (
             <Section
               key={swimmer.id}
               title={
                 <button className="weekend-swimmer" onClick={() => navigate(`/swimmer/${swimmer.id}`)}>
                   <Avatar swimmer={swimmer} size={28} />
-                  {fullName(swimmer)}
+                  <span className="weekend-swimmer-name">
+                    {fullName(swimmer)}
+                    {/* Plusieurs compétitions ce week-end, une seule pour ce nageur : son nom une fois, ici */}
+                    {single && <span className="weekend-swimmer-meet">{single.name}</span>}
+                  </span>
                 </button>
               }
-              action={pbs ? <span className="badge pb">{plural(pbs, 'record')}</span> : undefined}
+              action={pbs ? <span className="badge pb">{pbs} PB</span> : undefined}
             >
               <div className="list swim-list">
                 {swims.map((s) => (
-                  <SwimRow key={s.id} swim={s} pb={pbFlags.get(s.id)} meet={s.meetId ? meetsById.get(s.meetId) : undefined} showMeet={w.meets.length > 1} />
+                  <SwimRow key={s.id} swim={s} pb={pbFlags.get(s.id)} meet={s.meetId ? meetsById.get(s.meetId) : undefined} showMeet={w.meets.length > 1 && !single} />
                 ))}
               </div>
             </Section>

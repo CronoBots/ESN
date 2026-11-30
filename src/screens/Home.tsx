@@ -138,7 +138,7 @@ export function ClubCard() {
             </span>
             <div className="row-body">
               <div className="row-title">Classements du club</div>
-              <div className="row-sub">Meilleurs temps par épreuve{club.groups.length ? ' et par groupe' : ', par âge'}</div>
+              <div className="row-sub">Les nageurs de l’ESN classés sur chaque épreuve{club.groups.length ? ', par groupe' : ''}</div>
             </div>
             <Icon name="chevronRight" className="chev" />
           </button>

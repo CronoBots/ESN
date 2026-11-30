@@ -27,7 +27,10 @@ export interface ClubWeekend {
   firsts: number;
   /** Places 1 à 3. */
   podiums: number;
-  /** Plus belles progressions, en part du temps gagnée (comparable d'un 50 m à un 1500 m), les 3 premières. */
+  /**
+   * Plus belles progressions, en part du temps gagnée (comparable d'un 50 m à un 1500 m), les 3 premières,
+   * une par nageur (la meilleure de chacun) : trois nageurs mis en avant plutôt qu'un seul trois fois.
+   */
   progress: WeekendProgress[];
   /**
    * Records du club (tous âges) établis ce week-end. Pas de record par âge : pour les anciens
@@ -103,7 +106,7 @@ export function lastClubWeekend(
     firsts,
     // Même règle que les médailles : la place de série ne compte pas quand le nageur a nagé la finale
     podiums: medalSwims(week).length,
-    progress: progress.slice(0, 3),
+    progress: progress.filter((p, i) => progress.findIndex((q) => q.swimmer.id === p.swimmer.id) === i).slice(0, 3),
     records,
   };
 }
