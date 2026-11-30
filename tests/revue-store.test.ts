@@ -78,6 +78,28 @@ describe('import des résultats : doublons', () => {
     expect(mine()).toHaveLength(2);
   });
 
+  it('finale lue en direct sous un autre numéro que dans le fichier définitif : une seule course', async () => {
+    const { mine, add } = await withSwimmer();
+    add([{ eventNo: 104, distance: 50, stroke: 'FREE', course: 'SCM', round: 'FINAL', timeCs: 2565, status: 'OK', place: 1, date: '2026-03-14' }]);
+    const r = add([
+      { eventNo: 16, distance: 50, stroke: 'FREE', course: 'SCM', round: 'HEAT', timeCs: 2606, status: 'OK', place: 2, date: '2026-03-14' },
+      { eventNo: 16, distance: 50, stroke: 'FREE', course: 'SCM', round: 'FINAL', timeCs: 2565, status: 'OK', place: 1, date: '2026-03-14' },
+    ]);
+    expect(r.added).toBe(1); // les séries seulement
+    expect(mine().filter((s) => s.round === 'FINAL')).toHaveLength(1);
+  });
+
+  it('doublons déjà enregistrés (même course deux fois) : retirés au chargement, la plus complète gardée', async () => {
+    const { dedupeSwims } = await freshStore();
+    const base = { swimmerId: 'a', meetId: 'm', context: 'competition', course: 'SCM', distance: 50, stroke: 'FLY', round: 'FINAL', date: '2026-11-28', timeCs: 2766, status: 'OK', timing: 'electronic', source: 'live', createdAt: 0, updatedAt: 0 } as const;
+    const list = [
+      { ...base, id: '1', eventNo: 104 },
+      { ...base, id: '2', eventNo: 4, place: 1 },
+      { ...base, id: '3', round: 'HEAT' as const, timeCs: 2804, eventNo: 4, place: 2 },
+    ];
+    expect(dedupeSwims(list as never).map((s) => s.id)).toEqual(['2', '3']);
+  });
+
   it('import-6 : la liste de départ de la finale, après le résultat des séries, va au programme', async () => {
     const { mine, add } = await withSwimmer();
     add([{ eventNo: 13, distance: 100, stroke: 'FREE', course: 'SCM', round: 'HEAT', timeCs: 7512, status: 'OK', place: 5, date: '2026-03-14' }]);
