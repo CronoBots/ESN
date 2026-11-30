@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, overlay, Section, Segmented } from './ui';
@@ -54,6 +54,12 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
     return meetQualifications(swims, data.swims, data.swimmers, qualifying.championships);
   }, [qualifying, data.swims, data.swimmers, meet.id, shownDay]);
 
+  /** Médailles d'un nageur en emojis, de l'or au bronze (« 🥇🥇🥈🥉 »). */
+  const medalsOf = (id: string) =>
+    (r.board.find((b) => b.swimmer.id === id)?.medals ?? [])
+      .map((m) => MEDAL[m.place])
+      .join('');
+
   if (!full.swimmers.length) return null;
   const started = full.swum > 0;
   const dayLabel = shownDay === 'all' ? undefined : capitalize(formatLongDay(shownDay));
@@ -106,7 +112,7 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
           <div className="tile">
             <div className="tile-label">Podiums</div>
             <div className="tile-value">{r.podiums}</div>
-            <div className="tile-sub">{r.finals.length ? plural(r.finals.length, 'finale') : 'places 1 à 3'}</div>
+            <div className="tile-sub">{r.finals.length ? `${plural(r.finals.length, 'finale')} · sans relais` : 'places 1 à 3 · sans relais'}</div>
           </div>
         </div>
       )}
@@ -137,7 +143,9 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
       {/* Podiums et finales : un bloc par nageur, ses médailles puis ses autres finales */}
       {r.board.length > 0 && (
         <div className="recap-board">
-          <div className="recap-board-title">Podiums et finales</div>
+          <div className="recap-board-title">
+            {r.board.some((b) => b.medals.length) ? (r.finals.length ? 'Podiums et finales' : 'Podiums') : 'Finales'}
+          </div>
           {r.board.map(({ swimmer, medals, finals }) => {
             const tally = [1, 2, 3].map((p) => medals.filter((m) => m.place === p).length);
             const recordIds = new Set(r.records.map((x) => x.swim.id));
@@ -148,7 +156,14 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                   <b className="grow">{fullName(swimmer)}</b>
                   {medals.length > 0 && (
                     <span className="recap-tally" aria-label={`${tally[0]} or, ${tally[1]} argent, ${tally[2]} bronze`}>
-                      {tally.map((n, i) => (n ? <span key={i}>{`${MEDAL[i + 1]}${n > 1 ? `\u00a0${n}` : ''}`}</span> : null))}
+                      {tally.map((n, i) =>
+                        n ? (
+                          <span key={i} className="recap-tally-item">
+                            {MEDAL[i + 1]}
+                            <b className="tnum">{n}</b>
+                          </span>
+                        ) : null,
+                      )}
                     </span>
                   )}
                 </div>
@@ -170,11 +185,13 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                   <div className="recap-finals">
                     {medals.length ? 'Autres finales' : finals.length > 1 ? 'Finales' : 'Finale'} :{' '}
                     {finals.map((f, i) => (
-                      <span key={f.id} className="nowrap">
+                      <Fragment key={f.id}>
                         {i > 0 ? ' · ' : ''}
-                        {f.place ? `${placeText(f.place)} ` : ''}
-                        {eventLabel(f.distance, f.stroke)} <span className="tnum">{formatTime(f.timeCs)}</span>
-                      </span>
+                        <span className="nowrap">
+                          {f.place ? `${placeText(f.place)} ` : ''}
+                          {eventLabel(f.distance, f.stroke)} <span className="tnum">{formatTime(f.timeCs)}</span>
+                        </span>
+                      </Fragment>
                     ))}
                   </div>
                 )}
@@ -203,9 +220,12 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                 {(s.best?.place || s.finals > 0) && (
                   <div className="row-sub">
                     {[
-                      s.best?.place
-                        ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
-                        : null,
+                      // Médaillé : ses médailles (détail dans « Podiums » au-dessus) ; sinon sa meilleure place
+                      s.podiums
+                        ? medalsOf(s.swimmer.id)
+                        : s.best?.place
+                          ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
+                          : null,
                       s.finals ? plural(s.finals, 'finale') : null,
                     ]
                       .filter(Boolean)
