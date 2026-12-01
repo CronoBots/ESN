@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
-import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
+import { isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle } from './ui';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { TimelineMeetCard, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
 import { achievements, chronoCompare, pointsFor, swimmerSummary } from '../lib/stats';
@@ -11,7 +11,7 @@ import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankCategory, rankLabel } from '../lib/rankings';
-import { bestTimesTable, careerSpan, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
+import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
 import { swimrankingsUrl } from '../lib/swimrankings';
@@ -20,6 +20,7 @@ import { gapLabel, LevelGoals, useLevelGoals } from './Levels';
 import { recordComplete } from '../lib/clubRecords';
 import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from './Qualifying';
 import { SwimmerMedals } from './Medals';
+import { SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
@@ -34,6 +35,9 @@ import type { Swimmer } from '../store/types';
  * `home` : sur l'accueil (pas de bouton « Afficher sur l'accueil ») ; `afterHero` : bandeau sous l'en-tête
  * (installation) ; `children` : à la fin de la 2e colonne (la vie du club, sur l'accueil).
  */
+
+/** Espace insécable (« 6 épr. », « 2 Mistral » ne se coupent pas). */
+const NB = '\u00a0';
 export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: Swimmer; home?: boolean; afterHero?: ReactNode; children?: ReactNode }) {
   const data = useData();
   const pbFlags = usePbFlags();
@@ -92,7 +96,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const syncing = useSyncStatus() != null;
 
   const trophies = useMemo(() => achievements(mine, swimmer, data.meets, pbFlags), [mine, swimmer, data.meets, pbFlags]);
-  const span = useMemo(() => careerSpan(mine), [mine]);
   const bests = useMemo(() => bestTimesTable(mine), [mine]);
   const held = useMemo(() => (swimmer.member ? clubRecordsHeld(data.swims, data.swimmers, swimmer, data.officialRecords) : []), [data.swims, data.swimmers, swimmer, data.officialRecords]);
   const seasons = useMemo(() => seasonsSummary(mine, swimmer, pbFlags), [mine, swimmer, pbFlags]);
@@ -108,17 +111,20 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const noneFollowed = !data.swimmers.some(isFollowed);
   const unlocked = trophies.filter((t) => t.unlocked).length;
   const lastCheck = data.settings.liveSync.lastCheck;
-  const bestsCount = bests.reduce((a, r) => a + (r.scm ? 1 : 0) + (r.lcm ? 1 : 0), 0);
   // Les pages Records, Progression… montrent le nageur choisi sur l'accueil
   const openFor = (path: string) => () => {
     actions.selectSwimmer(id);
     navigate(path);
   };
-  const club = swimmer.former ? 'Ancien membre de l’ESN' : swimmer.member || isActiveMember(swimmer) ? 'Ecole Seraing Natation' : swimmer.club;
+  // Nageur de l'ESN : le club va de soi dans l'application ; sinon son club (ou « ancien membre »)
+  const club = swimmer.former ? 'Ancien membre de l’ESN' : swimmer.member || isActiveMember(swimmer) ? undefined : swimmer.club;
+  // Saisons de compétition nagées (septembre → août) : « 1re saison », « 3e saison »
+  const seasonCount = seasons.length;
   // Chaque élément reste d'un bloc (« 13 ans » ne se coupe jamais) ; les éléments passent à la ligne entiers
   const meta = [
     age != null ? `${age} ans` : null,
-    span.first && swimmer.member ? `au club depuis ${span.first.date.slice(0, 4)}` : null,
+    swimmer.birthYear ? `né${swimmer.gender === 'F' ? 'e' : ''} en ${swimmer.birthYear}` : null,
+    seasonCount ? `${seasonCount === 1 ? '1re' : `${seasonCount}e`} saison` : null,
   ].filter((x): x is string => !!x);
   // Meilleure performance (le plus de points) et son rang national sur la même épreuve, s'il est connu
   const signature = summary.bestPoints;
@@ -126,7 +132,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     ? ranks.find((r) => r.course === signature.swim.course && r.distance === signature.swim.distance && r.stroke === signature.swim.stroke)
     : undefined;
   const strengths = strokeProfile(summary.strokePoints);
-  const otherRank = ranks.find((r) => r !== sigRank);
   // Progression saison par saison et qualifications aux championnats (temps limites publiés)
   const trend = useMemo(() => pointsTrend(seasons, seasonOf(today)), [seasons, today]);
   const qualifying = useQualifying();
@@ -135,15 +140,104 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     [qualifying, swimmer, mine, today],
   );
   const closest = quals?.closest;
+  // Distinctions de la fiche : temps limites, classement belge, médailles, records du club, niveaux FFBN
+  const medals = SHOW_MEDAL_COUNTS && !swimmer.former ? summary.medals : null;
+  const distinctions: { key: string; kind: string; icon: IconName; value: string; label: string; sub?: ReactNode; open: () => void; aria: string }[] = [];
+  for (const { championship: c, events } of quals?.qualified.slice(0, 2) ?? []) {
+    const label = c.provisional ? `limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''}` : swimmer.gender === 'F' ? 'qualifiée' : 'qualifié';
+    distinctions.push({
+      key: `q${c.id}`,
+      kind: 'qual',
+      icon: 'check',
+      value: String(events.length),
+      label: c.provisional ? label : `${label} · ${events.length}${NB}épr.`,
+      sub: championshipShort(c),
+      open: () => navigate('/championships'),
+      aria: `${championshipShort(c)} : ${events.length} épreuve${events.length > 1 ? 's' : ''}, ${label}`,
+    });
+  }
+  if (closest && !quals?.qualified.length)
+    distinctions.push({
+      key: 'near',
+      kind: 'near',
+      icon: 'stopwatch',
+      value: gapLabel(closest.next!.gapCs!),
+      label: 'de la limite',
+      sub: `${eventLabel(closest.distance, closest.stroke)} · ${championshipShort(closest.championship)}`,
+      open: () => navigate(`/event/${id}/${closest.championship.course}/${closest.distance}/${closest.stroke}`),
+      aria: `À ${gapLabel(closest.next!.gapCs!)} de la limite au ${eventLabel(closest.distance, closest.stroke)}, ${championshipShort(closest.championship)}`,
+    });
+  const bestRank = ranks.find((r) => r !== sigRank);
+  if (bestRank)
+    distinctions.push({
+      key: 'rank',
+      kind: 'rank',
+      icon: 'ranking',
+      value: rankLabel(bestRank.rank),
+      label: 'en Belgique',
+      sub: `${eventLabel(bestRank.distance, bestRank.stroke)} · ${courseLabel(bestRank.course)}`,
+      open: () => navigate(`/event/${id}/${bestRank.course}/${bestRank.distance}/${bestRank.stroke}`),
+      aria: `${rankLabel(bestRank.rank)} en Belgique au ${eventLabel(bestRank.distance, bestRank.stroke)} en ${courseLabel(bestRank.course)}`,
+    });
+  if (medals && medals.total > 0)
+    distinctions.push({
+      key: 'medals',
+      kind: 'medal',
+      icon: 'medal',
+      value: String(medals.total),
+      label: `médaille${medals.total > 1 ? 's' : ''}`,
+      sub: (
+        <span className="hero-award-medals">
+          {(['gold', 'silver', 'bronze'] as const).map((k) =>
+            medals[k] ? (
+              <span key={k} className={`medal-${k}`}>
+                <span className="medal-dot" /> {medals[k]}
+              </span>
+            ) : null,
+          )}
+        </span>
+      ),
+      open: openFor('/progress'),
+      aria: `${medals.total} médailles : ${medals.gold} en or, ${medals.silver} en argent, ${medals.bronze} en bronze`,
+    });
+  if (held.length > 0)
+    distinctions.push({
+      key: 'club',
+      kind: 'record',
+      icon: 'trophy',
+      value: String(held.length),
+      label: `record${held.length > 1 ? 's' : ''} du club`,
+      sub: held.length === 1 ? `${eventLabel(held[0].swim.distance, held[0].swim.stroke)} · ${held[0].band.short}` : undefined,
+      open: () => navigate('/club-records'),
+      aria: `${held.length} record${held.length > 1 ? 's' : ''} du club`,
+    });
+  if (levelTotal > 0)
+    distinctions.push({
+      key: 'levels',
+      kind: 'level',
+      icon: 'target',
+      value: String(levelTotal),
+      label: `niveau${levelTotal > 1 ? 'x' : ''} FFBN`,
+      sub: [...LEVELS]
+        .reverse()
+        .filter((l) => reached[l])
+        .map((l) => `${reached[l]}${NB}${l}`)
+        .join(' · '),
+      open: openFor('/levels'),
+      aria: `Niveaux FFBN : ${[...LEVELS].reverse().filter((l) => reached[l]).map((l) => `${reached[l]} ${l}`).join(', ')}`,
+    });
 
   return (
     <>
-      <div className="hero">
+      <div className="hero pro">
+        {/* En-tête de fiche : photo, prénom et NOM, identité sportive, club */}
         <div className="hero-top">
-          <Avatar swimmer={swimmer} size={60} onBrand />
+          <Avatar swimmer={swimmer} size={78} onBrand />
           <div className="grow hero-id">
-            <div className="hero-name">{fullName(swimmer)}</div>
-            {club && <div className="hero-club">{club}</div>}
+            <div className="hero-name">
+              <span className="hero-first">{swimmer.firstName}</span>
+              <span className="hero-last">{swimmer.lastName.toUpperCase()}</span>
+            </div>
             {meta.length > 0 && (
               <div className="hero-meta hero-parts">
                 {meta.map((m) => (
@@ -151,44 +245,28 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                 ))}
               </div>
             )}
+            <div className="hero-club">
+              {!club && <img className="hero-club-logo" src="./brand/esn-mark.png" alt="" />}
+              {club ?? 'Ecole Seraing Natation'}
+            </div>
           </div>
           {!home && <FollowButton swimmer={swimmer} />}
         </div>
 
-        {quals && (quals.qualified.length > 0 || closest) && (
-          <div className="hero-quals">
-            {quals.qualified.slice(0, 2).map(({ championship: c, events }) => (
-              <button key={c.id} className="hero-qual" onClick={() => navigate('/championships')}>
-                <Icon name="check" />
-                <span className="hero-parts">
-                  <span>
-                    {c.provisional
-                      ? `Limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''}`
-                      : swimmer.gender === 'F'
-                        ? 'Qualifiée'
-                        : 'Qualifié'}
-                  </span>
-                  <span>{championshipShort(c)}</span>
-                  <span>
-                    {events.length}&nbsp;épreuve{events.length > 1 ? 's' : ''}
-                  </span>
-                  {c.provisional && <span>limites {c.limitsEdition}</span>}
+        {/* Distinctions : même format pour toutes, de la plus prestigieuse à la plus courante ; chacune ouvre son détail */}
+        {distinctions.length > 0 && (
+          // Disposition selon le nombre : 1 à 3 sur une ligne, 4 en carré 2 × 2, 5 en 3 puis 2, 6 en deux lignes de 3
+          <div className={`hero-awards n-${distinctions.length}`} role="list" aria-label="Distinctions">
+            {distinctions.map((d) => (
+              <button key={d.key} className={`hero-award ${d.kind}`} role="listitem" onClick={d.open} aria-label={d.aria}>
+                <span className="hero-award-ico" aria-hidden="true">
+                  <Icon name={d.icon} />
                 </span>
+                <b className="hero-award-value tnum">{d.value}</b>
+                <span className="hero-award-label">{d.label}</span>
+                {d.sub && <span className="hero-award-sub">{d.sub}</span>}
               </button>
             ))}
-            {closest && (
-              <button
-                className="hero-qual near"
-                onClick={() => navigate(`/event/${id}/${closest.championship.course}/${closest.distance}/${closest.stroke}`)}
-              >
-                <Icon name="stopwatch" />
-                <span className="hero-parts">
-                  <span>À {gapLabel(closest.next!.gapCs!)} de la limite</span>
-                  <span>{eventLabel(closest.distance, closest.stroke)}</span>
-                  <span>{championshipShort(closest.championship)}</span>
-                </span>
-              </button>
-            )}
           </div>
         )}
 
@@ -239,94 +317,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             <span>{races > 1 ? 'Courses' : 'Course'}</span>
           </div>
           <div className="hero-stat" role="listitem">
-            <b>{bestsCount}</b>
-            <span>Records perso</span>
-          </div>
-          <div className="hero-stat" role="listitem">
             <b>{summary.pbsThisSeason}</b>
             <span>PB cette saison</span>
           </div>
         </div>
 
         {trend && <HeroTrend trend={trend} />}
-
-        {strengths.length > 0 && (
-          <div className="hero-strokes">
-            <div className="hero-kicker">Points par nage</div>
-            <div className="hero-stroke-grid" role="list">
-              {strengths.map((s) => (
-                <div
-                  key={s.stroke}
-                  className={`hero-stroke${s.best ? ' best' : ''}${s.points == null ? ' none' : ''}`}
-                  role="listitem"
-                  aria-label={`${STROKE_BY_ID[s.stroke].label} : ${s.points != null ? `${s.points} points` : 'pas encore nagée'}${s.best ? ', nage la plus forte' : ''}`}
-                >
-                  <b className="tnum">{s.points ?? '–'}</b>
-                  <span className="hero-gauge" aria-hidden="true">
-                    <i style={{ width: `${Math.round(s.ratio * 100)}%` }} />
-                  </span>
-                  <span className="hero-stroke-name">{STROKE_BY_ID[s.stroke].label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {(held.length > 0 || levelTotal > 0 || otherRank) && (
-          <div className="hero-badges">
-            {/* Distinctions, de la plus parlante à la plus courante ; chacune ouvre son détail */}
-            {otherRank && (
-              <button
-                className="hero-badge"
-                onClick={() => navigate(`/event/${id}/${otherRank.course}/${otherRank.distance}/${otherRank.stroke}`)}
-                aria-label={`${rankLabel(otherRank.rank)} en Belgique au ${eventLabel(otherRank.distance, otherRank.stroke)} en ${courseLabel(otherRank.course)} : voir l’épreuve`}
-              >
-                <span className="hero-badge-ico rank" aria-hidden="true">
-                  <Icon name="ranking" />
-                </span>
-                <span className="hero-badge-txt">
-                  <b>{rankLabel(otherRank.rank)}</b> en Belgique
-                  <span className="hero-badge-sub">
-                    {eventLabel(otherRank.distance, otherRank.stroke)} · {courseLabel(otherRank.course)}
-                  </span>
-                </span>
-                <Icon name="chevronRight" className="hero-badge-chev" />
-              </button>
-            )}
-            {held.length > 0 && (
-              <button className="hero-badge" onClick={() => navigate('/club-records')} aria-label={`${held.length} record${held.length > 1 ? 's' : ''} du club : voir les records du club`}>
-                <span className="hero-badge-ico record" aria-hidden="true">
-                  <Icon name="trophy" />
-                </span>
-                <span className="hero-badge-txt">
-                  <b>{held.length}</b> record{held.length > 1 ? 's' : ''} du club
-                </span>
-                <Icon name="chevronRight" className="hero-badge-chev" />
-              </button>
-            )}
-            {levelTotal > 0 && (
-              <button
-                className="hero-badge"
-                onClick={openFor('/levels')}
-                aria-label={`Niveaux FFBN : ${[...LEVELS].reverse().filter((l) => reached[l]).map((l) => `${reached[l]} ${l}`).join(', ')} : voir les niveaux`}
-              >
-                <span className="hero-badge-ico level" aria-hidden="true">
-                  <Icon name="target" />
-                </span>
-                <span className="hero-badge-txt">Niveaux FFBN</span>
-                {[...LEVELS]
-                  .reverse()
-                  .filter((l) => reached[l])
-                  .map((l) => (
-                    <span key={l} className={`hero-lvl lvl-${l.toLowerCase()}`} aria-hidden="true">
-                      <b>{reached[l]}</b> {l}
-                    </span>
-                  ))}
-                <Icon name="chevronRight" className="hero-badge-chev" />
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       {!home && (
@@ -560,6 +556,42 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               </div>
             </Section>
           )}
+          {strengths.length > 0 && (
+            <Section title="Profil par nage">
+              <div className="list stroke-profile">
+                {strengths.map((st) => {
+                  const best = summary.strokePoints.find((x) => x.stroke === st.stroke)?.best;
+                  const label = STROKE_BY_ID[st.stroke].label;
+                  const body = (
+                    <>
+                      <span className="sp-name">
+                        <StrokeDot stroke={st.stroke} />
+                        <b>{label}</b>
+                        {st.best && <span className="badge first">Nage forte</span>}
+                      </span>
+                      <span className="sp-pts tnum">{st.points != null ? <><b>{st.points}</b> pts</> : <span className="muted">pas encore nagée</span>}</span>
+                      <span className="sp-bar" aria-hidden="true">
+                        <i style={{ width: `${Math.round(st.ratio * 100)}%`, background: `var(${STROKE_BY_ID[st.stroke].colorVar})` }} />
+                      </span>
+                      {best && (
+                        <span className="sp-sub">
+                          {eventLabel(best.distance, best.stroke)} en <span className="tnum">{formatTime(best.timeCs!)}</span> · {courseLabel(best.course)} · {swimDate(best)}
+                        </span>
+                      )}
+                    </>
+                  );
+                  return best ? (
+                    <button key={st.stroke} className="sp-row" onClick={() => navigate(`/event/${id}/${best.course}/${best.distance}/${best.stroke}`)} aria-label={`${label} : ${st.points} points${st.best ? ', nage la plus forte' : ''}, meilleure épreuve ${eventLabel(best.distance, best.stroke)} en ${formatTime(best.timeCs!)}`}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div key={st.stroke} className="sp-row none">{body}</div>
+                  );
+                })}
+              </div>
+              <div className="section-foot">Points World Aquatics de la meilleure course de chaque nage, et l’épreuve qui les a rapportés : plus il y a de points, plus le temps est rapide.</div>
+            </Section>
+          )}
           {bests.length > 0 && (
             <Section title="Meilleurs temps" action={<button className="section-link" onClick={openFor('/records')}>Détail</button>}>
               <div className="card bt-table">
@@ -756,7 +788,7 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
               <b className="tnum">{signed(trend.delta)}</b>&nbsp;pts
             </div>
             <div className="hero-trend-sub">
-              {seasonShort(trend.season!)} vs {seasonShort(trend.previous!)}
+              par rapport à {seasonShort(trend.previous!)}
             </div>
           </>
         ) : (
