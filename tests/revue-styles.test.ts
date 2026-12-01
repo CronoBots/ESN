@@ -251,9 +251,11 @@ describe('styles', () => {
     expect(rule('.hero-stat span')).not.toMatch(/opacity/);
     const cell = over([255, 255, 255], 0.14, hex('#2357d0'));
     expect(ratio([255, 255, 255], cell)).toBeGreaterThanOrEqual(4.5);
-    const color = rule('.lvl-chip.lvl-mistral').match(/color:\s*(#[0-9a-f]{6})/);
-    expect(color).not.toBeNull();
-    expect(ratio(hex(color![1]), over(hex('#0d8478'), 0.13, [255, 255, 255]))).toBeGreaterThanOrEqual(4.5);
+    // Pastille Mistral : texte en teinte « ink » (plus foncée en clair, plus claire en sombre)
+    expect(rule('.lvl-chip.lvl-mistral')).toMatch(/color:\s*var\(--lvl-mistral-ink\)/);
+    const ink = css.match(/--lvl-mistral-ink:\s*(#[0-9a-f]{6})/);
+    expect(ink).not.toBeNull();
+    expect(ratio(hex(ink![1]), over(hex('#0d8478'), 0.13, [255, 255, 255]))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('le message toast ne capte pas les touchers destinés aux boutons du haut', () => {
@@ -278,3 +280,41 @@ describe('styles', () => {
     expect(block).toMatch(/height:\s*0/);
   });
 });
+
+describe('mode sombre (thème du téléphone, sans réglage)', () => {
+  // Deux blocs sombres : couleurs de base (après :root), puis réglages propres (fin du fichier, niveaux FFBN)
+  const first = css.indexOf('@media (prefers-color-scheme: dark)');
+  const base = css.slice(first, css.indexOf('\n}\n', first));
+  const extra = css.slice(css.lastIndexOf('@media (prefers-color-scheme: dark)'));
+  const token = (name: string) => {
+    const re = new RegExp(`--${name}:\\s*([^;]+);`);
+    return (extra.match(re) ?? base.match(re))?.[1].trim();
+  };
+
+  it('couleurs sombres définies dans un bloc qui suit le téléphone, et barre du navigateur assortie', () => {
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root \{\s*color-scheme: dark;/);
+    expect(html).toMatch(/name="theme-color" content="#0c0c0e" media="\(prefers-color-scheme: dark\)"/);
+    expect(html).toMatch(/name="color-scheme" content="light dark"/);
+    // Consigne du club : rien en manuel, pas de réglage « Apparence »
+    expect(readFileSync('src/screens/Settings.tsx', 'utf8')).not.toMatch(/Apparence/);
+  });
+
+  it('textes secondaires, liens et pastilles lisibles (4,5:1) sur les cartes sombres', () => {
+    const card = hex(token('card')!);
+    const text = hex(token('text')!);
+    const a3 = Number(token('text-3')!.match(/([\d.]+)\)$/)![1]);
+    expect(ratio(over(text, a3, card), card)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(hex(token('accent')!), card)).toBeGreaterThanOrEqual(4.5);
+    for (const t of ['stroke-free-tag', 'stroke-back-tag', 'stroke-breast-tag', 'stroke-fly-tag', 'stroke-im-tag', 'lvl-trident', 'lvl-requin'])
+      expect(ratio([255, 255, 255], hex(token(t)!)), t).toBeGreaterThanOrEqual(4.5);
+    const ink = hex(token('lvl-mistral-ink')!);
+    expect(ratio(ink, over(hex(token('lvl-mistral')!), 0.13, card))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('logo éclairci en mode sombre, écran d’ouverture inchangé (logo en couleurs sur fond blanc)', () => {
+    const ui = readFileSync('src/components/ui.tsx', 'utf8');
+    expect(ui).toMatch(/srcSet=\{`\.\/brand\/\$\{base\}-dark\.png`\} media="\(prefers-color-scheme: dark\)"/);
+    expect(html).toMatch(/#splash \{[^}]*background: #ffffff/);
+  });
+});
+
