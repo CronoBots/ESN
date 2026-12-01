@@ -66,7 +66,8 @@ export function Home() {
 
   return (
     <>
-      <NavBar title="Mon espace" wide brand={<BrandLogo height={88} />} />
+      {/* Titre comme les autres onglets, logo du club en écusson à droite : la fiche du nageur remonte */}
+      <NavBar title="Mon espace" wide aside={<BrandLogo variant="mark" height={34} />} />
       <main className="page wide">
         <LiveBanner />
         {swimmers.length > 0 && (

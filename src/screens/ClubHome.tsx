@@ -54,7 +54,7 @@ export function ClubHome() {
 
   return (
     <>
-      <NavBar title="Club" subtitle="Ecole Seraing Natation" brand={<BrandLogo height={88} />} />
+      <NavBar title="Club" subtitle="Ecole Seraing Natation" aside={<BrandLogo variant="mark" height={34} />} />
       <main className="page">
         <LiveBanner />
         <ClubWeekendCard />
