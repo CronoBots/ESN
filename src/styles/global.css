@@ -2807,6 +2807,9 @@ textarea.textinput {
 
 /* Progression : gain de points d'une saison sur l'autre et courbe des saisons */
 .hero-trend {
+  --trend-ink: #fff;
+  --trend-area: rgba(255, 255, 255, 0.14);
+  --trend-bg: #1f4dbf;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -5525,50 +5528,66 @@ button.meet-nav-btn:active {
 }
 
 /* =========================================================================
-   Fiche de profil du nageur (carte bleue) : en-tête d'athlète et distinctions
+   Fiche de profil du nageur : carte blanche structurée, en-tête bleu d'athlète,
+   identité, chiffres clés, palmarès, progression
    ========================================================================= */
-.hero.pro .hero-top {
-  align-items: flex-start;
+.pcard {
+  position: relative;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow), 0 10px 30px rgba(24, 24, 27, 0.06);
 }
 
-.hero.pro .hero-name {
+/* En-tête : bande bleue du club (texte blanc à 6,3:1 et plus) */
+.pcard-head {
+  position: relative;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 18px 18px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.12), transparent 60%),
+    linear-gradient(160deg, var(--brand-solid) 0%, #1f4dbf 60%, #183f9e 100%);
+  color: #fff;
 }
 
-.hero.pro .hero-first {
-  font-family: var(--font);
-  font-size: 17px;
+.pcard-id {
+  flex: 1;
+  min-width: 0;
+}
+
+.pcard-first {
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0;
+  line-height: 1.2;
   opacity: 0.92;
 }
 
-.hero.pro .hero-last {
+.pcard-last {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
   font-size: 30px;
+  font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1;
+  text-wrap: balance;
 }
 
-.hero.pro .hero-meta {
-  margin-top: 6px;
-}
-
-.hero.pro .hero-club {
+.pcard-club {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 7px;
-  overflow: visible;
+  gap: 8px;
+  margin-top: 8px;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
-  /* Nom du club en entier, sur deux lignes au besoin */
-  white-space: normal;
 }
 
 /* Logo du club sur une pastille blanche : ses couleurs restent celles du club sur le fond bleu */
-.hero-club-logo {
+.pcard-club-logo {
   flex-shrink: 0;
   height: 20px;
   width: auto;
@@ -5577,150 +5596,260 @@ button.meet-nav-btn:active {
   background: #fff;
 }
 
-/* Distinctions : tuiles de même format (pictogramme, chiffre clé, libellé, précision), trois par ligne */
-.hero-awards {
-  position: relative;
-  z-index: 1;
+.pcard-head .follow-btn {
+  align-self: flex-start;
+  color: #fff;
+}
+
+/* Identité : quatre faits, intitulé en petites capitales au-dessus de la valeur */
+.pcard-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  margin: 0;
+  padding: 12px 6px;
+  border-bottom: 0.5px solid var(--separator);
 }
 
-.hero-awards.n-1 {
-  grid-template-columns: minmax(0, 1fr);
+.pcard-facts > div {
+  min-width: 0;
+  padding: 0 6px;
+  text-align: center;
 }
 
-.hero-awards.n-2,
-.hero-awards.n-4 {
+/* Intitulés des faits un peu plus serrés : « COMPÉTITIONS » tient dans sa colonne */
+.pcard-facts dt {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.pcard-facts > div + div {
+  border-left: 0.5px solid var(--separator);
+}
+
+.pcard-facts dt,
+.pcard-title,
+.pcard-kpi-label {
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.pcard-facts dd {
+  margin: 3px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.pcard-section {
+  padding: 14px 16px 16px;
+}
+
+.pcard-section + .pcard-section {
+  border-top: 0.5px solid var(--separator);
+}
+
+.pcard-title {
+  margin: 0 0 10px;
+}
+
+/* Chiffres clés : quatre tuiles de même format, en carré */
+.pcard-kpis {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-/* Cinq distinctions : trois sur la première ligne, les deux dernières se partagent la seconde */
-.hero-awards.n-5 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.hero-awards.n-5 > * {
-  grid-column: span 2;
-}
-
-.hero-awards.n-5 > :nth-child(n + 4) {
-  grid-column: span 3;
-}
-
-.hero-award {
+.pcard-kpi {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  min-height: 84px;
-  padding: 10px 11px 9px;
+  padding: 10px 12px 11px;
   border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  color: #fff;
+  border-radius: 12px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.pcard-kpi {
+  cursor: pointer;
+}
+
+button.pcard-kpi:active {
+  background: var(--card-3);
+}
+
+.pcard-kpi-value {
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pcard-kpi-value small {
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pcard-kpi-sub {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.pcard-medals {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.pcard-medals .medal-dot {
+  width: 9px;
+  height: 9px;
+}
+
+/* Palmarès : une ligne par distinction, pictogramme sur carré coloré */
+.pcard-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -16px -16px;
+}
+
+.pcard-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 16px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: none;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.hero-award:hover {
-  background: rgba(255, 255, 255, 0.18);
+.pcard-row:first-child {
+  border-top: 0;
 }
 
-.hero-award:active {
-  background: rgba(255, 255, 255, 0.24);
+.pcard-row:active {
+  background: var(--fill);
 }
 
-.hero-award:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.hero-award-ico {
+.pcard-row-ico {
   display: inline-grid;
-  width: 26px;
-  height: 26px;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--brand-solid);
-}
-
-.hero-award-ico svg {
-  width: 15px;
-  height: 15px;
-}
-
-.hero-award.medal .hero-award-ico,
-.hero-award.record .hero-award-ico {
-  /* Or du trophée et de la médaille : 3,6:1 sur blanc (pictogramme) */
-  color: #a87700;
-}
-
-.hero-award.level .hero-award-ico {
-  color: var(--lvl-mistral);
-}
-
-.hero-award.near .hero-award-ico {
-  color: var(--warning);
-}
-
-.hero-award-value {
-  margin-top: 7px;
-  font-family: var(--font-display);
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.hero-award-label {
-  margin-top: 2px;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.hero-award-sub {
-  margin-top: 3px;
-  font-size: 11.5px;
-  line-height: 1.25;
-  opacity: 0.88;
-  overflow-wrap: anywhere;
-}
-
-.hero-award-medals {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px 7px;
-}
-
-.hero-award-medals .medal-dot {
-  width: 8px;
-  height: 8px;
-}
-
-/* Temps limites atteints : la distinction la plus forte, en tuile blanche (vert sur blanc : 5,3:1) */
-.hero-award.qual {
-  background: #fff;
-  box-shadow: none;
-  color: var(--success);
-}
-
-.hero-award.qual:hover,
-.hero-award.qual:active {
-  background: #f1f8f3;
-}
-
-.hero-award.qual .hero-award-ico {
-  background: var(--success);
+  border-radius: 9px;
+  background: var(--brand-solid);
   color: #fff;
 }
 
-.hero-award.qual .hero-award-sub {
+.pcard-row-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pcard-row.qual .pcard-row-ico {
+  background: #1f8f3a;
+}
+
+.pcard-row.near .pcard-row-ico {
+  background: #c25e00;
+}
+
+.pcard-row.record .pcard-row-ico {
+  background: #b98500;
+}
+
+.pcard-row.level .pcard-row-ico {
+  background: var(--lvl-mistral);
+}
+
+.pcard-row-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pcard-row-body b {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.pcard-row-body span {
+  margin-top: 1px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.pcard-row.qual .pcard-row-body span {
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* Progression : la courbe de la carte bleue, aux couleurs de la fiche */
+.pcard .hero-trend {
+  --trend-ink: var(--accent);
+  --trend-area: var(--accent-soft);
+  --trend-bg: var(--card);
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pcard .hero-trend .hero-kicker {
+  display: none;
+}
+
+/* Courbe étirée sans garder ses proportions : largeur limitée, le point final reste rond */
+.pcard .hero-trend-chart {
+  max-width: 360px;
+  margin-left: auto;
+}
+
+.pcard .hero-trend-delta {
+  margin-top: 0;
+  color: var(--text-2);
+}
+
+.pcard .hero-trend-delta b {
+  color: var(--success);
+}
+
+.pcard .hero-trend-sub,
+.pcard .hero-trend-axis {
   color: var(--text-2);
   opacity: 1;
 }
 
+/* Tablette et ordinateur : les quatre chiffres clés sur une ligne */
+@media (min-width: 700px) {
+  .pcard-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
