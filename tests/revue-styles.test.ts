@@ -234,8 +234,10 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/<noscript>\s*<style>[^<]*#splash\s*\{\s*display:\s*none/);
   });
 
-  it('barre d’état « default » : heure et batterie lisibles sur le fond clair avant iOS 26', () => {
-    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
+  it('barre d’état transparente, heure et batterie en blanc sur le fond noir', () => {
+    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+    // La zone de l'heure est réservée dans l'application installée
+    expect(css).toMatch(/html\.pwa \.navbar \{\s*padding-top: calc\(var\(--safe-top\) \+ 14px\)/);
   });
 });
 
@@ -281,21 +283,22 @@ describe('styles', () => {
   });
 });
 
-describe('mode sombre (thème du téléphone, sans réglage)', () => {
-  // Deux blocs sombres : couleurs de base (après :root), puis réglages propres (fin du fichier, niveaux FFBN)
-  const first = css.indexOf('@media (prefers-color-scheme: dark)');
-  const base = css.slice(first, css.indexOf('\n}\n', first));
-  const extra = css.slice(css.lastIndexOf('@media (prefers-color-scheme: dark)'));
+describe('thème sombre pour tous', () => {
+  // Couleurs sombres : bloc :root placé après celui du thème clair, puis réglages propres en fin de fichier
+  const start = css.indexOf('/* Thème sombre pour tous');
+  const base = css.slice(start, css.indexOf('\n}\n', start));
+  const extra = css.slice(css.lastIndexOf('Thème sombre : réglages propres'));
   const token = (name: string) => {
     const re = new RegExp(`--${name}:\\s*([^;]+);`);
     return (extra.match(re) ?? base.match(re))?.[1].trim();
   };
 
-  it('couleurs sombres définies dans un bloc qui suit le téléphone, et barre du navigateur assortie', () => {
-    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root \{\s*color-scheme: dark;/);
-    expect(html).toMatch(/name="theme-color" content="#0c0c0e" media="\(prefers-color-scheme: dark\)"/);
-    expect(html).toMatch(/name="color-scheme" content="light dark"/);
-    // Consigne du club : rien en manuel, pas de réglage « Apparence »
+  it('toujours sombre, quel que soit le réglage du téléphone, et sans réglage dans l’application', () => {
+    expect(start).toBeGreaterThan(css.indexOf(':root {'));
+    expect(base).toMatch(/:root \{\s*color-scheme: dark;/);
+    expect(css).not.toMatch(/prefers-color-scheme/);
+    expect(html).toMatch(/name="theme-color" content="#0c0c0e"/);
+    expect(html).toMatch(/name="color-scheme" content="dark"/);
     expect(readFileSync('src/screens/Settings.tsx', 'utf8')).not.toMatch(/Apparence/);
   });
 
@@ -311,10 +314,9 @@ describe('mode sombre (thème du téléphone, sans réglage)', () => {
     expect(ratio(ink, over(hex(token('lvl-mistral')!), 0.13, card))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('logo éclairci en mode sombre, écran d’ouverture inchangé (logo en couleurs sur fond blanc)', () => {
+  it('logo éclairci dans l’application, écran d’ouverture inchangé (logo en couleurs sur fond blanc)', () => {
     const ui = readFileSync('src/components/ui.tsx', 'utf8');
-    expect(ui).toMatch(/srcSet=\{`\.\/brand\/\$\{base\}-dark\.png`\} media="\(prefers-color-scheme: dark\)"/);
+    expect(ui).toMatch(/src=\{`\.\/brand\/\$\{base\}-dark\.png`\}/);
     expect(html).toMatch(/#splash \{[^}]*background: #ffffff/);
   });
 });
-

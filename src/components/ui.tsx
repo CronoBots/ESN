@@ -727,11 +727,8 @@ export function BrandLogo({
   const base = variant === 'full' ? 'esn-competition' : 'esn-mark';
   return (
     <span className={`brand-logo ${className}`} style={{ height }} role="img" aria-label={variant === 'full' ? 'ESN Compétition' : 'ESN Seraing'}>
-      {/* Mode sombre du téléphone : même logo, vert et bleu éclaircis pour rester lisibles sur fond noir */}
-      <picture>
-        <source srcSet={`./brand/${base}-dark.png`} media="(prefers-color-scheme: dark)" />
-        <img src={`./brand/${base}.png`} alt="" height={height} />
-      </picture>
+      {/* Thème sombre : même logo, vert et bleu éclaircis pour rester lisibles sur fond noir */}
+      <img src={`./brand/${base}-dark.png`} alt="" height={height} />
     </span>
   );
 }
