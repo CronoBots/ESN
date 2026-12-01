@@ -1,7 +1,7 @@
 /* =========================================================================
    ESN Compétition — système de design
-   Thème sombre pour tous, neutre : fond presque noir, cartes gris anthracite, texte blanc ;
-   le bleu ESN pour la carte du nageur et les actions.
+   Thème unique, neutre : fond gris clair, cartes blanches, texte presque noir ;
+   le bleu ESN pour la barre du haut, la carte du nageur et les actions.
    Barlow (texte) et Barlow Condensed (titres, temps et chiffres).
    ========================================================================= */
 
@@ -88,61 +88,6 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Thème sombre pour tous (choix du club), quel que soit le réglage du téléphone : ces couleurs
-   remplacent celles du thème clair ci-dessus, gardées pour pouvoir y revenir.
-   Contrastes vérifiés (WCAG AA, 4,5:1 et plus) : textes secondaires 6,3:1 sur les cartes, bleu des liens
-   6,8:1, blanc sur les badges de nage 4,6:1. Couleurs des nages : palette déjà validée sur fond sombre
-   (daltonisme et vision normale). */
-:root {
-  color-scheme: dark;
-  --bg: #0c0c0e;
-  --bg-solid: #0c0c0e;
-  --card: #1c1c1f;
-  --card-2: #26262a;
-  --card-3: #333338;
-  --fill: rgba(235, 235, 245, 0.09);
-  --fill-2: rgba(235, 235, 245, 0.16);
-  --separator: rgba(235, 235, 245, 0.12);
-  --text: #f4f4f5;
-  --text-2: rgba(244, 244, 245, 0.72);
-  --text-3: rgba(244, 244, 245, 0.6);
-  --accent: #7aa2ff;
-  --accent-fill: #2e64de;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(122, 162, 255, 0.18);
-  --success: #3fd36a;
-  --success-soft: rgba(48, 209, 88, 0.18);
-  --danger: #ff6961;
-  --danger-soft: rgba(255, 69, 58, 0.2);
-  --warning: #ffb340;
-  --gold: #f5c542;
-  --bar-bg: rgba(12, 12, 14, 0.8);
-  --glass: rgba(36, 36, 40, 0.82);
-  --glass-border: rgba(235, 235, 245, 0.1);
-  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
-  /* En sombre, un liseré à la place de l'ombre */
-  --shadow: 0 0 0 0.5px rgba(235, 235, 245, 0.08);
-  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
-  --brand-green: #4caf6a;
-  --brand-blue: #7aa2ff;
-  --brand-solid: #2357d0;
-  --stroke-free: #3987e5;
-  --stroke-back: #199e70;
-  --stroke-breast: #9085e9;
-  --stroke-fly: #0ca30c;
-  --stroke-im: #d55181;
-  --stroke-free-tag: #2575d1;
-  --stroke-back-tag: #08855d;
-  --stroke-breast-tag: #7467c8;
-  --stroke-fly-tag: #058805;
-  --stroke-im-tag: #c74475;
-  --chart-line: #4b93ea;
-  --chart-2: #e0703f;
-  --chart-3: #1fb07d;
-  --chart-grid: rgba(235, 235, 245, 0.1);
-  --chart-goal: #f5c542;
 }
 
 *,
@@ -1402,15 +1347,15 @@ a.row:active {
 }
 
 .lv-tile.on.lvl-mistral {
-  color: var(--lvl-mistral-ink);
+  color: var(--lvl-mistral);
 }
 
 .lv-tile.on.lvl-trident {
-  color: var(--lvl-trident-ink);
+  color: var(--lvl-trident);
 }
 
 .lv-tile.on.lvl-requin {
-  color: var(--lvl-requin-ink);
+  color: var(--lvl-requin);
 }
 
 .lv-table {
@@ -1530,15 +1475,15 @@ a.row:active {
 }
 
 .lv-cell.next.lvl-mistral b {
-  color: var(--lvl-mistral-ink);
+  color: var(--lvl-mistral);
 }
 
 .lv-cell.next.lvl-trident b {
-  color: var(--lvl-trident-ink);
+  color: var(--lvl-trident);
 }
 
 .lv-cell.next.lvl-requin b {
-  color: var(--lvl-requin-ink);
+  color: var(--lvl-requin);
 }
 
 .lv-legend {
@@ -1567,7 +1512,7 @@ a.row:active {
 }
 
 .lv-legend b {
-  color: var(--lvl-trident-ink);
+  color: var(--lvl-trident);
 }
 
 .lv-note {
@@ -1628,10 +1573,6 @@ a.row:active {
   --lvl-mistral: #0d8478;
   --lvl-trident: #2357d0;
   --lvl-requin: #14254d;
-  /* Mêmes teintes quand elles colorent un texte (plus claires en thème sombre) */
-  --lvl-mistral-ink: #0a6b62;
-  --lvl-trident-ink: #2357d0;
-  --lvl-requin-ink: #14254d;
 }
 
 .lvl-chip {
@@ -1651,13 +1592,13 @@ a.row:active {
   background: rgba(13, 132, 120, 0.13);
   background: color-mix(in srgb, var(--lvl-mistral) 13%, transparent);
   /* Texte un peu plus foncé que la teinte Mistral : 5,4:1 sur son fond (3,9:1 avec la teinte) */
-  color: var(--lvl-mistral-ink);
+  color: #0a6b62;
 }
 
 .lvl-chip.lvl-trident {
   background: rgba(35, 87, 208, 0.13);
   background: color-mix(in srgb, var(--lvl-trident) 13%, transparent);
-  color: var(--lvl-trident-ink);
+  color: var(--lvl-trident);
 }
 
 .lvl-chip.lvl-requin {
@@ -5506,52 +5447,4 @@ button.meet-nav-btn:active {
 /* Réglages de notification choisis avant l'activation : enregistrés, mais pas encore actifs */
 .push-pending {
   opacity: 0.5;
-}
-
-/* =========================================================================
-   Thème sombre : réglages propres à certains éléments (les couleurs de base sont dans :root)
-   ========================================================================= */
-/* Niveaux FFBN : fonds sous un texte blanc (4,6:1 et plus), teintes plus claires pour les textes */
-:root {
-  --lvl-mistral: #0d8478;
-  --lvl-trident: #3a6ae0;
-  --lvl-requin: #3b55a8;
-  --lvl-mistral-ink: #2fbfae;
-  --lvl-trident-ink: #6b93f5;
-  --lvl-requin-ink: #93a8ec;
-}
-
-/* Onglet choisi : un gris plus clair que la carte (le blanc ne se détache plus) */
-.segmented button.active {
-  background: var(--card-3);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-}
-
-/* Places 1 à 3 : pastilles teintées et textes clairs */
-.place-pill.place-1 {
-  background: rgba(245, 197, 66, 0.2);
-  color: #f5d27a;
-}
-.place-pill.place-2 {
-  background: rgba(200, 206, 216, 0.18);
-  color: #d5dae2;
-}
-.place-pill.place-3 {
-  background: rgba(225, 150, 90, 0.2);
-  color: #eab48a;
-}
-
-.recap-record {
-  color: #e0b040;
-}
-
-.club-record-line svg {
-  color: #e0a800;
-}
-
-/* Carte du nageur : ombre portée sombre (le halo bleu disparaît sur fond noir) */
-.hero {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.14) inset,
-    0 14px 34px rgba(0, 0, 0, 0.5);
 }
