@@ -5755,6 +5755,11 @@ button.pcard-kpi:active {
 }
 
 .pcard .hero-trend-delta b {
+  color: var(--text);
+}
+
+/* Vert seulement pour un progrès ; une baisse reste neutre */
+.pcard .hero-trend-delta.up b {
   color: var(--success);
 }
 

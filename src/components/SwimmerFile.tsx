@@ -117,7 +117,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     navigate(path);
   };
   // Nageur de l'ESN : le club va de soi dans l'application ; sinon son club (ou « ancien membre »)
-  const club = swimmer.former ? 'Ancien membre de l’ESN' : swimmer.member || isActiveMember(swimmer) ? undefined : swimmer.club;
+  const esn = isActiveMember(swimmer) || (!!swimmer.member && !swimmer.former);
+  const club = esn ? 'Ecole Seraing Natation' : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
   // Saisons de compétition nagées (septembre → août) : « 1re saison », « 3e saison »
   const seasonCount = seasons.length;
   // Meilleure performance : la course qui rapporte le plus de points
@@ -133,7 +134,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       const best = opts.sort((a, b) => b.points - a.points)[0];
       if (!best?.points) continue;
       // Rang dans la catégorie d'âge (le classement toutes catégories ne se compare pas d'une ligne à l'autre)
-      const rank = ranksFor(data.rankings, id, best.swim.course, best.swim.distance, best.swim.stroke).find((x) => rankCategory(x.label) !== 'tous âges');
+      // … et de la saison où ce temps a été nagé (saison en petit bassin, année civile en grand bassin)
+      const season = best.swim.course === 'LCM' ? best.swim.date.slice(0, 4) : seasonOf(best.swim.date);
+      const rank = ranksFor(data.rankings, id, best.swim.course, best.swim.distance, best.swim.stroke).find(
+        (x) => rankCategory(x.label) !== 'tous âges' && x.season === season,
+      );
       out.push({ ...best, rank: rank ? { rank: rank.rank, of: rank.of } : undefined });
     }
     return out.sort((a, b) => b.points - a.points).slice(0, 5);
@@ -251,17 +256,19 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
   return (
     <>
-      <article className="pcard" aria-label={`Fiche de ${swimmer.firstName} ${swimmer.lastName}`}>
+      <article className="pcard" aria-label={`Fiche ${deName(`${swimmer.firstName} ${swimmer.lastName}`)}`}>
         {/* En-tête : photo, prénom et NOM, club */}
         <header className="pcard-head">
           <Avatar swimmer={swimmer} size={84} onBrand />
           <div className="pcard-id">
             <div className="pcard-first">{swimmer.firstName}</div>
             <h2 className="pcard-last">{swimmer.lastName.toUpperCase()}</h2>
-            <div className="pcard-club">
-              {!club && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
-              <span>{club ?? 'Ecole Seraing Natation'}</span>
-            </div>
+            {club && (
+              <div className="pcard-club">
+                {esn && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
+                <span>{club}</span>
+              </div>
+            )}
             {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
             {specialties.length > 0 && (
               <div className="pcard-strong">
@@ -828,7 +835,7 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
         <div className="hero-kicker">Progression</div>
         {trend.delta != null ? (
           <>
-            <div className="hero-trend-delta">
+            <div className={`hero-trend-delta${trend.delta > 0 ? ' up' : trend.delta < 0 ? ' down' : ''}`}>
               <b className="tnum">{signed(trend.delta)}</b>&nbsp;pts
             </div>
             <div className="hero-trend-sub">

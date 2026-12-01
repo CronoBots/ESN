@@ -260,7 +260,11 @@ function ScrollTop() {
       aria-label="Remonter en haut de la page"
       aria-hidden={!show}
       tabIndex={show ? 0 : -1}
-      onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+      onClick={(e) => {
+        window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        // Le bouton se masque en haut de page : le focus revient au début de la page
+        e.currentTarget.blur();
+      }}
     >
       <Icon name="arrowUp" />
     </button>

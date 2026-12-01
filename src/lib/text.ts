@@ -1,11 +1,14 @@
 /** « de Léa » / « d’Emma » / « d’Hugo » : élision devant une voyelle ou un h muet. */
+/** Prénom qui commence par une voyelle ou un h muet (pas « Yanis », « Yasmine » : y suivi d'une voyelle). */
+const ELIDE = /^(?:[aeiouhàâäéèêëîïôöùûüœæ]|y(?![aeiouàâäéèêëîïôöùûü]))/i;
+
 export function deName(name: string): string {
-  return /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name.trim()) ? `d’${name}` : `de ${name}`;
+  return ELIDE.test(name.trim()) ? `d’${name}` : `de ${name}`;
 }
 
 /** « que Léa » / « qu’Emma » : élision devant une voyelle ou un h muet. */
 export function queName(name: string): string {
-  return /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name.trim()) ? `qu’${name}` : `que ${name}`;
+  return ELIDE.test(name.trim()) ? `qu’${name}` : `que ${name}`;
 }
 
 /** « 11e place », « 1re place » (espaces insécables). */

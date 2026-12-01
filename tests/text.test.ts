@@ -20,11 +20,15 @@ describe('noms et lieux de la liste des records du club', () => {
 });
 
 describe('élision devant un prénom', () => {
-  it('« d’Adèle », « qu’Emma », mais « de Léa », « que Hugo » reste élidé (h muet)', async () => {
+  it('« d’Adèle », « qu’Emma », « qu’Hugo » (h muet), mais « de Léa », « que Yanis » (y consonne)', async () => {
     const { deName, queName } = await import('../src/lib/text');
     expect(deName('Adèle')).toBe('d’Adèle');
     expect(deName('Léa')).toBe('de Léa');
     expect(queName('Emma')).toBe('qu’Emma');
     expect(queName('Louis')).toBe('que Louis');
+    expect(queName('Hugo')).toBe('qu’Hugo');
+    expect(queName('Yanis')).toBe('que Yanis');
+    expect(deName('Yasmine')).toBe('de Yasmine');
+    expect(deName('Yves')).toBe('d’Yves');
   });
 });
