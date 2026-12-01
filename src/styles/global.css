@@ -5452,81 +5452,6 @@ button.meet-nav-btn:active {
   opacity: 0.5;
 }
 
-/* Profil par nage (fiche d'un nageur) : une ligne par nage, points de sa meilleure course, jauge à la couleur
-   de la nage (relative à sa nage la plus forte) et l'épreuve qui les a rapportés */
-.stroke-profile .sp-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'name pts'
-    'bar bar'
-    'sub sub';
-  row-gap: 6px;
-  width: 100%;
-  padding: 12px 16px;
-  border: 0;
-  border-top: 0.5px solid var(--separator);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.stroke-profile .sp-row:first-child {
-  border-top: 0;
-}
-
-.stroke-profile .sp-name {
-  grid-area: name;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 16px;
-}
-
-.stroke-profile .sp-name .badge {
-  height: 22px;
-  font-size: 12px;
-}
-
-.stroke-profile .sp-pts {
-  grid-area: pts;
-  align-self: center;
-  color: var(--text-2);
-  font-size: 14px;
-}
-
-.stroke-profile .sp-pts b {
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 20px;
-}
-
-.stroke-profile .sp-bar {
-  grid-area: bar;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--fill);
-}
-
-.stroke-profile .sp-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-}
-
-.stroke-profile .sp-sub {
-  grid-area: sub;
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.stroke-profile .sp-row.none .sp-name {
-  color: var(--text-2);
-}
-
 /* =========================================================================
    Fiche de profil du nageur : carte blanche structurée, en-tête bleu d'athlète,
    identité, chiffres clés, palmarès, progression
@@ -5853,3 +5778,187 @@ button.pcard-kpi:active {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Spécialités dans l'en-tête : les deux nages les plus fortes */
+.pcard-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pcard-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pcard-tag .stroke-dot {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+/* Meilleures performances : tableau à colonnes alignées (épreuve, temps, points, rang belge) */
+.pcard-table {
+  margin: 0 -16px -16px;
+}
+
+.pcard-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 44px 62px;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 7px 16px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+}
+
+button.pcard-tr {
+  cursor: pointer;
+}
+
+button.pcard-tr:active {
+  background: var(--fill);
+}
+
+.pcard-tr > :first-child {
+  text-align: left;
+}
+
+.pcard-th {
+  min-height: 0;
+  padding-block: 0 6px;
+  border-top: 0;
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pcard-ev {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pcard-ev > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pcard-ev small {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pcard-tr b {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pcard-tr small {
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+/* Profil par nage : une ligne compacte par nage (nom, jauge à sa couleur, points) */
+.pcard-strokes {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pcard-stroke {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 40px;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 14.5px;
+}
+
+.pcard-stroke-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.pcard-stroke-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fill);
+}
+
+.pcard-stroke-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.pcard-stroke-pts {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.pcard-stroke.none {
+  color: var(--text-2);
+}
+
+/* Accueil : déplier ou replier le profil complet */
+.pcard-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pcard-more:active {
+  background: var(--fill);
+}
+
+.pcard-more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s var(--ease);
+}
+
+.pcard-more svg.down {
+  transform: rotate(90deg);
+}
+
+.pcard-more svg.up {
+  transform: rotate(-90deg);
+}
+
