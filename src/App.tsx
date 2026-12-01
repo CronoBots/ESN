@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getState, useData } from './store/store';
 import { useRoute, navigate } from './router';
 import { UiHost, overlay } from './components/ui';
@@ -229,7 +229,40 @@ export function App() {
           </button>
         ))}
       </nav>
+      <ScrollTop />
       <UiHost />
     </div>
+  );
+}
+
+/**
+ * Bouton « Remonter » : en bas à droite, au-dessus de la barre d'onglets, semi-transparent, dès qu'on a fait
+ * défiler un écran ; ramène en haut de la page (sans animation si le téléphone réduit les animations).
+ */
+function ScrollTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setShow(window.scrollY > window.innerHeight * 0.8));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <button
+      className={`scroll-top${show ? ' show' : ''}`}
+      aria-label="Remonter en haut de la page"
+      aria-hidden={!show}
+      tabIndex={show ? 0 : -1}
+      onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
+    >
+      <Icon name="arrowUp" />
+    </button>
   );
 }
