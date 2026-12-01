@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestTimesTable, careerSpan, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks } from '../src/lib/profile';
+import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks } from '../src/lib/profile';
 import type { NationalRank, Swim, Swimmer } from '../src/store/types';
 
 // Nageurs et courses fictifs
@@ -33,12 +33,6 @@ const swims = [
 ];
 
 describe('fiche d’un nageur', () => {
-  it('première et dernière compétition (courses valides)', () => {
-    const { first, last } = careerSpan(swims.filter((s) => s.swimmerId === 'e'));
-    expect(first?.date).toBe('2024-11-10');
-    expect(last?.date).toBe('2025-10-12');
-  });
-
   it('meilleurs temps en 25 m et en 50 m, une ligne par épreuve, dans l’ordre des nages', () => {
     const rows = bestTimesTable(swims.filter((s) => s.swimmerId === 'e'));
     expect(rows.map((r) => `${r.distance}-${r.stroke}`)).toEqual(['100-FREE', '50-BACK']);

@@ -154,7 +154,6 @@ p,
 
 .tnum,
 .tile-value,
-.hero-stat b,
 .evo-value,
 .date-block .d,
 .hbar-val,
@@ -1290,7 +1289,6 @@ a.row:active {
   font-size: 14px;
   line-height: 1.4;
 }
-
 
 .join-icon {
   display: inline-flex;
@@ -2446,26 +2444,9 @@ textarea.textinput {
   }
 }
 
-/* ---------------------------------------------------------- Hero etc */
+/* ------------------------------------------- Fiche du nageur : photo sur le bleu, progression */
 
-/* En-tête de la fiche d'un nageur : carte bleu ESN, plus sombre vers le bas.
-   Jamais plus clair que #2357d0 sous le texte : blanc à 6,3:1 au minimum. */
-.hero {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  margin-top: 16px;
-  padding: 20px 18px 18px;
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(130% 80% at 100% 0%, rgba(255, 255, 255, 0.1), transparent 60%),
-    linear-gradient(165deg, var(--brand-solid) 0%, #1f4dbf 55%, #183f9e 100%);
-  color: #fff;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.18) inset,
-    0 14px 34px rgba(24, 63, 158, 0.28);
-}
-
+/* Photo (ou initiales) sur l'en-tête bleu de la fiche */
 .avatar.on-brand {
   background: rgba(255, 255, 255, 0.18) !important;
   box-shadow:
@@ -2476,346 +2457,14 @@ textarea.textinput {
   letter-spacing: 0.02em;
 }
 
-.hero-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.hero-id {
-  min-width: 0;
-}
-
-.hero-name {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
-  text-wrap: balance;
-}
-
-.hero-club {
-  margin-top: 4px;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* « 13 ans · au club depuis 2021 » : chaque élément d'un bloc, le point reste en fin de ligne */
-.hero-parts {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.hero-parts > span {
-  white-space: nowrap;
-}
-
-.hero-parts > span:not(:last-child)::after {
-  margin: 0 6px;
-  content: '·';
-  opacity: 0.7;
-}
-
-.hero-meta {
-  margin-top: 2px;
-  font-size: 13px;
-  line-height: 1.45;
-  opacity: 0.92;
-}
-
-/* Petit titre en capitales (« MEILLEURE PERFORMANCE », « POINTS PAR NAGE ») */
-.hero-kicker {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  opacity: 0.92;
-}
-
-/* Meilleure performance : panneau en verre, ouvre l'épreuve */
-.hero-sig {
-  display: block;
-  width: 100%;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    transform 0.15s ease;
-}
-
-.hero-sig:hover {
-  background: rgba(255, 255, 255, 0.17);
-}
-
-.hero-sig:active {
-  transform: scale(0.99);
-}
-
-.hero-sig:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.hero-sig-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.hero-sig-pts {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--brand-solid);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hero-sig-pts b {
-  font-family: var(--font-display);
-  font-size: 15px;
-}
-
-.hero-sig-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-}
-
-.hero-sig-time {
-  font-family: var(--font-display);
-  font-size: 36px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1;
-}
-
-.hero-sig-event {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-
-.hero-sig-ev {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.hero-sig-ev .stroke-dot {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
-}
-
-.hero-sig-when {
-  font-size: 13px;
-  opacity: 0.92;
-}
-
-.hero-sig-chev {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  opacity: 0.8;
-}
-
-.hero-sig-rank {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.hero-sig-rank svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-
-/* Chiffres clés : quatre colonnes égales, séparées par un filet */
-.hero-stats {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 14px;
-}
-
-.hero-stat {
-  padding: 2px 4px;
-  text-align: center;
-}
-
-.hero-stat + .hero-stat {
-  border-left: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.hero-stat b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.05;
-}
-
-.hero-stat span {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.2;
-  /* Libellé sur deux lignes au besoin (« Records perso »), jamais coupé */
-  text-wrap: balance;
-}
-
-/* Points par nage : cinq jauges, la nage la plus forte en blanc plein */
-.hero-strokes {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.hero-stroke-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.hero-stroke {
-  min-width: 0;
-}
-
-.hero-stroke b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.hero-gauge {
-  display: block;
-  height: 5px;
-  margin: 4px 0 4px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.hero-gauge i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.62);
-}
-
-.hero-stroke.best .hero-gauge i {
-  background: #fff;
-}
-
-.hero-stroke-name {
-  display: block;
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-stroke.best .hero-stroke-name {
-  font-weight: 700;
-}
-
-.hero-stroke.none b,
-.hero-stroke.none .hero-stroke-name {
-  opacity: 0.75;
-}
-
-/* Qualifications aux championnats : pastille blanche (qualifié), contour (limite à portée) */
-.hero-quals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.hero-qual {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 6px 12px 6px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  /* Vert sur blanc : 5,3:1 */
-  color: var(--success);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-
-.hero-qual svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.hero-qual.near {
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
-  color: #fff;
-}
-
-.hero-qual:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.hero-qual .hero-parts > span:not(:last-child)::after {
-  margin: 0 5px;
-}
-
-/* Progression : gain de points d'une saison sur l'autre et courbe des saisons */
+/* Progression (fiche du nageur) : gain de points d'une saison sur l'autre et courbe des saisons */
 .hero-trend {
-  --trend-ink: #fff;
-  --trend-area: rgba(255, 255, 255, 0.14);
-  --trend-bg: #1f4dbf;
+  --trend-ink: var(--accent);
+  --trend-area: var(--accent-soft);
+  --trend-bg: var(--card);
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .hero-trend-text {
@@ -2824,29 +2473,38 @@ textarea.textinput {
 }
 
 .hero-trend-delta {
-  margin-top: 4px;
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .hero-trend-delta b {
+  color: var(--text);
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
 }
 
+/* Vert seulement pour un progrès ; une baisse reste neutre */
+.hero-trend-delta.up b {
+  color: var(--success);
+}
+
 .hero-trend-sub {
   margin-top: 2px;
+  color: var(--text-2);
   font-size: 12px;
-  opacity: 0.92;
   white-space: nowrap;
 }
 
+/* Courbe étirée sans garder ses proportions : largeur limitée, le point final reste rond */
 .hero-trend-chart {
   flex: 1;
   min-width: 0;
+  max-width: 360px;
+  margin-left: auto;
 }
 
 .hero-spark {
@@ -2860,27 +2518,8 @@ textarea.textinput {
   display: flex;
   justify-content: space-between;
   margin-top: 3px;
+  color: var(--text-2);
   font-size: 11px;
-  opacity: 0.85;
-}
-
-@media (max-width: 359px) {
-  .hero {
-    padding: 18px 14px 16px;
-  }
-  .hero-sig-time {
-    font-size: 32px;
-  }
-  .hero-stat b {
-    font-size: 22px;
-  }
-  .hero-stat span,
-  .hero-stroke-name {
-    font-size: 11px;
-  }
-  .hero-stroke-grid {
-    gap: 5px;
-  }
 }
 
 .avatar {
@@ -2907,7 +2546,7 @@ textarea.textinput {
   border-radius: inherit;
 }
 
-/* Accueil : nageurs suivis en pastilles, centrées sous le logo ; au-delà de
+/* Choix du nageur (tous les écrans) : pastilles alignées à gauche comme les titres ; au-delà de
    la largeur de l'écran, la rangée défile jusqu'aux bords avec un fondu */
 .switcher {
   display: flex;
@@ -2923,7 +2562,6 @@ textarea.textinput {
 .switcher::-webkit-scrollbar {
   display: none;
 }
-
 
 .switcher button {
   display: inline-flex;
@@ -4292,7 +3930,6 @@ button.meet-nav-btn:active {
   max-width: 100%;
 }
 
-
 /* Logo du club dans la barre du haut de l'accueil (téléphone ; sur grand écran il est dans la barre latérale) */
 .nav-brand {
   margin-left: 4px;
@@ -4423,8 +4060,6 @@ button.meet-nav-btn:active {
   flex-shrink: 0;
 }
 
-
-/* Ligne de la liste du club : fiche du nageur + cœur pour le suivre */
 /* Records du club */
 .record-holder b {
   color: var(--text);
@@ -4939,137 +4574,6 @@ button.meet-nav-btn:active {
   color: var(--accent);
 }
 
-/* En-tête de la fiche (accueil et page d'un nageur) : distinctions sous les chiffres */
-/* Chaque distinction à la largeur de son contenu : côte à côte quand elles tiennent, sinon l'une sous l'autre */
-.hero-badges {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-/* Une distinction : pastille en verre, pictogramme sur disque blanc, chiffre clé en gras, ouvre son détail */
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  min-height: 38px;
-  padding: 5px 9px 5px 6px;
-  border: 0;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.13);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.hero-badge:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.hero-badge:active {
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.hero-badge:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
-.hero-badge-ico {
-  display: inline-grid;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--brand-solid);
-}
-
-.hero-badge-ico svg {
-  width: 15px;
-  height: 15px;
-}
-
-/* Or du trophée : 3,6:1 sur blanc (pictogramme) */
-.hero-badge-ico.record {
-  color: #a87700;
-}
-
-.hero-badge-ico.level {
-  color: var(--lvl-mistral);
-}
-
-.hero-badge-txt {
-  min-width: 0;
-}
-
-.hero-badge-txt b {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.hero-badge-sub {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.92;
-}
-
-.hero-badge-chev {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  margin-left: -1px;
-  opacity: 0.75;
-}
-
-/* Niveau FFBN atteint : étiquette blanche à la couleur du niveau (lisible sur le bleu) */
-.hero-lvl {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hero-lvl b {
-  font-family: var(--font-display);
-  font-size: 14px;
-}
-
-.hero-lvl.lvl-mistral {
-  color: var(--lvl-mistral);
-}
-
-.hero-lvl.lvl-trident {
-  color: var(--lvl-trident);
-}
-
-.hero-lvl.lvl-requin {
-  color: var(--lvl-requin);
-}
-
-/* Bouton cœur (suivre) sur fond bleu */
-.hero .follow-btn {
-  color: #fff;
-}
-
 .file-actions {
   margin-top: 12px;
 }
@@ -5533,10 +5037,8 @@ button.meet-nav-btn:active {
   text-align: center;
 }
 
-/* Intitulés des faits un peu plus serrés : « COMPÉTITIONS » tient dans sa colonne */
+/* Intitulés des faits sur une ligne (« COMPÉTITIONS ») */
 .pcard-facts dt {
-  font-size: 10px;
-  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
@@ -5727,46 +5229,6 @@ button.pcard-kpi:active {
 .pcard-row.qual .pcard-row-body span {
   color: var(--success);
   font-weight: 600;
-}
-
-/* Progression : la courbe de la carte bleue, aux couleurs de la fiche */
-.pcard .hero-trend {
-  --trend-ink: var(--accent);
-  --trend-area: var(--accent-soft);
-  --trend-bg: var(--card);
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.pcard .hero-trend .hero-kicker {
-  display: none;
-}
-
-/* Courbe étirée sans garder ses proportions : largeur limitée, le point final reste rond */
-.pcard .hero-trend-chart {
-  max-width: 360px;
-  margin-left: auto;
-}
-
-.pcard .hero-trend-delta {
-  margin-top: 0;
-  color: var(--text-2);
-}
-
-.pcard .hero-trend-delta b {
-  color: var(--text);
-}
-
-/* Vert seulement pour un progrès ; une baisse reste neutre */
-.pcard .hero-trend-delta.up b {
-  color: var(--success);
-}
-
-.pcard .hero-trend-sub,
-.pcard .hero-trend-axis {
-  color: var(--text-2);
-  opacity: 1;
 }
 
 /* Tablette et ordinateur : les quatre chiffres clés sur une ligne */

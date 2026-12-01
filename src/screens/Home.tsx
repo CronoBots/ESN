@@ -1,11 +1,11 @@
 import { useData } from '../store/store';
 import { hasClubMembers, isActiveMember, useSelectedSwimmer } from '../store/hooks';
-import { BrandLogo, Empty, NavBar, Section, TabCrest } from '../components/ui';
+import { BrandLogo, Empty, NavBar, Section } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { InstallBanner } from './Install';
 import { openShareApp } from '../components/Invite';
-import { SwimmerChips } from './Records';
+import { SwimmerChips } from '../components/SwimmerChips';
 import { deName } from '../lib/text';
 import { clubSummary, openFollow, openFollowPicker, useRosterAvailable } from './Club';
 import type { Swimmer } from '../store/types';
@@ -68,10 +68,10 @@ export function Home() {
   return (
     <>
       {/* Même en-tête que les autres onglets : grand titre, sous-titre, écusson du club */}
-      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide aside={<TabCrest />} />
+      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide crest />
       <main className="page wide">
         <LiveBanner />
-        <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} />
+        <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
         <HomeContent swimmer={swimmer} />
       </main>
     </>

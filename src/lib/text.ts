@@ -1,7 +1,7 @@
-/** « de Léa » / « d’Emma » / « d’Hugo » : élision devant une voyelle ou un h muet. */
 /** Prénom qui commence par une voyelle ou un h muet (pas « Yanis », « Yasmine » : y suivi d'une voyelle). */
 const ELIDE = /^(?:[aeiouhàâäéèêëîïôöùûüœæ]|y(?![aeiouàâäéèêëîïôöùûü]))/i;
 
+/** « de Léa » / « d’Emma » / « d’Hugo » : élision devant une voyelle ou un h muet. */
 export function deName(name: string): string {
   return ELIDE.test(name.trim()) ? `d’${name}` : `de ${name}`;
 }

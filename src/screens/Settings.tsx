@@ -1,6 +1,6 @@
 import { actions, getState, useData } from '../store/store';
 import { fullName, isActiveMember, mySwimmers, sortSwimmers } from '../store/hooks';
-import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay, TabCrest } from '../components/ui';
+import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { groupName, isFollowed, loadClub, openFollow, useRosterAvailable } from './Club';
@@ -113,7 +113,7 @@ export function Settings() {
 
   return (
     <>
-      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" aside={<TabCrest />} />
+      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest />
       <main className="page">
         <Section title="Nageurs suivis">
           <div className="list">
@@ -498,7 +498,7 @@ function NotificationsSection() {
   /** Dernier échec de l'activation : quoi faire, et l'erreur exacte du navigateur. */
   const [problem, setProblem] = useState<{ text: string; detail?: string } | null>(null);
   // Même ordre que « Nageurs suivis » (enfants, puis favoris, par prénom)
-  const followed = sortSwimmers(data.swimmers.filter((s) => s.relation === 'child' || s.favorite));
+  const followed = sortSwimmers(data.swimmers.filter(isFollowed));
   /** Activation demandée et pas encore aboutie : reprise toute seule dès que l'autorisation est accordée. */
   const wanted = useRef(false);
   const busyRef = useRef(false);
@@ -592,6 +592,8 @@ function NotificationsSection() {
     actions.updateSettings({ pushMuted: [...next] });
     void refreshPush(pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
   };
+  // Choix enregistrés mais grisés tant que les notifications ne sont pas activées
+  const pending = state === 'on' ? '' : ' push-pending';
   return (
     <Section title="Notifications">
       <div className="list">
@@ -608,14 +610,14 @@ function NotificationsSection() {
         {/* Choix toujours visibles : enregistrés sur le téléphone, appliqués dès l'activation (grisés d'ici là) */}
         {followed.length > 1 &&
           followed.map((sw) => (
-            <div className={`field push-swimmer${state === 'on' ? '' : ' push-pending'}`} key={sw.id}>
+            <div className={`field push-swimmer${pending}`} key={sw.id}>
               <Avatar swimmer={sw} size={30} />
               <span className="label grow">{fullName(sw)}</span>
               <Toggle on={!muted.has(sw.id)} onChange={(v) => setNotified(sw.id, v)} label={`Notifications pour ${fullName(sw)}`} />
             </div>
           ))}
         {/* Petit écran : le sélecteur passe sous « Résultats » plutôt que d'être coupé */}
-        <div className={`field${state === 'on' ? '' : ' push-pending'}`} style={{ flexWrap: 'wrap', paddingBlock: 8 }}>
+        <div className={`field${pending}`} style={{ flexWrap: 'wrap', paddingBlock: 8 }}>
           <span className="label" style={{ minWidth: 0 }}>
             Résultats
           </span>
@@ -632,7 +634,7 @@ function NotificationsSection() {
             />
           </div>
         </div>
-        <div className={`field${state === 'on' ? '' : ' push-pending'}`}>
+        <div className={`field${pending}`}>
           <span className="label grow">Programme et finales</span>
           <Toggle on={prefs.entries} onChange={(v) => updatePrefs({ ...prefs, entries: v })} label="Notifier le programme publié et les qualifications en finale" />
         </div>

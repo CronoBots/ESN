@@ -4,7 +4,7 @@ import { AGE_BANDS, clubRecords, type AgeBand } from './clubRecords';
 import { seasonOf } from './dates';
 import { distancesFor, STROKES } from './events';
 import { countsForRecords, isValidResult, pointsFor, type PbInfo } from './stats';
-import { sortRanks } from './rankings';
+import { ageGroupRankFor, sortRanks } from './rankings';
 
 /**
  * Fiche complète d'un nageur du club : tout ce que l'application sait de lui, rassemblé
@@ -12,18 +12,6 @@ import { sortRanks } from './rankings';
  * Tout est recalculé à partir des données : la fiche se met à jour d'elle-même à chaque
  * résultat trouvé, historique ou classement publié.
  */
-
-/** Première et dernière compétition (courses en compétition, nagées). */
-export function careerSpan(mine: Swim[]): { first?: Swim; last?: Swim } {
-  let first: Swim | undefined;
-  let last: Swim | undefined;
-  for (const s of mine) {
-    if (s.context !== 'competition' || !isValidResult(s)) continue;
-    if (!first || s.date < first.date) first = s;
-    if (!last || s.date > last.date) last = s;
-  }
-  return { first, last };
-}
 
 export interface BestRow {
   distance: number;
@@ -168,3 +156,33 @@ export function topRanks(rankings: NationalRank[] | undefined, swimmerId: string
   }
   return [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, limit);
 }
+
+export interface BestPerformance {
+  swim: Swim;
+  points: number;
+  /** Rang belge dans la catégorie d'âge, pour la saison de la course. */
+  rank?: { rank: number; of?: number };
+}
+
+/**
+ * Meilleures performances d'un nageur : une ligne par épreuve (le bassin qui rapporte le plus de points),
+ * les plus fortes d'abord, avec le rang belge de la saison où le temps a été nagé.
+ */
+export function bestPerformances(bests: BestRow[], swimmer: Swimmer, rankings: NationalRank[] | undefined, limit = 5): BestPerformance[] {
+  const out: BestPerformance[] = [];
+  for (const r of bests) {
+    const best = [r.scm, r.lcm]
+      .filter((x): x is Swim => !!x)
+      .map((sw) => ({ swim: sw, points: pointsFor(sw, swimmer) ?? 0 }))
+      .sort((a, b) => b.points - a.points)[0];
+    if (best?.points) out.push(best);
+  }
+  return out
+    .sort((a, b) => b.points - a.points)
+    .slice(0, limit)
+    .map((p) => {
+      const rank = ageGroupRankFor(rankings, swimmer.id, p.swim);
+      return rank ? { ...p, rank: { rank: rank.rank, of: rank.of } } : p;
+    });
+}
+

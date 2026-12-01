@@ -1,4 +1,4 @@
-import type { Course, NationalRank, Stroke } from '../store/types';
+import type { Course, NationalRank, Stroke, Swim } from '../store/types';
 import { tokenize } from './swimrankings';
 import { isValidEvent } from './events';
 import { seasonOf, seasonShort, todayISO } from './dates';
@@ -68,6 +68,22 @@ export function ranksFor(rankings: NationalRank[] | undefined, swimmerId: string
   return sortRanks((rankings ?? []).filter((r) => r.swimmerId === swimmerId && r.course === course && r.distance === distance && r.stroke === stroke));
 }
 
+/** Saison de classement d'une course : la saison en petit bassin (« 2026-2027 »), l'année civile en grand bassin (« 2026 »). */
+export function rankSeasonOf(course: Course, date: string): string {
+  return course === 'LCM' ? date.slice(0, 4) : seasonOf(date);
+}
+
+/** Classement toutes catégories (« Cat. générale ») : ses rangs ne se comparent pas à ceux d'une catégorie d'âge. */
+export function isOpenCategory(label: string): boolean {
+  return /^cat(\.|égorie)?\s*générale$/i.test(categoryText(label));
+}
+
+/** Rang de la course dans sa catégorie d'âge, pour la saison où elle a été nagée. */
+export function ageGroupRankFor(rankings: NationalRank[] | undefined, swimmerId: string, swim: Pick<Swim, 'course' | 'distance' | 'stroke' | 'date'>): NationalRank | undefined {
+  const season = rankSeasonOf(swim.course, swim.date);
+  return ranksFor(rankings, swimmerId, swim.course, swim.distance, swim.stroke).find((r) => r.season === season && !isOpenCategory(r.label));
+}
+
 /**
  * « 12e en Belgique · 12 ans » : le meilleur rang de la saison la plus récente, pour une ligne de liste ;
  * la saison n'est écrite que si ce n'est pas la saison en cours (« · saison 2025/26 », « · 2025 » en grand bassin).
@@ -75,14 +91,18 @@ export function ranksFor(rankings: NationalRank[] | undefined, swimmerId: string
 export function latestRankText(list: NationalRank[], today = todayISO()): string | null {
   const r = list[0];
   if (!r) return null;
-  const current = r.season === seasonOf(today) || r.season === today.slice(0, 4);
+  const current = r.season === rankSeasonOf(r.course, today);
   const when = current ? '' : /^\d{4}$/.test(r.season) ? ` · ${r.season}` : ` · saison ${seasonShort(r.season)}`;
   return `${rankLabel(r.rank)} ${/belg/i.test(r.label) ? 'en Belgique' : 'au classement'} · ${rankCategory(r.label)}${when}`;
 }
 
 /** Catégorie d'un classement, sans le pays : « 12 ans », « tous âges » (« Cat. générale »), « 19 ans et plus ». */
 export function rankCategory(label: string): string {
+  return isOpenCategory(label) ? 'tous âges' : categoryText(label);
+}
+
+/** Texte de la catégorie tel que relevé, sans le pays. */
+function categoryText(label: string): string {
   const i = label.indexOf('·');
-  const c = (i >= 0 ? label.slice(i + 1) : label).trim();
-  return /^cat(\.|égorie)?\s*générale$/i.test(c) ? 'tous âges' : c;
+  return (i >= 0 ? label.slice(i + 1) : label).trim();
 }

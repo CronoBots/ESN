@@ -247,8 +247,10 @@ describe('styles', () => {
     for (const bg of ['#ffffff', '#f4f4f5']) expect(ratio(over(text, Number(m![1]), hex(bg)), hex(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('libellés de la carte du nageur et pastille Mistral à 4,5:1 au moins', () => {
-    expect(rule('.hero-stat span')).not.toMatch(/opacity/);
+  it('libellés de la fiche du nageur et pastille Mistral à 4,5:1 au moins', () => {
+    // Textes gris de la fiche : couleur de texte secondaire (4,5:1 vérifié), jamais une opacité réduite
+    expect(rule('.pcard-kpi-sub')).toMatch(/color:\s*var\(--text-2\)/);
+    expect(rule('.pcard-kpi-sub')).not.toMatch(/opacity/);
     const cell = over([255, 255, 255], 0.14, hex('#2357d0'));
     expect(ratio([255, 255, 255], cell)).toBeGreaterThanOrEqual(4.5);
     const color = rule('.lvl-chip.lvl-mistral').match(/color:\s*(#[0-9a-f]{6})/);
