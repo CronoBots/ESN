@@ -10,7 +10,7 @@ import { todayISO, formatShortWeekday, formatRange, swimDate, meetBadge, seasonO
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
-import { rankCategory, rankLabel } from '../lib/rankings';
+import { rankLabel } from '../lib/rankings';
 import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
@@ -120,17 +120,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const club = swimmer.former ? 'Ancien membre de l’ESN' : swimmer.member || isActiveMember(swimmer) ? undefined : swimmer.club;
   // Saisons de compétition nagées (septembre → août) : « 1re saison », « 3e saison »
   const seasonCount = seasons.length;
-  // Chaque élément reste d'un bloc (« 13 ans » ne se coupe jamais) ; les éléments passent à la ligne entiers
-  const meta = [
-    age != null ? `${age} ans` : null,
-    swimmer.birthYear ? `né${swimmer.gender === 'F' ? 'e' : ''} en ${swimmer.birthYear}` : null,
-    seasonCount ? `${seasonCount === 1 ? '1re' : `${seasonCount}e`} saison` : null,
-  ].filter((x): x is string => !!x);
-  // Meilleure performance (le plus de points) et son rang national sur la même épreuve, s'il est connu
+  // Meilleure performance : la course qui rapporte le plus de points
   const signature = summary.bestPoints;
-  const sigRank = signature
-    ? ranks.find((r) => r.course === signature.swim.course && r.distance === signature.swim.distance && r.stroke === signature.swim.stroke)
-    : undefined;
   const strengths = strokeProfile(summary.strokePoints);
   // Progression saison par saison et qualifications aux championnats (temps limites publiés)
   const trend = useMemo(() => pointsTrend(seasons, seasonOf(today)), [seasons, today]);
@@ -140,190 +131,203 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     [qualifying, swimmer, mine, today],
   );
   const closest = quals?.closest;
-  // Distinctions de la fiche : temps limites, classement belge, médailles, records du club, niveaux FFBN
+  // Fiche de profil : identité (faits), chiffres clés, palmarès ; chaque élément ouvre son détail
   const medals = SHOW_MEDAL_COUNTS && !swimmer.former ? summary.medals : null;
-  const distinctions: { key: string; kind: string; icon: IconName; value: string; label: string; sub?: ReactNode; open: () => void; aria: string }[] = [];
-  for (const { championship: c, events } of quals?.qualified.slice(0, 2) ?? []) {
-    const label = c.provisional ? `limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''}` : swimmer.gender === 'F' ? 'qualifiée' : 'qualifié';
-    distinctions.push({
-      key: `q${c.id}`,
-      kind: 'qual',
-      icon: 'check',
-      value: String(events.length),
-      label: c.provisional ? label : `${label} · ${events.length}${NB}épr.`,
-      sub: championshipShort(c),
-      open: () => navigate('/championships'),
-      aria: `${championshipShort(c)} : ${events.length} épreuve${events.length > 1 ? 's' : ''}, ${label}`,
+  const bestRank = ranks[0];
+  const facts: { label: string; value: string }[] = [
+    ...(swimmer.birthYear ? [{ label: swimmer.gender === 'F' ? 'Née en' : 'Né en', value: String(swimmer.birthYear) }] : []),
+    ...(age != null ? [{ label: 'Âge', value: `${age}${NB}ans` }] : []),
+    ...(seasonCount ? [{ label: seasonCount > 1 ? 'Saisons' : 'Saison', value: seasonCount === 1 ? '1re' : String(seasonCount) }] : []),
+    { label: summary.meets > 1 ? 'Compétitions' : 'Compétition', value: String(summary.meets) },
+  ];
+  const kpis: { key: string; label: string; value: string; unit?: string; sub?: ReactNode; open?: () => void }[] = [];
+  if (signature)
+    kpis.push({
+      key: 'best',
+      label: 'Meilleure perf.',
+      value: String(signature.points),
+      unit: 'pts',
+      sub: `${eventLabel(signature.swim.distance, signature.swim.stroke)} · ${formatTime(signature.swim.timeCs!)}`,
+      open: () => navigate(`/event/${id}/${signature.swim.course}/${signature.swim.distance}/${signature.swim.stroke}`),
     });
-  }
-  if (closest && !quals?.qualified.length)
-    distinctions.push({
-      key: 'near',
-      kind: 'near',
-      icon: 'stopwatch',
-      value: gapLabel(closest.next!.gapCs!),
-      label: 'de la limite',
-      sub: `${eventLabel(closest.distance, closest.stroke)} · ${championshipShort(closest.championship)}`,
-      open: () => navigate(`/event/${id}/${closest.championship.course}/${closest.distance}/${closest.stroke}`),
-      aria: `À ${gapLabel(closest.next!.gapCs!)} de la limite au ${eventLabel(closest.distance, closest.stroke)}, ${championshipShort(closest.championship)}`,
-    });
-  const bestRank = ranks.find((r) => r !== sigRank);
   if (bestRank)
-    distinctions.push({
+    kpis.push({
       key: 'rank',
-      kind: 'rank',
-      icon: 'ranking',
+      label: 'Classement belge',
       value: rankLabel(bestRank.rank),
-      label: 'en Belgique',
       sub: `${eventLabel(bestRank.distance, bestRank.stroke)} · ${courseLabel(bestRank.course)}`,
       open: () => navigate(`/event/${id}/${bestRank.course}/${bestRank.distance}/${bestRank.stroke}`),
-      aria: `${rankLabel(bestRank.rank)} en Belgique au ${eventLabel(bestRank.distance, bestRank.stroke)} en ${courseLabel(bestRank.course)}`,
     });
   if (medals && medals.total > 0)
-    distinctions.push({
+    kpis.push({
       key: 'medals',
-      kind: 'medal',
-      icon: 'medal',
+      label: 'Médailles',
       value: String(medals.total),
-      label: `médaille${medals.total > 1 ? 's' : ''}`,
       sub: (
-        <span className="hero-award-medals">
-          {(['gold', 'silver', 'bronze'] as const).map((k) =>
-            medals[k] ? (
+        <span className="pcard-medals" aria-label={`${medals.gold} en or, ${medals.silver} en argent, ${medals.bronze} en bronze`}>
+          {(['gold', 'silver', 'bronze'] as const)
+            .filter((k) => medals[k] > 0)
+            .map((k) => (
               <span key={k} className={`medal-${k}`}>
-                <span className="medal-dot" /> {medals[k]}
+                <span className="medal-dot" aria-hidden="true" /> {medals[k]}
               </span>
-            ) : null,
-          )}
+            ))}
         </span>
       ),
       open: openFor('/progress'),
-      aria: `${medals.total} médailles : ${medals.gold} en or, ${medals.silver} en argent, ${medals.bronze} en bronze`,
+    });
+  kpis.push({
+    key: 'pb',
+    label: 'PB cette saison',
+    value: String(summary.pbsThisSeason),
+    sub: summary.pbsThisSeason ? `record${summary.pbsThisSeason > 1 ? 's' : ''} perso battu${summary.pbsThisSeason > 1 ? 's' : ''}` : 'pas encore cette saison',
+  });
+  // Quatre chiffres au plus, toujours en carré : sinon le nombre de courses complète
+  if (kpis.length < 4) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
+  if (kpis.length === 3) kpis.pop();
+
+  const palmares: { key: string; kind: string; icon: IconName; title: string; detail: string; open: () => void }[] = [];
+  for (const { championship: c, events } of quals?.qualified.slice(0, 2) ?? [])
+    palmares.push({
+      key: `q${c.id}`,
+      kind: 'qual',
+      icon: 'check',
+      title: championshipShort(c),
+      detail: c.provisional
+        ? `${events.length}${NB}limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''} · limites ${c.limitsEdition}`
+        : `${swimmer.gender === 'F' ? 'Qualifiée' : 'Qualifié'} · ${events.length}${NB}épreuve${events.length > 1 ? 's' : ''}`,
+      open: () => navigate('/championships'),
+    });
+  if (closest && !quals?.qualified.length)
+    palmares.push({
+      key: 'near',
+      kind: 'near',
+      icon: 'stopwatch',
+      title: `À ${gapLabel(closest.next!.gapCs!)} d’une limite`,
+      detail: `${eventLabel(closest.distance, closest.stroke)} · ${championshipShort(closest.championship)}`,
+      open: () => navigate(`/event/${id}/${closest.championship.course}/${closest.distance}/${closest.stroke}`),
     });
   if (held.length > 0)
-    distinctions.push({
+    palmares.push({
       key: 'club',
       kind: 'record',
       icon: 'trophy',
-      value: String(held.length),
-      label: `record${held.length > 1 ? 's' : ''} du club`,
-      sub: held.length === 1 ? `${eventLabel(held[0].swim.distance, held[0].swim.stroke)} · ${held[0].band.short}` : undefined,
+      title: `${held.length}${NB}record${held.length > 1 ? 's' : ''} du club`,
+      detail: held
+        .slice(0, 2)
+        .map((h) => `${eventLabel(h.swim.distance, h.swim.stroke)} (${h.band.short})`)
+        .join(' · ') + (held.length > 2 ? ` · +${held.length - 2}` : ''),
       open: () => navigate('/club-records'),
-      aria: `${held.length} record${held.length > 1 ? 's' : ''} du club`,
     });
   if (levelTotal > 0)
-    distinctions.push({
+    palmares.push({
       key: 'levels',
       kind: 'level',
       icon: 'target',
-      value: String(levelTotal),
-      label: `niveau${levelTotal > 1 ? 'x' : ''} FFBN`,
-      sub: [...LEVELS]
+      title: `${levelTotal}${NB}niveau${levelTotal > 1 ? 'x' : ''} FFBN`,
+      detail: [...LEVELS]
         .reverse()
         .filter((l) => reached[l])
         .map((l) => `${reached[l]}${NB}${l}`)
         .join(' · '),
       open: openFor('/levels'),
-      aria: `Niveaux FFBN : ${[...LEVELS].reverse().filter((l) => reached[l]).map((l) => `${reached[l]} ${l}`).join(', ')}`,
+    });
+  if (ranks.length > 1)
+    palmares.push({
+      key: 'ranks',
+      kind: 'rank',
+      icon: 'ranking',
+      title: 'Classements belges',
+      detail: ranks
+        .slice(0, 3)
+        .map((r) => `${rankLabel(r.rank)} ${eventLabel(r.distance, r.stroke)}`)
+        .join(' · '),
+      open: () => navigate(`/event/${id}/${ranks[1].course}/${ranks[1].distance}/${ranks[1].stroke}`),
     });
 
   return (
     <>
-      <div className="hero pro">
-        {/* En-tête de fiche : photo, prénom et NOM, identité sportive, club */}
-        <div className="hero-top">
-          <Avatar swimmer={swimmer} size={78} onBrand />
-          <div className="grow hero-id">
-            <div className="hero-name">
-              <span className="hero-first">{swimmer.firstName}</span>
-              <span className="hero-last">{swimmer.lastName.toUpperCase()}</span>
-            </div>
-            {meta.length > 0 && (
-              <div className="hero-meta hero-parts">
-                {meta.map((m) => (
-                  <span key={m}>{m}</span>
-                ))}
-              </div>
-            )}
-            <div className="hero-club">
-              {!club && <img className="hero-club-logo" src="./brand/esn-mark.png" alt="" />}
-              {club ?? 'Ecole Seraing Natation'}
+      <article className="pcard" aria-label={`Fiche de ${swimmer.firstName} ${swimmer.lastName}`}>
+        {/* En-tête : photo, prénom et NOM, club */}
+        <header className="pcard-head">
+          <Avatar swimmer={swimmer} size={84} onBrand />
+          <div className="pcard-id">
+            <div className="pcard-first">{swimmer.firstName}</div>
+            <h2 className="pcard-last">{swimmer.lastName.toUpperCase()}</h2>
+            <div className="pcard-club">
+              {!club && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
+              <span>{club ?? 'Ecole Seraing Natation'}</span>
             </div>
           </div>
           {!home && <FollowButton swimmer={swimmer} />}
-        </div>
+        </header>
 
-        {/* Distinctions : même format pour toutes, de la plus prestigieuse à la plus courante ; chacune ouvre son détail */}
-        {distinctions.length > 0 && (
-          // Disposition selon le nombre : 1 à 3 sur une ligne, 4 en carré 2 × 2, 5 en 3 puis 2, 6 en deux lignes de 3
-          <div className={`hero-awards n-${distinctions.length}`} role="list" aria-label="Distinctions">
-            {distinctions.map((d) => (
-              <button key={d.key} className={`hero-award ${d.kind}`} role="listitem" onClick={d.open} aria-label={d.aria}>
-                <span className="hero-award-ico" aria-hidden="true">
-                  <Icon name={d.icon} />
-                </span>
-                <b className="hero-award-value tnum">{d.value}</b>
-                <span className="hero-award-label">{d.label}</span>
-                {d.sub && <span className="hero-award-sub">{d.sub}</span>}
-              </button>
-            ))}
-          </div>
+        {/* Identité sportive : intitulés en capitales, valeurs alignées */}
+        <dl className="pcard-facts">
+          {facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {summary.races > 0 && (
+          <section className="pcard-section" aria-label="Chiffres clés">
+            <h3 className="pcard-title">Chiffres clés</h3>
+            <div className="pcard-kpis">
+              {kpis.map((k) => {
+                const body = (
+                  <>
+                    <span className="pcard-kpi-label">{k.label}</span>
+                    <b className="pcard-kpi-value tnum">
+                      {k.value}
+                      {k.unit && <small>{NB}{k.unit}</small>}
+                    </b>
+                    {k.sub && <span className="pcard-kpi-sub">{k.sub}</span>}
+                  </>
+                );
+                return k.open ? (
+                  <button key={k.key} className="pcard-kpi" onClick={k.open}>
+                    {body}
+                  </button>
+                ) : (
+                  <div key={k.key} className="pcard-kpi">
+                    {body}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
-        {signature && (
-          <button
-            className="hero-sig"
-            onClick={() => navigate(`/event/${id}/${signature.swim.course}/${signature.swim.distance}/${signature.swim.stroke}`)}
-            aria-label={`Meilleure performance : ${eventLabel(signature.swim.distance, signature.swim.stroke)} en ${courseLabel(signature.swim.course)}, ${formatTime(signature.swim.timeCs!)}, ${signature.points} points${sigRank ? `, ${rankLabel(sigRank.rank)} en Belgique` : ''}`}
-          >
-            <span className="hero-sig-head">
-              <span className="hero-kicker">Meilleure performance</span>
-              <span className="hero-sig-pts">
-                <b className="tnum">{signature.points}</b>&nbsp;pts
-              </span>
-            </span>
-            <span className="hero-sig-main">
-              <b className="hero-sig-time tnum">{formatTime(signature.swim.timeCs!)}</b>
-              <span className="hero-sig-event">
-                <span className="hero-sig-ev">
-                  <StrokeDot stroke={signature.swim.stroke} /> {eventLabel(signature.swim.distance, signature.swim.stroke)}
-                </span>
-                <span className="hero-sig-when">
-                  {courseLabel(signature.swim.course)} · {swimDate(signature.swim)}
-                </span>
-              </span>
-              <Icon name="chevronRight" className="hero-sig-chev" />
-            </span>
-            {sigRank && (
-              <span className="hero-sig-rank">
-                <Icon name="ranking" />
-                <span className="hero-parts">
-                  <span>{rankLabel(sigRank.rank)} en Belgique</span>
-                  <span>{rankCategory(sigRank.label)}</span>
-                  <span>{seasonShort(sigRank.season)}</span>
-                </span>
-              </span>
-            )}
-          </button>
+        {palmares.length > 0 && (
+          <section className="pcard-section" aria-label="Palmarès">
+            <h3 className="pcard-title">Palmarès</h3>
+            <div className="pcard-list">
+              {palmares.map((p) => (
+                <button key={p.key} className={`pcard-row ${p.kind}`} onClick={p.open}>
+                  <span className="pcard-row-ico" aria-hidden="true">
+                    <Icon name={p.icon} />
+                  </span>
+                  <span className="pcard-row-body">
+                    <b>{p.title}</b>
+                    <span>{p.detail}</span>
+                  </span>
+                  <Icon name="chevronRight" className="chev" />
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
-        <div className="hero-stats" role="list">
-          <div className="hero-stat" role="listitem">
-            <b>{summary.meets}</b>
-            <span>{summary.meets > 1 ? 'Compétitions' : 'Compétition'}</span>
-          </div>
-          <div className="hero-stat" role="listitem">
-            <b>{races}</b>
-            <span>{races > 1 ? 'Courses' : 'Course'}</span>
-          </div>
-          <div className="hero-stat" role="listitem">
-            <b>{summary.pbsThisSeason}</b>
-            <span>PB cette saison</span>
-          </div>
-        </div>
-
-        {trend && <HeroTrend trend={trend} />}
-      </div>
+        {trend && (
+          <section className="pcard-section" aria-label="Progression">
+            <h3 className="pcard-title">Progression</h3>
+            <HeroTrend trend={trend} />
+          </section>
+        )}
+      </article>
 
       {!home && (
         <div className="file-actions">
@@ -809,13 +813,13 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
           role="img"
           aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
         >
-          <path d={area} fill="rgba(255, 255, 255, 0.14)" />
-          <polyline points={solid} fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={area} style={{ fill: 'var(--trend-area)' }} />
+          <polyline points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {trend.ongoing && (
             <polyline
               points={`${pt(vals.length - 2)} ${pt(vals.length - 1)}`}
               fill="none"
-              stroke="#fff"
+              style={{ stroke: 'var(--trend-ink)' }}
               strokeWidth="2"
               strokeDasharray="3 3"
               strokeLinecap="round"
@@ -826,8 +830,7 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
             cx={x(vals.length - 1)}
             cy={y(last.points)}
             r="3.5"
-            fill={trend.ongoing ? '#1f4dbf' : '#fff'}
-            stroke="#fff"
+            style={{ fill: trend.ongoing ? 'var(--trend-bg)' : 'var(--trend-ink)', stroke: 'var(--trend-ink)' }}
             strokeWidth="2"
             vectorEffect="non-scaling-stroke"
           />
