@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
 import { isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle } from './ui';
@@ -102,8 +102,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const ranks = useMemo(() => topRanks(data.rankings, id), [data.rankings, id]);
   const { reached } = useLevelGoals(swimmer, mine, false);
   const levelTotal = LEVELS.reduce((a, l) => a + reached[l], 0);
-  // Accueil : la fiche s'ouvre sur l'essentiel (le profil complet à la demande) ; page du nageur : tout
-  const [fullProfile, setFullProfile] = useState(!home);
 
   // Comme la liste ouverte par « Toutes les courses » : temps, forfaits et abandons (sans le programme à venir)
   const count = mine.filter((s) => s.timeCs != null || s.status !== 'OK').length;
@@ -264,14 +262,10 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               {!club && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
               <span>{club ?? 'Ecole Seraing Natation'}</span>
             </div>
+            {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
             {specialties.length > 0 && (
-              <div className="pcard-tags" aria-label="Spécialités">
-                {specialties.map((x) => (
-                  <span key={x.stroke} className="pcard-tag">
-                    <StrokeDot stroke={x.stroke} />
-                    {STROKE_BY_ID[x.stroke].label}
-                  </span>
-                ))}
+              <div className="pcard-strong">
+                <span>{specialties.length > 1 ? 'Nages fortes' : 'Nage forte'}&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
               </div>
             )}
           </div>
@@ -337,7 +331,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </section>
         )}
 
-        {fullProfile && topPerfs.length > 0 && (
+        {topPerfs.length > 0 && (
           <section className="pcard-section" aria-label="Meilleures performances">
             <h3 className="pcard-title">Meilleures performances</h3>
             <div className="pcard-table" role="table">
@@ -382,7 +376,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </section>
         )}
 
-        {fullProfile && strengths.length > 0 && (
+        {strengths.length > 0 && (
           <section className="pcard-section" aria-label="Profil par nage">
             <h3 className="pcard-title">Profil par nage</h3>
             <div className="pcard-strokes">
@@ -402,19 +396,13 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </section>
         )}
 
-        {fullProfile && trend && (
+        {trend && (
           <section className="pcard-section" aria-label="Progression">
             <h3 className="pcard-title">Progression</h3>
             <HeroTrend trend={trend} />
           </section>
         )}
 
-        {home && (topPerfs.length > 0 || strengths.length > 0 || trend) && (
-          <button className="pcard-more" onClick={() => setFullProfile((v) => !v)} aria-expanded={fullProfile}>
-            {fullProfile ? 'Réduire le profil' : 'Voir le profil complet'}
-            <Icon name="chevronRight" className={fullProfile ? 'up' : 'down'} />
-          </button>
-        )}
       </article>
 
       {!home && (
