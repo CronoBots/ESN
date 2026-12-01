@@ -2924,14 +2924,6 @@ textarea.textinput {
   display: none;
 }
 
-/* Centrage sans couper le début de la rangée quand elle déborde */
-.switcher > :first-child {
-  margin-left: auto;
-}
-
-.switcher > :last-child {
-  margin-right: auto;
-}
 
 .switcher button {
   display: inline-flex;
