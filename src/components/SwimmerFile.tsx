@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
 import { isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle } from './ui';
@@ -10,7 +10,7 @@ import { todayISO, formatShortWeekday, formatRange, swimDate, meetBadge, seasonO
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
-import { rankLabel } from '../lib/rankings';
+import { rankCategory, rankLabel, ranksFor } from '../lib/rankings';
 import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
@@ -24,7 +24,7 @@ import { SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
-import type { Swimmer } from '../store/types';
+import type { Swim, Swimmer } from '../store/types';
 
 /**
  * Fiche complète d'un nageur : la même sur l'accueil (nageur choisi) et sur la page d'un nageur du
@@ -102,6 +102,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const ranks = useMemo(() => topRanks(data.rankings, id), [data.rankings, id]);
   const { reached } = useLevelGoals(swimmer, mine, false);
   const levelTotal = LEVELS.reduce((a, l) => a + reached[l], 0);
+  // Accueil : la fiche s'ouvre sur l'essentiel (le profil complet à la demande) ; page du nageur : tout
+  const [fullProfile, setFullProfile] = useState(!home);
 
   // Comme la liste ouverte par « Toutes les courses » : temps, forfaits et abandons (sans le programme à venir)
   const count = mine.filter((s) => s.timeCs != null || s.status !== 'OK').length;
@@ -123,6 +125,21 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   // Meilleure performance : la course qui rapporte le plus de points
   const signature = summary.bestPoints;
   const strengths = strokeProfile(summary.strokePoints);
+  // Spécialités : les deux nages qui rapportent le plus de points
+  const specialties = [...strengths].filter((x) => x.points).sort((a, b) => b.points! - a.points!).slice(0, 2);
+  // Meilleures performances : une ligne par épreuve (le bassin qui rapporte le plus), les 5 plus fortes, avec le rang belge
+  const topPerfs = useMemo(() => {
+    const out: { swim: Swim; points: number; rank?: { rank: number; of?: number } }[] = [];
+    for (const r of bests) {
+      const opts = [r.scm, r.lcm].filter((x): x is NonNullable<typeof x> => !!x).map((sw) => ({ swim: sw, points: pointsFor(sw, swimmer) ?? 0 }));
+      const best = opts.sort((a, b) => b.points - a.points)[0];
+      if (!best?.points) continue;
+      // Rang dans la catégorie d'âge (le classement toutes catégories ne se compare pas d'une ligne à l'autre)
+      const rank = ranksFor(data.rankings, id, best.swim.course, best.swim.distance, best.swim.stroke).find((x) => rankCategory(x.label) !== 'tous âges');
+      out.push({ ...best, rank: rank ? { rank: rank.rank, of: rank.of } : undefined });
+    }
+    return out.sort((a, b) => b.points - a.points).slice(0, 5);
+  }, [bests, swimmer, data.rankings, id]);
   // Progression saison par saison et qualifications aux championnats (temps limites publiés)
   const trend = useMemo(() => pointsTrend(seasons, seasonOf(today)), [seasons, today]);
   const qualifying = useQualifying();
@@ -155,6 +172,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       key: 'rank',
       label: 'Classement belge',
       value: rankLabel(bestRank.rank),
+      unit: bestRank.of ? `sur${NB}${bestRank.of}` : undefined,
       sub: `${eventLabel(bestRank.distance, bestRank.stroke)} · ${courseLabel(bestRank.course)}`,
       open: () => navigate(`/event/${id}/${bestRank.course}/${bestRank.distance}/${bestRank.stroke}`),
     });
@@ -232,18 +250,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
         .join(' · '),
       open: openFor('/levels'),
     });
-  if (ranks.length > 1)
-    palmares.push({
-      key: 'ranks',
-      kind: 'rank',
-      icon: 'ranking',
-      title: 'Classements belges',
-      detail: ranks
-        .slice(0, 3)
-        .map((r) => `${rankLabel(r.rank)} ${eventLabel(r.distance, r.stroke)}`)
-        .join(' · '),
-      open: () => navigate(`/event/${id}/${ranks[1].course}/${ranks[1].distance}/${ranks[1].stroke}`),
-    });
 
   return (
     <>
@@ -258,6 +264,16 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               {!club && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
               <span>{club ?? 'Ecole Seraing Natation'}</span>
             </div>
+            {specialties.length > 0 && (
+              <div className="pcard-tags" aria-label="Spécialités">
+                {specialties.map((x) => (
+                  <span key={x.stroke} className="pcard-tag">
+                    <StrokeDot stroke={x.stroke} />
+                    {STROKE_BY_ID[x.stroke].label}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           {!home && <FollowButton swimmer={swimmer} />}
         </header>
@@ -321,11 +337,83 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </section>
         )}
 
-        {trend && (
+        {fullProfile && topPerfs.length > 0 && (
+          <section className="pcard-section" aria-label="Meilleures performances">
+            <h3 className="pcard-title">Meilleures performances</h3>
+            <div className="pcard-table" role="table">
+              <div className="pcard-tr pcard-th" role="row">
+                <span role="columnheader">Épreuve</span>
+                <span role="columnheader">Temps</span>
+                <span role="columnheader">Pts</span>
+                <span role="columnheader">Rang BE</span>
+              </div>
+              {topPerfs.map(({ swim: sw, points, rank }) => (
+                <button
+                  key={sw.id}
+                  className="pcard-tr"
+                  role="row"
+                  onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
+                  aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique` : ''}`}
+                >
+                  <span className="pcard-ev" role="cell">
+                    <StrokeDot stroke={sw.stroke} />
+                    <span>
+                      {eventLabel(sw.distance, sw.stroke)}
+                      <small>
+                        {courseLabel(sw.course)} · {sw.date.slice(0, 4)}
+                      </small>
+                    </span>
+                  </span>
+                  <b className="tnum" role="cell">{formatTime(sw.timeCs!)}</b>
+                  <span className="tnum" role="cell">{points}</span>
+                  <span className="tnum" role="cell">
+                    {rank ? (
+                      <>
+                        {rankLabel(rank.rank)}
+                        {rank.of ? <small>/{rank.of}</small> : null}
+                      </>
+                    ) : (
+                      <span className="muted">–</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {fullProfile && strengths.length > 0 && (
+          <section className="pcard-section" aria-label="Profil par nage">
+            <h3 className="pcard-title">Profil par nage</h3>
+            <div className="pcard-strokes">
+              {strengths.map((st) => (
+                <div key={st.stroke} className={`pcard-stroke${st.points == null ? ' none' : ''}`}>
+                  <span className="pcard-stroke-name">
+                    <StrokeDot stroke={st.stroke} />
+                    {STROKE_BY_ID[st.stroke].label}
+                  </span>
+                  <span className="pcard-stroke-bar" aria-hidden="true">
+                    <i style={{ width: `${Math.round(st.ratio * 100)}%`, background: `var(${STROKE_BY_ID[st.stroke].colorVar})` }} />
+                  </span>
+                  <span className="pcard-stroke-pts tnum">{st.points != null ? st.points : '–'}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {fullProfile && trend && (
           <section className="pcard-section" aria-label="Progression">
             <h3 className="pcard-title">Progression</h3>
             <HeroTrend trend={trend} />
           </section>
+        )}
+
+        {home && (topPerfs.length > 0 || strengths.length > 0 || trend) && (
+          <button className="pcard-more" onClick={() => setFullProfile((v) => !v)} aria-expanded={fullProfile}>
+            {fullProfile ? 'Réduire le profil' : 'Voir le profil complet'}
+            <Icon name="chevronRight" className={fullProfile ? 'up' : 'down'} />
+          </button>
         )}
       </article>
 
@@ -558,42 +646,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                   );
                 })}
               </div>
-            </Section>
-          )}
-          {strengths.length > 0 && (
-            <Section title="Profil par nage">
-              <div className="list stroke-profile">
-                {strengths.map((st) => {
-                  const best = summary.strokePoints.find((x) => x.stroke === st.stroke)?.best;
-                  const label = STROKE_BY_ID[st.stroke].label;
-                  const body = (
-                    <>
-                      <span className="sp-name">
-                        <StrokeDot stroke={st.stroke} />
-                        <b>{label}</b>
-                        {st.best && <span className="badge first">Nage forte</span>}
-                      </span>
-                      <span className="sp-pts tnum">{st.points != null ? <><b>{st.points}</b> pts</> : <span className="muted">pas encore nagée</span>}</span>
-                      <span className="sp-bar" aria-hidden="true">
-                        <i style={{ width: `${Math.round(st.ratio * 100)}%`, background: `var(${STROKE_BY_ID[st.stroke].colorVar})` }} />
-                      </span>
-                      {best && (
-                        <span className="sp-sub">
-                          {eventLabel(best.distance, best.stroke)} en <span className="tnum">{formatTime(best.timeCs!)}</span> · {courseLabel(best.course)} · {swimDate(best)}
-                        </span>
-                      )}
-                    </>
-                  );
-                  return best ? (
-                    <button key={st.stroke} className="sp-row" onClick={() => navigate(`/event/${id}/${best.course}/${best.distance}/${best.stroke}`)} aria-label={`${label} : ${st.points} points${st.best ? ', nage la plus forte' : ''}, meilleure épreuve ${eventLabel(best.distance, best.stroke)} en ${formatTime(best.timeCs!)}`}>
-                      {body}
-                    </button>
-                  ) : (
-                    <div key={st.stroke} className="sp-row none">{body}</div>
-                  );
-                })}
-              </div>
-              <div className="section-foot">Points World Aquatics de la meilleure course de chaque nage, et l’épreuve qui les a rapportés : plus il y a de points, plus le temps est rapide.</div>
             </Section>
           )}
           {bests.length > 0 && (
