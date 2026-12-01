@@ -345,7 +345,7 @@ export function NavBar({
   right,
   left,
   wide,
-  aside,
+  crest,
   brand,
 }: {
   title: string;
@@ -355,8 +355,8 @@ export function NavBar({
   right?: ReactNode;
   left?: ReactNode;
   wide?: boolean;
-  /** À droite du grand titre. */
-  aside?: ReactNode;
+  /** Écusson du club à droite du grand titre (en-têtes des onglets, tous identiques). */
+  crest?: boolean;
   /** Logo centré à la place du grand titre (accueil) ; le titre reste lu par les lecteurs d'écran. */
   brand?: ReactNode;
 }) {
@@ -393,7 +393,7 @@ export function NavBar({
           ) : (
             <div className="large-title-row">
               <h1 className="large-title">{title}</h1>
-              {aside}
+              {crest && <BrandLogo variant="mark" height={34} />}
             </div>
           )}
           {subtitle && <div className="large-subtitle">{subtitle}</div>}
@@ -713,11 +713,6 @@ function Confetti() {
 /* Logo « ESN Compétition » (couleurs officielles en thème clair, version     */
 /* éclaircie en thème sombre)                                                 */
 /* ------------------------------------------------------------------------ */
-
-/** Écusson du club à droite du grand titre de chaque onglet (même taille partout). */
-export function TabCrest() {
-  return <BrandLogo variant="mark" height={34} />;
-}
 
 export function BrandLogo({
   height = 40,

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { actions, useData } from '../store/store';
-import { fullName, hasClubMembers, isFormerMember, mySwimmers, swimsOf, useSelectedSwimmer } from '../store/hooks';
-import { Avatar, Empty, NavBar, Row, Section, Segmented, StrokeDot, StrokeTag, TabCrest } from '../components/ui';
+import { useData } from '../store/store';
+import { fullName, hasClubMembers, isFormerMember, swimsOf, useSelectedSwimmer } from '../store/hooks';
+import { Avatar, Empty, NavBar, Row, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ClubRecordsHub } from '../components/ClubRecordsHub';
+import { ScopeSwitch, SwimmerChips } from '../components/SwimmerChips';
 import { navigate } from '../router';
 import { COURSES, STROKES, STROKE_BY_ID, distancesFor, eventLabel, courseLabel } from '../lib/events';
 import { countsForRecords, pointsFor, chronoCompare } from '../lib/stats';
@@ -16,31 +17,6 @@ import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
 import { levelStatus } from '../lib/levels';
-
-/**
- * Choix du nageur, le même dans tous les onglets (Mon espace, Compétitions, Records, Niveaux…) :
- * pastilles avec photo, le nageur choisi en bleu. `onAdd` : bouton « + » pour suivre d'autres nageurs.
- */
-export function SwimmerChips({ swimmer, onAdd }: { swimmer: Swimmer; onAdd?: () => void }) {
-  const data = useData();
-  const swimmers = mySwimmers(data.swimmers, swimmer);
-  if (swimmers.length < (onAdd ? 1 : 2)) return null;
-  return (
-    <div className="switcher" role="tablist" aria-label="Choisir un nageur">
-      {swimmers.map((s) => (
-        <button key={s.id} role="tab" aria-selected={s.id === swimmer.id} className={s.id === swimmer.id ? 'active' : ''} onClick={() => actions.selectSwimmer(s.id)}>
-          <Avatar swimmer={s} size={30} />
-          <span className="name">{s.firstName}</span>
-        </button>
-      ))}
-      {onAdd && (
-        <button className="add" onClick={onAdd} aria-label="Suivre d’autres nageurs" title="Suivre d’autres nageurs">
-          <Icon name="plus" />
-        </button>
-      )}
-    </div>
-  );
-}
 
 const RECORDS_VIEW = 'esn-records-vue';
 
@@ -101,20 +77,10 @@ export function Records() {
       <NavBar
         title="Records"
         subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
-        aside={<TabCrest />}
+        crest
       />
       <main className="page">
-        <div style={{ marginBottom: 14 }}>
-            <Segmented
-              value={view}
-              onChange={setView}
-              ariaLabel="Records affichés"
-              options={[
-                { id: 'mine', label: 'Mes nageurs' },
-                { id: 'club', label: 'Tout le club' },
-              ]}
-            />
-        </div>
+        <ScopeSwitch value={view} onChange={setView} ariaLabel="Records affichés" />
         {clubView ? (
           <ClubRecordsHub />
         ) : !swimmer ? (

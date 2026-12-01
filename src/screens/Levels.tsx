@@ -11,7 +11,7 @@ import { COURSES, STROKES, distancesFor, eventLabel, fullEventKey } from '../lib
 import { formatTime } from '../lib/time';
 import { navigate } from '../router';
 import type { Course, Stroke } from '../store/types';
-import { SwimmerChips } from './Records';
+import { SwimmerChips } from '../components/SwimmerChips';
 
 interface Row {
   distance: number;

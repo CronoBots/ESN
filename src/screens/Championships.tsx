@@ -3,7 +3,7 @@ import { useData } from '../store/store';
 import { swimsOf, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar } from '../components/ui';
 import { AllroundCard, QualifyingGoals } from '../components/Qualifying';
-import { SwimmerChips } from './Records';
+import { SwimmerChips } from '../components/SwimmerChips';
 
 /** Championnats : toutes les limites atteintes ou à portée, et le total de points des championnats par âge. */
 export function ChampionshipsScreen() {

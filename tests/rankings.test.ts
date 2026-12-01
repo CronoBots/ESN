@@ -64,3 +64,23 @@ describe('classements dans l’application', () => {
     expect(normalizeData({}).rankings).toEqual([]);
   });
 });
+
+describe('saison de classement et rang par âge d’une course', () => {
+  it('saison en petit bassin, année civile en grand bassin ; « Cat. générale » à part', async () => {
+    const { rankSeasonOf, isOpenCategory, ageGroupRankFor } = await import('../src/lib/rankings');
+    expect(rankSeasonOf('SCM', '2026-11-14')).toBe('2026-2027');
+    expect(rankSeasonOf('SCM', '2027-03-01')).toBe('2026-2027');
+    expect(rankSeasonOf('LCM', '2026-07-20')).toBe('2026');
+    expect(isOpenCategory('Belgique · Cat. générale')).toBe(true);
+    expect(isOpenCategory('Belgique · 12 ans')).toBe(false);
+    const ranks: NationalRank[] = [
+      { swimmerId: 's1', season: '2026-2027', course: 'SCM', distance: 100, stroke: 'FREE', label: 'Belgique · Cat. générale', rank: 700 },
+      { swimmerId: 's1', season: '2026-2027', course: 'SCM', distance: 100, stroke: 'FREE', label: 'Belgique · 12 ans', rank: 40 },
+      { swimmerId: 's1', season: '2025-2026', course: 'SCM', distance: 100, stroke: 'FREE', label: 'Belgique · 11 ans', rank: 25 },
+    ];
+    // Le rang de la saison de la course, dans sa catégorie d'âge
+    expect(ageGroupRankFor(ranks, 's1', { course: 'SCM', distance: 100, stroke: 'FREE', date: '2026-11-14' })?.rank).toBe(40);
+    expect(ageGroupRankFor(ranks, 's1', { course: 'SCM', distance: 100, stroke: 'FREE', date: '2026-02-01' })?.rank).toBe(25);
+    expect(ageGroupRankFor(ranks, 's1', { course: 'SCM', distance: 100, stroke: 'FREE', date: '2024-02-01' })).toBeUndefined();
+  });
+});

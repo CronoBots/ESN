@@ -9,7 +9,7 @@ import { achievements, chronoCompare, countsForRecords, eventStats, swimmerSumma
 import { formatDate, formatMonthYear, seasonLabel, seasonOf, todayISO, fromISO } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import type { Course, Swim } from '../store/types';
-import { SwimmerChips } from './Records';
+import { SwimmerChips } from '../components/SwimmerChips';
 import { findResultsNow } from './autoResults';
 import { EvolutionCard, useTimeline } from '../components/MeetTimeline';
 import { StrokeBars } from '../components/Chart';

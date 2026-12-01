@@ -1,8 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
-import { isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
-import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle } from './ui';
+import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
+import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle, BrandLogo } from './ui';
 import { Icon, type IconName } from './Icon';
+import { CLUB } from '../club';
 import { TimelineMeetCard, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
 import { achievements, chronoCompare, pointsFor, swimmerSummary } from '../lib/stats';
@@ -10,8 +11,8 @@ import { todayISO, formatShortWeekday, formatRange, swimDate, meetBadge, seasonO
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
-import { rankCategory, rankLabel, ranksFor } from '../lib/rankings';
-import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
+import { rankLabel } from '../lib/rankings';
+import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
 import { swimrankingsUrl } from '../lib/swimrankings';
@@ -24,7 +25,10 @@ import { SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
-import type { Swim, Swimmer } from '../store/types';
+import type { Swimmer } from '../store/types';
+
+/** Espace insécable (« 6 limites », « 2 Mistral » ne se coupent pas). */
+const NB = '\u00a0';
 
 /**
  * Fiche complète d'un nageur : la même sur l'accueil (nageur choisi) et sur la page d'un nageur du
@@ -36,8 +40,6 @@ import type { Swim, Swimmer } from '../store/types';
  * (installation) ; `children` : à la fin de la 2e colonne (la vie du club, sur l'accueil).
  */
 
-/** Espace insécable (« 6 épr. », « 2 Mistral » ne se coupent pas). */
-const NB = '\u00a0';
 export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: Swimmer; home?: boolean; afterHero?: ReactNode; children?: ReactNode }) {
   const data = useData();
   const pbFlags = usePbFlags();
@@ -117,32 +119,17 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     navigate(path);
   };
   // Nageur de l'ESN : le club va de soi dans l'application ; sinon son club (ou « ancien membre »)
-  const esn = isActiveMember(swimmer) || (!!swimmer.member && !swimmer.former);
-  const club = esn ? 'Ecole Seraing Natation' : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
+  const esn = isActiveMember(swimmer);
+  const club = esn ? CLUB.name : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
   // Saisons de compétition nagées (septembre → août) : « 1re saison », « 3e saison »
   const seasonCount = seasons.length;
   // Meilleure performance : la course qui rapporte le plus de points
   const signature = summary.bestPoints;
   const strengths = strokeProfile(summary.strokePoints);
   // Spécialités : les deux nages qui rapportent le plus de points
-  const specialties = [...strengths].filter((x) => x.points).sort((a, b) => b.points! - a.points!).slice(0, 2);
-  // Meilleures performances : une ligne par épreuve (le bassin qui rapporte le plus), les 5 plus fortes, avec le rang belge
-  const topPerfs = useMemo(() => {
-    const out: { swim: Swim; points: number; rank?: { rank: number; of?: number } }[] = [];
-    for (const r of bests) {
-      const opts = [r.scm, r.lcm].filter((x): x is NonNullable<typeof x> => !!x).map((sw) => ({ swim: sw, points: pointsFor(sw, swimmer) ?? 0 }));
-      const best = opts.sort((a, b) => b.points - a.points)[0];
-      if (!best?.points) continue;
-      // Rang dans la catégorie d'âge (le classement toutes catégories ne se compare pas d'une ligne à l'autre)
-      // … et de la saison où ce temps a été nagé (saison en petit bassin, année civile en grand bassin)
-      const season = best.swim.course === 'LCM' ? best.swim.date.slice(0, 4) : seasonOf(best.swim.date);
-      const rank = ranksFor(data.rankings, id, best.swim.course, best.swim.distance, best.swim.stroke).find(
-        (x) => rankCategory(x.label) !== 'tous âges' && x.season === season,
-      );
-      out.push({ ...best, rank: rank ? { rank: rank.rank, of: rank.of } : undefined });
-    }
-    return out.sort((a, b) => b.points - a.points).slice(0, 5);
-  }, [bests, swimmer, data.rankings, id]);
+  const specialties = strengths.filter((x) => x.points).sort((a, b) => b.points! - a.points!).slice(0, 2);
+  // Meilleures performances : les 5 épreuves les plus fortes, avec le rang belge de leur saison
+  const topPerfs = useMemo(() => bestPerformances(bests, swimmer, data.rankings), [bests, swimmer, data.rankings]);
   // Progression saison par saison et qualifications aux championnats (temps limites publiés)
   const trend = useMemo(() => pointsTrend(seasons, seasonOf(today)), [seasons, today]);
   const qualifying = useQualifying();
@@ -203,9 +190,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     value: String(summary.pbsThisSeason),
     sub: summary.pbsThisSeason ? `record${summary.pbsThisSeason > 1 ? 's' : ''} perso battu${summary.pbsThisSeason > 1 ? 's' : ''}` : 'pas encore cette saison',
   });
-  // Quatre chiffres au plus, toujours en carré : sinon le nombre de courses complète
-  if (kpis.length < 4) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
-  if (kpis.length === 3) kpis.pop();
+  // Nombre pair de chiffres (en carré) : le nombre de courses complète au besoin
+  if (kpis.length % 2) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
 
   const palmares: { key: string; kind: string; icon: IconName; title: string; detail: string; open: () => void }[] = [];
   for (const { championship: c, events } of quals?.qualified.slice(0, 2) ?? [])
@@ -256,7 +242,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
   return (
     <>
-      <article className="pcard" aria-label={`Fiche ${deName(`${swimmer.firstName} ${swimmer.lastName}`)}`}>
+      <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
         {/* En-tête : photo, prénom et NOM, club */}
         <header className="pcard-head">
           <Avatar swimmer={swimmer} size={84} onBrand />
@@ -265,14 +251,14 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             <h2 className="pcard-last">{swimmer.lastName.toUpperCase()}</h2>
             {club && (
               <div className="pcard-club">
-                {esn && <img className="pcard-club-logo" src="./brand/esn-mark.png" alt="" />}
+                {esn && <BrandLogo variant="mark" height={20} className="pcard-club-logo" />}
                 <span>{club}</span>
               </div>
             )}
             {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
             {specialties.length > 0 && (
               <div className="pcard-strong">
-                <span>{specialties.length > 1 ? 'Nages fortes' : 'Nage forte'}&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
+                <span>Nages fortes&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
               </div>
             )}
           </div>
@@ -832,10 +818,9 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
   return (
     <div className="hero-trend">
       <div className="hero-trend-text">
-        <div className="hero-kicker">Progression</div>
         {trend.delta != null ? (
           <>
-            <div className={`hero-trend-delta${trend.delta > 0 ? ' up' : trend.delta < 0 ? ' down' : ''}`}>
+            <div className={`hero-trend-delta${trend.delta > 0 ? ' up' : ''}`}>
               <b className="tnum">{signed(trend.delta)}</b>&nbsp;pts
             </div>
             <div className="hero-trend-sub">

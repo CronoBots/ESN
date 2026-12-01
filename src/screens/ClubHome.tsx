@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useData } from '../store/store';
 import { usePbFlags } from '../store/hooks';
-import { NavBar, Section, TabCrest } from '../components/ui';
+import { NavBar, Section } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { LiveBanner } from '../components/LiveBanner';
@@ -54,7 +54,7 @@ export function ClubHome() {
 
   return (
     <>
-      <NavBar title="Club" subtitle="Ecole Seraing Natation" aside={<TabCrest />} />
+      <NavBar title="Club" subtitle="Ecole Seraing Natation" crest />
       <main className="page">
         <LiveBanner />
         <ClubWeekendCard />
