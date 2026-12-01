@@ -1,10 +1,12 @@
-import { useData, actions } from '../store/store';
-import { hasClubMembers, isActiveMember, mySwimmers, useSelectedSwimmer } from '../store/hooks';
-import { Avatar, BrandLogo, Empty, NavBar, Section } from '../components/ui';
+import { useData } from '../store/store';
+import { hasClubMembers, isActiveMember, useSelectedSwimmer } from '../store/hooks';
+import { BrandLogo, Empty, NavBar, Section, TabCrest } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { InstallBanner } from './Install';
 import { openShareApp } from '../components/Invite';
+import { SwimmerChips } from './Records';
+import { deName } from '../lib/text';
 import { clubSummary, openFollow, openFollowPicker, useRosterAvailable } from './Club';
 import type { Swimmer } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
@@ -13,7 +15,6 @@ import { LiveBanner } from '../components/LiveBanner';
 export function Home() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
-  const swimmers = mySwimmers(data.swimmers, swimmer);
   const clubMode = hasClubMembers(data.swimmers);
   const noChild = clubMode && !data.swimmers.some((s) => s.relation === 'child' || s.favorite);
 
@@ -66,29 +67,11 @@ export function Home() {
 
   return (
     <>
-      {/* Titre comme les autres onglets, logo du club en écusson à droite : la fiche du nageur remonte */}
-      <NavBar title="Mon espace" wide aside={<BrandLogo variant="mark" height={34} />} />
+      {/* Même en-tête que les autres onglets : grand titre, sous-titre, écusson du club */}
+      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide aside={<TabCrest />} />
       <main className="page wide">
         <LiveBanner />
-        {swimmers.length > 0 && (
-          <div className="switcher" role="tablist" aria-label="Choisir un nageur">
-            {swimmers.map((s) => (
-              <button
-                key={s.id}
-                role="tab"
-                aria-selected={s.id === swimmer.id}
-                className={s.id === swimmer.id ? 'active' : ''}
-                onClick={() => actions.selectSwimmer(s.id)}
-              >
-                <Avatar swimmer={s} size={30} />
-                <span className="name">{s.firstName}</span>
-              </button>
-            ))}
-            <button className="add" onClick={() => openFollow()} aria-label="Suivre d’autres nageurs" title="Suivre d’autres nageurs">
-              <Icon name="plus" />
-            </button>
-          </div>
-        )}
+        <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} />
         <HomeContent swimmer={swimmer} />
       </main>
     </>

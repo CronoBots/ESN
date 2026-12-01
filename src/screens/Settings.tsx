@@ -1,6 +1,6 @@
 import { actions, getState, useData } from '../store/store';
 import { fullName, isActiveMember, mySwimmers, sortSwimmers } from '../store/hooks';
-import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
+import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay, TabCrest } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { groupName, isFollowed, loadClub, openFollow, useRosterAvailable } from './Club';
@@ -113,7 +113,7 @@ export function Settings() {
 
   return (
     <>
-      <NavBar title="Réglages" />
+      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" aside={<TabCrest />} />
       <main className="page">
         <Section title="Nageurs suivis">
           <div className="list">

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
-import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag } from '../components/ui';
+import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag, TabCrest } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { todayISO, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
@@ -137,6 +137,7 @@ export function Meets() {
             ? `${pastCount} compétition${pastCount > 1 ? 's' : ''} nagée${pastCount > 1 ? 's' : ''} par ${swimmer.firstName}`
             : undefined
         }
+        aside={<TabCrest />}
       />
       <main className="page">
         <div style={{ marginBottom: 14 }}>
@@ -145,8 +146,8 @@ export function Meets() {
               onChange={setView}
               ariaLabel="Compétitions affichées"
               options={[
-                { id: 'club', label: 'Tout le club' },
                 { id: 'mine', label: 'Mes nageurs' },
+                { id: 'club', label: 'Tout le club' },
               ]}
             />
         </div>

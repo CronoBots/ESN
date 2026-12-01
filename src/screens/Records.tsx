@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { actions, useData } from '../store/store';
 import { fullName, hasClubMembers, isFormerMember, mySwimmers, swimsOf, useSelectedSwimmer } from '../store/hooks';
-import { Avatar, Empty, NavBar, Row, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
+import { Avatar, Empty, NavBar, Row, Section, Segmented, StrokeDot, StrokeTag, TabCrest } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ClubRecordsHub } from '../components/ClubRecordsHub';
 import { navigate } from '../router';
@@ -17,18 +17,27 @@ import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
 import { levelStatus } from '../lib/levels';
 
-export function SwimmerChips({ swimmer }: { swimmer: Swimmer }) {
+/**
+ * Choix du nageur, le même dans tous les onglets (Mon espace, Compétitions, Records, Niveaux…) :
+ * pastilles avec photo, le nageur choisi en bleu. `onAdd` : bouton « + » pour suivre d'autres nageurs.
+ */
+export function SwimmerChips({ swimmer, onAdd }: { swimmer: Swimmer; onAdd?: () => void }) {
   const data = useData();
   const swimmers = mySwimmers(data.swimmers, swimmer);
-  if (swimmers.length < 2) return null;
+  if (swimmers.length < (onAdd ? 1 : 2)) return null;
   return (
-    <div className="chips" style={{ marginBottom: 12 }}>
+    <div className="switcher" role="tablist" aria-label="Choisir un nageur">
       {swimmers.map((s) => (
-        <button key={s.id} className={`chip${s.id === swimmer.id ? ' active' : ''}`} onClick={() => actions.selectSwimmer(s.id)}>
-          <Avatar swimmer={s} size={22} />
-          {s.firstName}
+        <button key={s.id} role="tab" aria-selected={s.id === swimmer.id} className={s.id === swimmer.id ? 'active' : ''} onClick={() => actions.selectSwimmer(s.id)}>
+          <Avatar swimmer={s} size={30} />
+          <span className="name">{s.firstName}</span>
         </button>
       ))}
+      {onAdd && (
+        <button className="add" onClick={onAdd} aria-label="Suivre d’autres nageurs" title="Suivre d’autres nageurs">
+          <Icon name="plus" />
+        </button>
+      )}
     </div>
   );
 }
@@ -92,11 +101,7 @@ export function Records() {
       <NavBar
         title="Records"
         subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
-        right={
-          <button className="icon-btn" onClick={() => navigate('/rankings')} aria-label="Classements">
-            <Icon name="ranking" />
-          </button>
-        }
+        aside={<TabCrest />}
       />
       <main className="page">
         <div style={{ marginBottom: 14 }}>
@@ -106,7 +111,7 @@ export function Records() {
               ariaLabel="Records affichés"
               options={[
                 { id: 'mine', label: 'Mes nageurs' },
-                { id: 'club', label: 'Club' },
+                { id: 'club', label: 'Tout le club' },
               ]}
             />
         </div>

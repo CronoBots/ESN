@@ -714,6 +714,11 @@ function Confetti() {
 /* éclaircie en thème sombre)                                                 */
 /* ------------------------------------------------------------------------ */
 
+/** Écusson du club à droite du grand titre de chaque onglet (même taille partout). */
+export function TabCrest() {
+  return <BrandLogo variant="mark" height={34} />;
+}
+
 export function BrandLogo({
   height = 40,
   variant = 'full',
