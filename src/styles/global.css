@@ -2514,6 +2514,26 @@ textarea.textinput {
   overflow: visible;
 }
 
+.hero-spark-wrap {
+  position: relative;
+}
+
+/* Point de la dernière saison : plein, ou creux si la saison est en cours */
+.hero-spark-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--trend-ink);
+  border-radius: 50%;
+  background: var(--trend-ink);
+  box-shadow: 0 0 0 2px var(--trend-bg);
+}
+
+.hero-spark-dot.open {
+  background: var(--trend-bg);
+}
+
 .hero-trend-axis {
   display: flex;
   justify-content: space-between;

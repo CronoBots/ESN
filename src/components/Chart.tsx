@@ -214,7 +214,7 @@ export function ProgressChart({
                   key={i}
                   cx={p.x}
                   cy={p.y}
-                  r={i === bestIdx ? 5.5 : 3.5}
+                  r={i === bestIdx ? 5.5 : 4}
                   fill={s.color}
                   stroke={i === bestIdx ? 'var(--chart-goal)' : 'var(--card)'}
                   strokeWidth={i === bestIdx ? 2.5 : 1.5}
