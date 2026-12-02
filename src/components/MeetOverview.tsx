@@ -52,7 +52,6 @@ export type OverviewSections = { medals: boolean; program: boolean } | null;
 
 export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSections?: (s: OverviewSections) => void }) {
   const { overview, at, live, settled } = useOverview(meet);
-  const [allClubs, setAllClubs] = useState(false);
   const table = useMemo(() => (overview ? medalTable(overview) : []), [overview]);
   const sessions = useMemo(() => {
     const out: { key: string; date?: string; time?: string; events: MeetEvent[] }[] = [];
@@ -71,8 +70,9 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
   }, [ready, table.length, sessions.length, onSections]);
   if (!meet.liveId || !overview) return null;
 
+  // Tous les clubs médaillés, l'ESN en évidence
   const esnIndex = table.findIndex((c) => isEsn(c.club));
-  const shown = allClubs ? table : table.filter((_, i) => i < 6 || i === esnIndex);
+  const shown = table;
   const updated = at ? new Date(at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
@@ -139,11 +139,6 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
               );
             })}
           </div>
-          {table.length > shown.length && (
-            <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setAllClubs(true)}>
-              Voir les {table.length} clubs médaillés
-            </button>
-          )}
           <div className="section-foot">
             Une médaille par place de 1 à 3 de chaque classement par catégorie d’âge, relais compris. Quand une épreuve a une finale, seule la
             finale compte (pas le classement des éliminatoires).

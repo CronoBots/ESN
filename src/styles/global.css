@@ -1659,21 +1659,6 @@ a.row:active {
 }
 
 /* Médailles : or, argent, bronze */
-.medal-tally {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-
-.medal-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
 .medal-dot {
   display: inline-block;
   width: 10px;
@@ -1696,19 +1681,6 @@ a.row:active {
   --medal: #c07a3f;
 }
 
-/* Tuile cliquable (accueil : médailles → fiche du nageur) */
-.tile-button {
-  display: block;
-  width: 100%;
-  border: 0;
-  text-align: left;
-}
-
-.medal-tile .tile-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 /* Classement aux points (Belgique 11-16 ans) : total en tête, épreuves imposées en liste */
 .allround-card {
@@ -4920,31 +4892,10 @@ button.meet-nav-btn:active {
   line-height: 1.45;
 }
 
-/* Texte d'aide replié sous une carte (« Comment se fait la sélection ? ») */
-.foot-details {
-  margin: 6px 0;
-}
-
-.foot-details summary {
-  color: var(--brand-blue);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-  /* Zone à toucher de 40 px de haut, pour un texte d'une ligne */
-  padding-block: 10px;
-  margin-block: -6px;
-}
-
-.foot-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.foot-details summary::after {
-  content: ' ›';
-}
-
-.foot-details[open] summary {
-  margin-bottom: 4px;
+/* Explication sous une carte (« La sélection. … »), en paragraphe à part */
+.foot-block {
+  display: block;
+  margin: 8px 0;
 }
 
 /* Week-end du club : la compétition du nageur sous son nom (quand le club en nageait plusieurs) */
@@ -5276,6 +5227,33 @@ button.pcard-kpi:active {
 /* Meilleures performances : tableau à colonnes alignées (épreuve, temps, points, rang belge) */
 .pcard-table {
   margin: 0 -16px -16px;
+}
+
+/* « Tous les meilleurs temps » : dernière ligne du tableau, vers l'onglet Records */
+.pcard-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% + 32px);
+  min-height: 48px;
+  margin: 16px -16px -16px;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pcard-more:active {
+  background: var(--fill);
+}
+
+.pcard-more .chev {
+  color: var(--accent);
 }
 
 .pcard-tr {

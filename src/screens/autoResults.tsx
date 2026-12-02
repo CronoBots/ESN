@@ -11,6 +11,8 @@ export function useSyncStatus() {
   return useSyncExternalStore(
     (cb) => syncStatus.subscribe(cb),
     () => syncStatus.value,
+    // Rendu hors navigateur (tests) : le même état
+    () => syncStatus.value,
   );
 }
 

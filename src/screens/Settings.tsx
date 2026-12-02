@@ -1,9 +1,9 @@
 import { actions, getState, useData } from '../store/store';
-import { fullName, isActiveMember, mySwimmers, sortSwimmers } from '../store/hooks';
+import { fullName, mySwimmers, sortSwimmers } from '../store/hooks';
 import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
-import { groupName, isFollowed, loadClub, openFollow, useRosterAvailable } from './Club';
+import { groupName, isFollowed, openFollow } from './Club';
 import { downloadFile } from '../lib/ics';
 import { formatDate, relativeDay, toISO, todayISO } from '../lib/dates';
 import { COURSES, eventLabel, ROUND_LABEL, STATUS_LABEL } from '../lib/events';
@@ -11,8 +11,6 @@ import { formatTime } from '../lib/time';
 import { computePbFlags } from '../lib/stats';
 import type { Swim } from '../store/types';
 import { isStandalone, promptInstall } from './Install';
-import { openShareApp } from '../components/Invite';
-import { CLUB } from '../club';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -107,8 +105,6 @@ export function Settings() {
   const data = useData();
   const swimmers = mySwimmers(data.swimmers);
   const club = data.settings.club;
-  const rosterAvailable = useRosterAvailable();
-  const [loadingClub, setLoadingClub] = useState(false);
   const s = data.settings;
 
   return (
@@ -138,45 +134,6 @@ export function Settings() {
             suivre.
           </div>
         </Section>
-
-        {(club || rosterAvailable) && (
-          <Section title="Le club">
-            <div className="list">
-              {club ? (
-                <>
-                  <Row
-                    icon="users"
-                    iconBg="var(--brand-green)"
-                    title="Nageurs de l’ESN"
-                    value={`${data.swimmers.filter(isActiveMember).length}`}
-                    chevron
-                    onClick={() => navigate('/club')}
-                  />
-                  <Row icon="trophy" iconBg="#f5a400" title="Records du club" chevron onClick={() => navigate('/club-records')} />
-                  <Row icon="ranking" iconBg="var(--brand-blue)" title="Classements du club" chevron onClick={() => navigate('/rankings')} />
-                  <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="QR code à scanner, lien ou affiche" chevron onClick={openShareApp} />
-                </>
-              ) : (
-                <Row
-                  icon="download"
-                  iconBg="var(--brand-green)"
-                  title={loadingClub ? 'Chargement de la liste du club…' : 'Charger la liste du club'}
-                  chevron={!loadingClub}
-                  onClick={
-                    loadingClub
-                      ? undefined
-                      : () => {
-                          setLoadingClub(true);
-                          void loadClub().finally(() => setLoadingClub(false));
-                        }
-                  }
-                />
-              )}
-              <Row icon="info" iconBg="#8e8e93" title="Infos du club" chevron onClick={() => navigate('/about')} />
-            </div>
-            {club && <div className="section-foot">Liste du {formatDate(club.updated)}, mise à jour automatiquement quand le club en publie une nouvelle.</div>}
-          </Section>
-        )}
 
         <NotificationsSection />
 
@@ -267,24 +224,6 @@ export function About() {
             <span className="free-tag">✓ 100 % gratuit · toutes les fonctions</span>
           </div>
         </div>
-        <Section title="Le club">
-          <div className="list">
-            <Row title={CLUB.legal} sub={`Fondé en ${CLUB.founded} · ${CLUB.pool}`} />
-            <Row title={CLUB.address} sub="Adresse" />
-            <Row title="Téléphone" value={CLUB.phone} />
-            <Row title="E-mail" value={CLUB.email} />
-            <Row title="Site du club" href={CLUB.website} external />
-          </div>
-          <div className="section-foot">{CLUB.sections.join('\u00a0· ')}</div>
-        </Section>
-        <Section title="Vos données">
-          <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
-            Vos choix et vos nageurs suivis sont enregistrés <b>uniquement sur votre appareil</b>&nbsp;: pas de compte, pas de publicité. Seule
-            exception, si vous activez les notifications&nbsp;: l’adresse de notification de ce téléphone et un code par nageur suivi sont gardés
-            par le club pour les envoyer, sans nom ni e-mail. Sur un autre téléphone, il suffit d’ouvrir l’application&nbsp;: la liste du club et
-            les résultats reviennent automatiquement&nbsp;; choisissez à nouveau vos nageurs suivis.
-          </div>
-        </Section>
         <Section title="Points World Aquatics">
           <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
             Points = 1000 × (temps de base ÷ temps)³. Le temps de base est le record du monde de l’épreuve (par bassin et par sexe).

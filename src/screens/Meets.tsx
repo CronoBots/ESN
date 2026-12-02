@@ -12,7 +12,8 @@ import { buildMeetCalendar, downloadFile, slug } from '../lib/ics';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import { overlay } from '../components/ui';
 import { DateBlock, TimelineMeetCard, useTimeline } from '../components/MeetTimeline';
-import { ScopeSwitch, SwimmerChips } from '../components/SwimmerChips';
+import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips';
+import { firstGroups, useProgressive } from '../components/progressive';
 import { findResultsNow } from './autoResults';
 import { capitalize, deName } from '../lib/text';
 import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
@@ -41,21 +42,7 @@ export function Meets() {
   const pbFlags = usePbFlags();
   const swimmer = useSelectedSwimmer();
   // Deux espaces : toutes les compétitions du club (bilan de l'ESN), ou celles de mes nageurs
-  const [view, setViewState] = useState<'club' | 'mine'>(() => {
-    try {
-      return localStorage.getItem(MEETS_VIEW) === 'mine' ? 'mine' : 'club';
-    } catch {
-      return 'club';
-    }
-  });
-  const setView = (v: 'club' | 'mine') => {
-    setViewState(v);
-    try {
-      localStorage.setItem(MEETS_VIEW, v);
-    } catch {
-      /* préférence non mémorisée */
-    }
-  };
+  const [view, setView] = useScope(MEETS_VIEW, 'club');
   const clubView = view === 'club';
   const timeline = useTimeline(swimmer);
   const [order, setOrderState] = useState<Order>(readOrder);
@@ -110,22 +97,8 @@ export function Meets() {
     return [...g.entries()];
   }, [timeline, order, today]);
 
-  // Compétitions passées sans résultat du nageur sélectionné
-  const others = useMemo(() => {
-    const seen = new Set(timeline.map((e) => e.key));
-    return data.meets
-      .filter((m) => (m.endDate ?? m.startDate) < today && !seen.has(m.id) && clubMeetIds.has(m.id))
-      .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
-  }, [data.meets, timeline, today, clubMeetIds]);
-
   // Compétitions vraiment nagées : au moins un temps valide (pas seulement des forfaits), comme sur l'accueil
   const pastCount = timeline.filter((e) => e.startDate <= today && e.swims.some(isValidResult)).length;
-  // Autres compétitions du club : les 12 derniers mois d'abord, tout l'historique sur demande
-  const [allOthers, setAllOthers] = useState(false);
-  const yearAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
-  const recentOthers = others.filter((m) => m.startDate >= yearAgo);
-  const shownOthers = allOthers || recentOthers.length === 0 ? others : recentOthers;
-
   return (
     <>
       <NavBar
@@ -248,33 +221,6 @@ export function Meets() {
           )
         )}
 
-        {others.length > 0 && (
-          <Section title={swimmer ? 'Autres compétitions du club' : 'Compétitions passées'}>
-            <div className="list">
-              {shownOthers.map((m) => (
-                <button key={m.id} className="row" onClick={() => navigate(`/meet/${m.id}`)}>
-                  <DateBlock iso={m.startDate} />
-                  <div className="row-body">
-                    <div className="row-title">{m.name}</div>
-                    <div className="row-sub">
-                      {[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}
-                    </div>
-                  </div>
-                  <Icon name="chevronRight" className="chev" />
-                </button>
-              ))}
-            </div>
-            {shownOthers.length < others.length && (
-              <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setAllOthers(true)}>
-                Voir les {others.length - shownOthers.length} compétitions plus anciennes
-              </button>
-            )}
-            <div className="section-foot">
-              Compétitions où {swimmer ? 'd’autres membres' : 'des membres'} de l’ESN ont nagé. Celles des anciens membres restent sur leur fiche.
-            </div>
-          </Section>
-        )}
-
           </>
         )}
 
@@ -293,7 +239,6 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
   const data = useData();
   const pbFlags = usePbFlags();
   const today = todayISO();
-  const [all, setAll] = useState(false);
   const summaries = useMemo(() => meetSummaries(data.swims, data.swimmers, pbFlags), [data.swims, data.swimmers, pbFlags]);
   const past = useMemo(
     () =>
@@ -302,16 +247,24 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
         .sort((a, b) => (a.startDate < b.startDate ? 1 : -1)),
     [data.meets, clubMeetIds, summaries, today],
   );
-  const yearAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
-  const recent = past.filter((m) => m.startDate >= yearAgo);
-  const shown = all || recent.length === 0 ? past : recent;
-  const seasons = new Map<string, Meet[]>();
-  for (const m of shown) seasons.set(seasonOf(m.startDate), [...(seasons.get(seasonOf(m.startDate)) ?? []), m]);
+  const allSeasons = useMemo(() => {
+    const g = new Map<string, Meet[]>();
+    for (const m of past) {
+      const k = seasonOf(m.startDate);
+      const list = g.get(k);
+      if (list) list.push(m);
+      else g.set(k, [m]);
+    }
+    return [...g.entries()];
+  }, [past]);
+  // Plusieurs centaines de compétitions : les premières saisons tout de suite, les autres juste après
+  const full = useProgressive();
+  const seasons = firstGroups(allSeasons, ([, meets]) => meets.length, full);
   const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   if (!past.length) return null;
   return (
     <Section title="Résultats du club">
-      {[...seasons.entries()].map(([season, meets]) => (
+      {seasons.map(([season, meets]) => (
         <Fragment key={season}>
           <div className="group-head">{seasonLabel(season)}</div>
           <div className="list">
@@ -336,12 +289,9 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
           </div>
         </Fragment>
       ))}
-      {shown.length < past.length && (
-        <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setAll(true)}>
-          Voir les {past.length - shown.length} compétitions plus anciennes
-        </button>
-      )}
-      <div className="section-foot">Compétitions des nageurs actuels de l’ESN, avec le bilan du club : touchez-en une pour le récap complet.</div>
+      <div className="section-foot">
+        {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : touchez-en une pour le récap complet.
+      </div>
     </Section>
   );
 }

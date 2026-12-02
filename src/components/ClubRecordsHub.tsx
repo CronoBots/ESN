@@ -20,9 +20,7 @@ export function ClubRecordsHub() {
     const since = addDays(todayISO(), -365);
     // Liste officielle du club : ses records battus depuis sa date (tous bassins, comme la liste)
     if (data.officialRecords)
-      return officialRecordsBeaten(data.officialRecords, data.swims, data.swimmers, since)
-        .slice(0, 15)
-        .map((r) => ({ ...r, band: r.section.label, previousCs: r.previous?.timeCs }));
+      return officialRecordsBeaten(data.officialRecords, data.swims, data.swimmers, since).map((r) => ({ ...r, band: r.section.label, previousCs: r.previous?.timeCs }));
     const out = new Map<string, ClubRecord & { band: string; previousCs?: number }>();
     for (const band of AGE_BANDS.filter((b) => b.id !== 'masters'))
       for (const course of ['SCM', 'LCM'] as Course[])
@@ -30,7 +28,7 @@ export function ClubRecordsHub() {
           for (const r of clubRecords(data.swims, data.swimmers, { course, gender, band }).values())
             if (r.swim.date >= since && recordComplete(r.swim.course, r.swim.distance, r.swim.stroke) && !out.has(r.swim.id))
               out.set(r.swim.id, { ...r, band: band.label });
-    return [...out.values()].sort((a, b) => (a.swim.date < b.swim.date ? 1 : -1)).slice(0, 15);
+    return [...out.values()].sort((a, b) => (a.swim.date < b.swim.date ? 1 : -1));
   }, [data.swims, data.swimmers, data.officialRecords]);
 
   return (

@@ -380,10 +380,8 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
           : need < status.events.length
             ? `Un temps sur au moins ${need} épreuves est nécessaire pour être classé : encore ${toSwim} à nager. `
             : `Un temps sur chaque épreuve est nécessaire pour être classé : il manque ${missing.map((e) => e.events.map(eventName).join(' ou ')).join(', ')}. `}
-        {/* Le détail de la sélection, replié : la carte reste lisible */}
-        <details className="foot-details">
-          <summary>Comment se fait la sélection ?</summary>
-          La fédération classe {girl ? 'toutes les filles' : 'tous les garçons'} de Belgique de la catégorie (âge atteint
+        <span className="foot-block">
+          <b>La sélection.</b> La fédération classe {girl ? 'toutes les filles' : 'tous les garçons'} de Belgique de la catégorie (âge atteint
         en {c.edition}) sur ce total, avec leur meilleur temps en 25 ou 50 m entre le {formatDate(c.window.from)} et le {formatDate(c.window.to)}.
         Le classement est arrêté à cette date, puis les {status.category.selected} premiers sont sélectionnés (sans compter les nageurs retirés,
         barrés au classement). Personne ne peut donc être sûr
@@ -395,7 +393,7 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
           bench.official !== bench.points &&
           ` La fédération calcule ses points avec un barème World Aquatics plus ancien, environ ${(Math.round(((c.allround?.pointsScale ?? 1) - 1) * 1000) / 10).toLocaleString('fr-BE')} % plus généreux : le repère est ramené au barème de l’application pour comparer ce qui est comparable.`}
         {c.provisional ? ` Règles de l’édition ${c.limitsEdition}, en attendant celles de ${c.edition}.` : ''}
-        </details>
+        </span>
         <a href={c.source} target="_blank" rel="noreferrer">
           Règlement
         </a>
@@ -446,7 +444,7 @@ function goalsFoot(summary: { qualified: LimitStatus[] }, shown: Championship[],
     );
   }
   if (otherSystem) parts.push(otherSystem);
-  // En clair : le nombre de limites atteintes ; le reste (règle, période, limites provisoires) replié
+  // Le nombre de limites atteintes, puis la règle, la période et les limites provisoires
   return { lead: parts[0], more: parts.slice(1).join(' ') };
 }
 
@@ -480,23 +478,11 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
       </Section>
     ) : null;
   }
-  const rows = all
-    ? [...summary.qualified, ...summary.close]
-    : [...summary.qualified.slice(0, 4), ...summary.close.slice(0, Math.max(2, 5 - Math.min(summary.qualified.length, 4)))];
-  const more = summary.qualified.length + summary.close.length - rows.length;
+  const rows = [...summary.qualified, ...summary.close];
   const shown = [...new Map(rows.map((s) => [s.championship.id, s.championship])).values()];
   const foot = goalsFoot(summary, shown, all ? otherSystem : false);
   return (
-    <Section
-      title={all ? 'Temps limites' : 'Championnats'}
-      action={
-        !all && more > 0 ? (
-          <button className="section-link" onClick={() => navigate('/championships')}>
-            Tout voir
-          </button>
-        ) : undefined
-      }
-    >
+    <Section title={all ? 'Temps limites' : 'Championnats'} id={all ? undefined : 'championnats'}>
       <div className="list">
         {rows.map((s) => {
           const c = s.championship;
@@ -541,11 +527,7 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
         })}
       </div>
       <div className="section-foot">
-        {foot.lead}
-        <details className="foot-details">
-          <summary>Comment se gagnent ces championnats ?</summary>
-          {foot.more}
-        </details>
+        {foot.lead} {foot.more}
       </div>
     </Section>
   );

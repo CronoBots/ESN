@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { actions, useData } from '../store/store';
+import { useRoute } from '../router';
 import { mySwimmers } from '../store/hooks';
 import { Avatar, Segmented } from './ui';
 import { Icon } from './Icon';
@@ -47,4 +49,40 @@ export function ScopeSwitch({ value, onChange, ariaLabel }: { value: Scope; onCh
       />
     </div>
   );
+}
+
+/**
+ * Vue mémorisée d'un onglet (« Mes nageurs » ou « Tout le club »). Un lien peut l'imposer avec `?vue=mine`
+ * ou `?vue=club` (la fiche d'un nageur ouvre ses meilleurs temps, ses compétitions).
+ */
+export function useScope(storageKey: string, fallback: Scope): [Scope, (v: Scope) => void] {
+  const forced = useRoute().query.get('vue');
+  const save = (v: Scope) => {
+    try {
+      localStorage.setItem(storageKey, v);
+    } catch {
+      /* préférence non mémorisée */
+    }
+  };
+  const [view, setViewState] = useState<Scope>(() => {
+    if (forced === 'mine' || forced === 'club') {
+      save(forced);
+      return forced;
+    }
+    try {
+      const v = localStorage.getItem(storageKey);
+      return v === 'mine' || v === 'club' ? v : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  const setView = (v: Scope) => {
+    setViewState(v);
+    save(v);
+  };
+  // Lien qui impose une vue alors que l'onglet est déjà ouvert
+  useEffect(() => {
+    if (forced === 'mine' || forced === 'club') setView(forced);
+  }, [forced]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [view, setView];
 }

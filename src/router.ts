@@ -183,6 +183,8 @@ export function useRoute(): Route {
       return () => listeners.delete(l);
     },
     () => current,
+    // Rendu hors navigateur (tests) : la même route
+    () => current,
   );
 }
 

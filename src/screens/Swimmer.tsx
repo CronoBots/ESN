@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, swimsOf, usePbFlags } from '../store/hooks';
 import { Empty, NavBar, Section } from '../components/ui';
 import { SwimRow } from '../components/SwimRow';
 import { firstGroups, useProgressive } from '../components/progressive';
-import { seasonLabel, seasonOf } from '../lib/dates';
+import { formatDate, seasonLabel, seasonOf } from '../lib/dates';
 import { chronoCompare } from '../lib/stats';
 import { STROKES, courseLabel } from '../lib/events';
 import type { Course, Stroke, Swim } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
+import { useRoute } from '../router';
+import { countedMedalSwims, MEDALS_SINCE, SHOW_MEDAL_COUNTS } from '../lib/medals';
 
 export function SwimmerProfile({ id }: { id: string }) {
   const data = useData();
@@ -44,7 +46,17 @@ export function SwimmerHistory({ id }: { id: string }) {
   const swimmer = data.swimmers.find((s) => s.id === id);
   const [stroke, setStroke] = useState<Stroke | 'ALL'>('ALL');
   const [course, setCourse] = useState<Course | 'ALL'>('ALL');
-  const [onlyPB, setOnlyPB] = useState(false);
+  // Filtre : records personnels ou courses médaillées (?filtre=medailles : chiffre clé « Médailles » de la fiche)
+  const initial = useRoute().query.get('filtre');
+  const [only, setOnly] = useState<'all' | 'pb' | 'medals'>(initial === 'medailles' ? 'medals' : initial === 'records' ? 'pb' : 'all');
+  const medalIds = useMemo(() => new Set(countedMedalSwims(swimsOf(data.swims, id), id).map((s) => s.id)), [data.swims, id]);
+  // Filtre ouvert depuis la fiche : sa pastille, au bout de la rangée, ramenée à l'écran
+  const activeChip = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const chip = activeChip.current;
+    const row = chip?.parentElement;
+    if (chip && row && initial) row.scrollLeft = chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const meetsById = useMemo(() => new Map(data.meets.map((m) => [m.id, m])), [data.meets]);
 
   const list = useMemo(
@@ -55,11 +67,12 @@ export function SwimmerHistory({ id }: { id: string }) {
             (s.timeCs != null || s.status !== 'OK') &&
             (stroke === 'ALL' || s.stroke === stroke) &&
             (course === 'ALL' || s.course === course) &&
-            (!onlyPB || pbFlags.get(s.id)?.isPB),
+            (only !== 'pb' || pbFlags.get(s.id)?.isPB) &&
+            (only !== 'medals' || medalIds.has(s.id)),
         )
         .sort(chronoCompare)
         .reverse(),
-    [data.swims, id, stroke, course, onlyPB, pbFlags],
+    [data.swims, id, stroke, course, only, pbFlags, medalIds],
   );
 
   const bySeason = useMemo(() => {
@@ -73,7 +86,7 @@ export function SwimmerHistory({ id }: { id: string }) {
     return [...m.entries()];
   }, [list]);
   // Longue carrière (plusieurs centaines de courses) : les premières saisons tout de suite, le reste juste après
-  const full = useProgressive(`${stroke}|${course}|${onlyPB}`);
+  const full = useProgressive(`${stroke}|${course}|${only}`);
   const shown = firstGroups(bySeason, ([, swims]) => swims.length, full);
 
   // Fiche disparue (doublon réuni à un autre nageur) : titre, retour et marges comme sur le profil
@@ -109,10 +122,29 @@ export function SwimmerHistory({ id }: { id: string }) {
               {c === 'ALL' ? 'Tous bassins' : courseLabel(c)}
             </button>
           ))}
-          <button className={`chip${onlyPB ? ' active' : ''}`} onClick={() => setOnlyPB((v) => !v)}>
-            🏆 Records uniquement
+          <button
+            ref={only === 'pb' ? activeChip : undefined}
+            className={`chip${only === 'pb' ? ' active' : ''}`}
+            aria-pressed={only === 'pb'}
+            onClick={() => setOnly((v) => (v === 'pb' ? 'all' : 'pb'))}>
+            🏆 Records perso
           </button>
+          {SHOW_MEDAL_COUNTS && medalIds.size > 0 && (
+            <button
+              ref={only === 'medals' ? activeChip : undefined}
+              className={`chip${only === 'medals' ? ' active' : ''}`}
+              aria-pressed={only === 'medals'}
+              onClick={() => setOnly((v) => (v === 'medals' ? 'all' : 'medals'))}>
+              🥇 Médailles
+              <span className="count">{medalIds.size}</span>
+            </button>
+          )}
         </div>
+        {only === 'medals' && (
+          <div className="section-foot" style={{ margin: '8px 4px 0' }}>
+            Places 1 à 3 dans sa catégorie, telles que publiées dans les résultats, depuis le {formatDate(MEDALS_SINCE)}.
+          </div>
+        )}
         {list.length === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
             <Empty icon="list" title="Aucune course" text="Modifiez les filtres pour voir d’autres courses." />

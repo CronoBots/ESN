@@ -8,7 +8,7 @@ import type { AppData, Meet, Swim, Swimmer } from '../src/store/types';
  * club. Rendu côté serveur, sans navigateur ; noms et temps fictifs.
  */
 
-const h = vi.hoisted(() => ({ state: null as unknown, hooks: 0, downloads: [] as string[] }));
+const h = vi.hoisted(() => ({ state: null as unknown, hooks: 0, downloads: [] as string[], query: '' }));
 
 // Compte les hooks appelés par un écran (même nombre à chaque rendu, sinon React plante)
 vi.mock('react', async (orig) => {
@@ -29,7 +29,7 @@ vi.mock('../src/router', () => ({
   isLayerAbove: () => false,
   pushLayer: () => 'couche',
   popLayer: vi.fn(),
-  useRoute: () => ({ path: '/' }),
+  useRoute: () => ({ path: '/', query: new URLSearchParams(h.query) }),
   href: (p: string) => p,
 }));
 // « Ajouter au calendrier » : le fichier .ics est gardé au lieu d'être téléchargé
@@ -42,6 +42,7 @@ const { normalizeData } = await import('../src/store/store');
 const { Meets } = await import('../src/screens/Meets');
 const { Records } = await import('../src/screens/Records');
 const { ClubHome } = await import('../src/screens/ClubHome');
+const { SwimmerProfile, SwimmerHistory } = await import('../src/screens/Swimmer');
 
 const swimmer = (id: string, firstName: string, extra: Partial<Swimmer> = {}) =>
   ({ id, firstName, lastName: 'EXEMPLE', gender: 'F', birthYear: 2014, color: 0, relation: 'followed', favorite: false, member: true, createdAt: 0, ...extra }) as Swimmer;
@@ -81,9 +82,10 @@ describe('deux espaces : Mon espace et Club', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
     h.hooks = 0;
+    h.query = '';
   });
 
-  it('accueil du club : dernières compétitions avec le bilan de l’ESN', () => {
+  it('onglet Club : le week-end, les nageurs et le club, sans les compétitions (onglet Compétitions)', () => {
     setData({
       swimmers: [lina, arthur, zoe],
       meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
@@ -91,9 +93,11 @@ describe('deux espaces : Mon espace et Club', () => {
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
     const page = html(ClubHome, {});
-    expect(page).toContain('Dernières compétitions');
-    expect(page).toContain('Meeting m2');
-    expect(page).toMatch(/2 nageurs\u00a0· 2 courses\u00a0· 1 podium/);
+    expect(page).toContain('Nageurs de l’ESN');
+    expect(page).toContain('Partager l’application aux parents');
+    expect(page).not.toContain('Dernières compétitions');
+    expect(page).not.toContain('Prochaines compétitions');
+    expect(page).not.toContain('Records du club');
   });
 
   it('compétitions : tout le club par défaut, ou mes nageurs', () => {
@@ -111,7 +115,8 @@ describe('deux espaces : Mon espace et Club', () => {
     localStorage.setItem('esn-competitions-vue', 'mine');
     const mine = html(Meets, {});
     expect(mine).not.toContain('Résultats du club');
-    expect(mine).toContain('Autres compétitions du club');
+    // Les compétitions des autres nageurs du club : dans « Tout le club », pas en double
+    expect(mine).not.toContain('Autres compétitions du club');
   });
 
   it('records : vue du club (records et classements de l’ESN)', () => {
@@ -121,5 +126,37 @@ describe('deux espaces : Mon espace et Club', () => {
     expect(page).toContain('Records du club');
     expect(page).toContain('Classements du club');
     expect(page).not.toContain('Meilleurs temps</');
+  });
+
+  it('fiche d’un nageur : chaque information une seule fois', () => {
+    setData({
+      swimmers: [lina],
+      meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
+      swims: [swim('lina', 'm1', '2025-10-11', { place: 2 }), swim('lina', 'm2', '2025-11-15', { distance: 50, timeCs: 3900 })],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const page = html(SwimmerProfile, { id: 'lina' });
+    expect(page).toContain('Dernière compétition');
+    // Meilleurs temps complets : onglet Records ; derniers records : dans la dernière compétition ;
+    // médailles et classement belge : chiffres clés de la fiche
+    for (const doublon of ['Derniers records', 'Meilleurs temps', 'Classements nationaux', 'Médailles', 'Records du club'])
+      expect(page).not.toContain(`section-title">${doublon}<`);
+    expect(page).toContain('pcard-kpi-label">Médailles<');
+  });
+
+  it('historique : le chiffre clé « Médailles » ouvre les courses médaillées', () => {
+    setData({
+      swimmers: [lina],
+      meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
+      swims: [swim('lina', 'm1', '2025-10-11', { place: 2 }), swim('lina', 'm2', '2025-11-15', { place: 7, distance: 50, timeCs: 3900 })],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const all = html(SwimmerHistory, { id: 'lina' });
+    expect(all).toContain('2 courses');
+    h.query = 'filtre=medailles';
+    const medals = html(SwimmerHistory, { id: 'lina' });
+    expect(medals).toContain('Médailles');
+    expect(medals).toContain('1 courses');
+    expect(medals).not.toContain('50\u00a0m Libre');
   });
 });
