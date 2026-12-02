@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, hasClubMembers, isFormerMember, swimsOf, useSelectedSwimmer } from '../store/hooks';
-import { Avatar, Empty, NavBar, Row, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
+import { Avatar, Empty, NavBar, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ClubRecordsHub } from '../components/ClubRecordsHub';
-import { ScopeSwitch, SwimmerChips } from '../components/SwimmerChips';
+import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips';
 import { navigate } from '../router';
 import { COURSES, STROKES, STROKE_BY_ID, distancesFor, eventLabel, courseLabel } from '../lib/events';
 import { countsForRecords, pointsFor, chronoCompare } from '../lib/stats';
@@ -24,21 +24,7 @@ export function Records() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
   // Deux espaces : mes nageurs, ou le club (records et classements de l'ESN)
-  const [view, setViewState] = useState<'mine' | 'club'>(() => {
-    try {
-      return localStorage.getItem(RECORDS_VIEW) === 'club' ? 'club' : 'mine';
-    } catch {
-      return 'mine';
-    }
-  });
-  const setView = (v: 'mine' | 'club') => {
-    setViewState(v);
-    try {
-      localStorage.setItem(RECORDS_VIEW, v);
-    } catch {
-      /* préférence non mémorisée */
-    }
-  };
+  const [view, setView] = useScope(RECORDS_VIEW, 'mine');
   const clubView = view === 'club';
   const [course, setCourse] = useState<Course>(data.settings.defaultCourse);
   const [scope, setScope] = useState<'all' | 'season'>('all');
@@ -88,19 +74,6 @@ export function Records() {
         ) : (
           <>
             <SwimmerChips swimmer={swimmer} />
-            <Section title="Objectifs">
-              <div className="list">
-                <Row
-                  icon="target"
-                  iconBg="var(--lvl-trident)"
-                  title="Niveaux FFBN"
-                  sub="Mistral, Trident et Requin sur chaque épreuve"
-                  chevron
-                  onClick={() => navigate('/levels')}
-                />
-                <Row icon="medal" iconBg="#f5a400" title="Championnats" sub="Temps limites atteints et à portée" chevron onClick={() => navigate('/championships')} />
-              </div>
-            </Section>
             <Section title="Meilleurs temps">
               <div className="stack" style={{ gap: 8 }}>
                 <Segmented

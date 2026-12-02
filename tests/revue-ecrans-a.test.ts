@@ -29,7 +29,7 @@ vi.mock('../src/router', () => ({
   isLayerAbove: () => false,
   pushLayer: () => 'couche',
   popLayer: vi.fn(),
-  useRoute: () => ({ path: '/' }),
+  useRoute: () => ({ path: '/', query: new URLSearchParams() }),
   href: (p: string) => p,
 }));
 // « Ajouter au calendrier » : le fichier .ics est gardé au lieu d'être téléchargé

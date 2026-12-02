@@ -89,14 +89,10 @@ export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], inclu
   }, [swimmer, swims, includeTraining]);
 }
 
-/** Accueil : les niveaux les plus proches à aller chercher. */
+/** Fiche : le prochain niveau de chaque épreuve, les plus proches d'abord. */
 export function LevelGoals({ swimmer, swims, includeTraining }: { swimmer: Swimmer; swims: Swim[]; includeTraining: boolean }) {
-  const { next, reached } = useLevelGoals(swimmer, swims, includeTraining);
+  const { next } = useLevelGoals(swimmer, swims, includeTraining);
   if (!next.length) return null;
-  const summary = LEVELS.filter((l) => reached[l] > 0)
-    .reverse()
-    .map((l) => `${l} sur ${reached[l]} épreuve${reached[l] > 1 ? 's' : ''}`)
-    .join(', ');
   return (
     <Section
       title="Prochains niveaux"
@@ -107,7 +103,7 @@ export function LevelGoals({ swimmer, swims, includeTraining }: { swimmer: Swimm
       }
     >
       <div className="list">
-        {next.slice(0, 3).map((g) => (
+        {next.map((g) => (
           <button
             key={`${g.course}-${g.distance}-${g.stroke}`}
             className="row"
@@ -134,7 +130,6 @@ export function LevelGoals({ swimmer, swims, includeTraining }: { swimmer: Swimm
       </div>
       <div className="section-foot">
         Niveaux de la fédération francophone (Mistral, Trident, Requin) : grille des {gridLabel(next[0].status.gender, next[0].status.age)} en {next[0].status.year}.
-        {summary ? ` Déjà atteint : ${summary}.` : ''}
       </div>
     </Section>
   );

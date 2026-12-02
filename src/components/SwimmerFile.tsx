@@ -1,15 +1,15 @@
 import { useMemo, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
-import { Avatar, Empty, Row, Section, StrokeDot, StrokeTag, Toggle, BrandLogo } from './ui';
+import { Avatar, Empty, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
 import { Icon, type IconName } from './Icon';
 import { CLUB } from '../club';
 import { TimelineMeetCard, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
-import { achievements, chronoCompare, pointsFor, swimmerSummary } from '../lib/stats';
-import { todayISO, formatShortWeekday, formatRange, swimDate, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
+import { achievements, chronoCompare, swimmerSummary } from '../lib/stats';
+import { todayISO, formatShortWeekday, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
-import { formatDelta, formatTime } from '../lib/time';
+import { formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankLabel } from '../lib/rankings';
 import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
@@ -18,9 +18,7 @@ import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalen
 import { swimrankingsUrl } from '../lib/swimrankings';
 import { deName } from '../lib/text';
 import { gapLabel, LevelGoals, useLevelGoals } from './Levels';
-import { recordComplete } from '../lib/clubRecords';
 import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from './Qualifying';
-import { SwimmerMedals } from './Medals';
 import { SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
@@ -49,7 +47,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const summary = useMemo(() => swimmerSummary(mine, swimmer, include, pbFlags), [mine, swimmer, include, pbFlags]);
   const today = todayISO();
   const age = sportAge(swimmer.birthYear);
-  const meetsById = useMemo(() => new Map(data.meets.map((m) => [m.id, m])), [data.meets]);
 
   // Prochaine compétition : inscriptions à venir ou compétition en cours
   const upcoming = useMemo(() => {
@@ -84,15 +81,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     const ev = cal?.events.find((e) => publishedMeet(e, [meet]));
     return { meet, names, groups: ev && cal ? groupsLabel(ev.groups, cal.groupNames) : '' };
   }, [upcoming, swimmer.former, data.meets, data.swims, data.swimmers, clubNext, cal, today]);
-  const recentPBs = useMemo(
-    () =>
-      mine
-        .filter((s) => pbFlags.get(s.id)?.isPB)
-        .sort(chronoCompare)
-        .reverse()
-        .slice(0, 4),
-    [mine, pbFlags],
-  );
   const timeline = useTimeline(swimmer);
   const lastMeet = [...timeline].reverse().find((e) => e.startDate <= today);
   const syncing = useSyncStatus() != null;
@@ -182,7 +170,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             ))}
         </span>
       ),
-      open: openFor('/progress'),
+      open: () => navigate(`/swimmer/${id}/history?filtre=medailles`),
     });
   kpis.push({
     key: 'pb',
@@ -194,7 +182,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   if (kpis.length % 2) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
 
   const palmares: { key: string; kind: string; icon: IconName; title: string; detail: string; open: () => void }[] = [];
-  for (const { championship: c, events } of quals?.qualified.slice(0, 2) ?? [])
+  for (const { championship: c, events } of quals?.qualified ?? [])
     palmares.push({
       key: `q${c.id}`,
       kind: 'qual',
@@ -203,7 +191,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       detail: c.provisional
         ? `${events.length}${NB}limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''} · limites ${c.limitsEdition}`
         : `${swimmer.gender === 'F' ? 'Qualifiée' : 'Qualifié'} · ${events.length}${NB}épreuve${events.length > 1 ? 's' : ''}`,
-      open: () => navigate('/championships'),
+      open: () => document.getElementById('championnats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     });
   if (closest && !quals?.qualified.length)
     palmares.push({
@@ -220,10 +208,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       kind: 'record',
       icon: 'trophy',
       title: `${held.length}${NB}record${held.length > 1 ? 's' : ''} du club`,
-      detail: held
-        .slice(0, 2)
-        .map((h) => `${eventLabel(h.swim.distance, h.swim.stroke)} (${h.band.short})`)
-        .join(' · ') + (held.length > 2 ? ` · +${held.length - 2}` : ''),
+      // Tous ses records du club, épreuve et catégorie d'âge
+      detail: held.map((h) => `${eventLabel(h.swim.distance, h.swim.stroke)} ${courseLabel(h.course)} (${h.band.short})`).join(' · '),
       open: () => navigate('/club-records'),
     });
   if (levelTotal > 0)
@@ -366,6 +352,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                 </button>
               ))}
             </div>
+            {bests.length > topPerfs.length && (
+              <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
+                Tous les meilleurs temps · {bests.length}{NB}épreuves
+                <Icon name="chevronRight" className="chev" />
+              </button>
+            )}
           </section>
         )}
 
@@ -506,7 +498,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                 </div>
                 {upcomingEntries.length > 0 && (
                   <span className={`agenda${multiDay ? ' multi' : ''}`}>
-                    {upcomingEntries.slice(0, 8).map((s) => (
+                    {upcomingEntries.map((s) => (
                       <span key={s.id} className="agenda-row">
                         <span className="agenda-time">
                           {multiDay && s.date ? `${formatShortWeekday(s.date)} ` : ''}
@@ -517,12 +509,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                         {s.timeCs != null && <b className="tnum">{formatTime(s.timeCs)}</b>}
                       </span>
                     ))}
-                    {upcomingEntries.length > 8 && (
-                      <span className="agenda-row agenda-more">
-                        + {upcomingEntries.length - 8} autre{upcomingEntries.length - 8 > 1 ? 's' : ''} épreuve
-                        {upcomingEntries.length - 8 > 1 ? 's' : ''}
-                      </span>
-                    )}
                   </span>
                 )}
               </button>
@@ -580,7 +566,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             <Section
               title="Dernière compétition"
               action={
-                <button className="section-link" onClick={() => navigate('/meets')}>
+                <button className="section-link" onClick={openFor('/meets?vue=mine')}>
                   Toutes
                 </button>
               }
@@ -589,104 +575,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             </Section>
           )}
 
-          {recentPBs.length > 0 && (
-            <Section
-              title="Derniers records"
-              action={
-                <button className="section-link" onClick={() => navigate('/records')}>
-                  Tous
-                </button>
-              }
-            >
-              <div className="tiles">
-                {recentPBs.map((s) => {
-                  const info = pbFlags.get(s.id)!;
-                  return (
-                    <button
-                      key={s.id}
-                      className="tile"
-                      style={{ border: 0, textAlign: 'left' }}
-                      onClick={() => navigate(`/event/${swimmer.id}/${s.course}/${s.distance}/${s.stroke}`)}
-                    >
-                      <div className="hstack" style={{ gap: 8 }}>
-                        <StrokeTag stroke={s.stroke} distance={s.distance} size={28} />
-                        <div
-                          className="tile-label grow"
 
-                        >
-                          {STROKE_BY_ID[s.stroke].label} · {courseLabel(s.course)}
-                        </div>
-                      </div>
-                      <div className="tile-value tnum" style={{ marginTop: 10 }}>
-                        {formatTime(s.timeCs)}
-                      </div>
-                      <div className="tile-sub good">
-                        {formatDelta(info.deltaCs ?? 0)} · {swimDate(s)}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Section>
-          )}
-          {bests.length > 0 && (
-            <Section title="Meilleurs temps" action={<button className="section-link" onClick={openFor('/records')}>Détail</button>}>
-              <div className="card bt-table">
-                <div className="bt-head" aria-hidden="true">
-                  <span>Épreuve</span>
-                  <span>25 m</span>
-                  <span>50 m</span>
-                </div>
-                {bests.map((r) => (
-                  <button
-                    key={`${r.distance}-${r.stroke}`}
-                    className="bt-row"
-                    onClick={() => navigate(`/event/${id}/${r.scm ? 'SCM' : 'LCM'}/${r.distance}/${r.stroke}`)}
-                  >
-                    <span className="bt-event">
-                      <StrokeDot stroke={r.stroke} />
-                      {eventLabel(r.distance, r.stroke)}
-                    </span>
-                    {[r.scm, r.lcm].map((b, i) => (
-                      <span key={i} className="bt-cell">
-                        {b ? (
-                          <>
-                            <b className="tnum">{formatTime(b.timeCs)}</b>
-                            <small>{[pointsFor(b, swimmer) != null ? `${pointsFor(b, swimmer)} pts` : null, b.date.slice(0, 4)].filter(Boolean).join(' · ')}</small>
-                          </>
-                        ) : (
-                          <span className="muted">–</span>
-                        )}
-                      </span>
-                    ))}
-                  </button>
-                ))}
-              </div>
-              <div className="section-foot">Meilleur temps en compétition de chaque épreuve, avec ses points World Aquatics et son année. Touchez une épreuve pour sa courbe.</div>
-            </Section>
-          )}
-
-          {held.length > 0 && (
-            <Section title="Records du club" action={<button className="section-link" onClick={() => navigate('/club-records')}>Tous</button>}>
-              <div className="list">
-                {held.slice(0, 12).map((h) => (
-                  <div key={`${h.band.id}-${h.course}-${h.swim.distance}-${h.swim.stroke}`} className="row">
-                    <StrokeTag stroke={h.swim.stroke} distance={h.swim.distance} />
-                    <div className="row-body">
-                      <div className="row-title">
-                        {eventLabel(h.swim.distance, h.swim.stroke)} · {courseLabel(h.course)}
-                      </div>
-                      <div className="row-sub">
-                        {h.band.id === 'all' ? (recordComplete(h.course, h.swim.distance, h.swim.stroke) ? 'Record absolu du club' : 'Meilleur temps connu du club') : h.band.label} · {swimDate(h.swim)}
-                      </div>
-                    </div>
-                    <span className="time-big tnum">{formatTime(h.swim.timeCs)}</span>
-                  </div>
-                ))}
-              </div>
-              {held.length > 12 && <div className="section-foot">Et {held.length - 12} autres records du club.</div>}
-            </Section>
-          )}
         </div>
 
         <div className="col">
@@ -696,39 +585,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
           {!swimmer.former && <AllroundCard swimmer={swimmer} swims={mine} />}
 
-          <SwimmerMedals swimmer={swimmer} swims={mine} meetsById={meetsById} pbFlags={pbFlags} />
-
-          {ranks.length > 0 && (
-            <Section
-              title="Classements nationaux"
-              footer="Meilleurs rangs de la dernière saison de chaque bassin (25 m et 50 m), dans la catégorie d’âge ou au classement général, publiés sur swimrankings.net."
-            >
-              <div className="list">
-                {ranks.map((r) => (
-                  <button key={`${r.course}-${r.distance}-${r.stroke}`} className="row" onClick={() => navigate(`/event/${id}/${r.course}/${r.distance}/${r.stroke}`)}>
-                    <StrokeTag stroke={r.stroke} distance={r.distance} />
-                    <div className="row-body">
-                      <div className="row-title">
-                        {eventLabel(r.distance, r.stroke)} · {courseLabel(r.course)}
-                      </div>
-                      <div className="row-sub">
-                      {r.label} · {seasonShort(r.season)}
-                    </div>
-                    </div>
-                    <div className="row-end">
-                      <div style={{ textAlign: 'right' }}>
-                        <div className="time-big tnum">{rankLabel(r.rank)}</div>
-                        {r.of != null && <div className="small muted tnum">sur {r.of}</div>}
-                      </div>
-                      <Icon name="chevronRight" className="chev" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {seasons.length > 0 && (
+          {seasons.length > 1 && (
             <Section title="Saison par saison">
               <div className="card season-table">
                 <div className="st-head" aria-hidden="true">
@@ -754,10 +611,22 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
           <Section>
             <div className="list">
-              <Row icon="list" title="Toutes les courses" value={count} chevron onClick={() => navigate(`/swimmer/${id}/history`)} />
-              <Row icon="chart" iconBg="#30d158" title="Progression" chevron onClick={openFor('/progress')} />
-              <Row icon="target" iconBg="var(--lvl-trident)" title="Niveaux FFBN" chevron onClick={openFor('/levels')} />
-              <Row icon="medal" iconBg="#f5a400" title="Trophées" value={`${unlocked}/${trophies.length}`} chevron onClick={openFor('/progress')} />
+              <Row
+                icon="list"
+                title="Toutes les courses"
+                sub={summary.distanceRaced ? `${(summary.distanceRaced / 1000).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}${NB}km nagés en compétition` : undefined}
+                value={count}
+                chevron
+                onClick={() => navigate(`/swimmer/${id}/history`)}
+              />
+              <Row
+                icon="chart"
+                iconBg="#30d158"
+                title="Progression"
+                sub={`Courbes par épreuve · ${unlocked}${NB}trophée${unlocked > 1 ? 's' : ''} sur ${trophies.length}`}
+                chevron
+                onClick={openFor('/progress')}
+              />
               {swimmer.swimrankingsId && <Row title="Profil sur swimrankings.net" href={swimrankingsUrl(swimmer.swimrankingsId)} external />}
               <div className="field">
                 <span className="label grow">{swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}</span>
@@ -771,9 +640,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </Section>
 
           <div className="section-foot profile-updated">
-            <Icon name="sparkles" /> Fiche mise à jour automatiquement : résultats des compétitions
-            {lastCheck ? ` vérifiés ${sinceLabel(lastCheck)}` : ' vérifiés à chaque ouverture'} (toutes les 3 h, toutes les 5 min pendant un week-end de
-            compétition) ; historique et classements nationaux dès leur publication par le club.
+            <Icon name="sparkles" /> Fiche mise à jour automatiquement
+            {lastCheck ? ` · résultats vérifiés ${sinceLabel(lastCheck)}` : ''}.
           </div>
 
           {children}

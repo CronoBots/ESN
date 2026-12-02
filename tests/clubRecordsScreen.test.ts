@@ -18,7 +18,7 @@ vi.mock('../src/router', () => ({
   isLayerAbove: () => false,
   pushLayer: () => 'couche',
   popLayer: vi.fn(),
-  useRoute: () => ({ path: '/' }),
+  useRoute: () => ({ path: '/', query: new URLSearchParams() }),
   href: (p: string) => p,
 }));
 

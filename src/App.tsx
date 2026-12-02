@@ -17,7 +17,7 @@ import { About, Settings, APP_VERSION } from './screens/Settings';
 import { Onboarding } from './screens/Onboarding';
 import { LevelsScreen } from './screens/Levels';
 import { ChampionshipsScreen } from './screens/Championships';
-import { ClubScreen, ensureClub, refreshClubRoster } from './screens/Club';
+import { ensureClub, refreshClubRoster } from './screens/Club';
 import { ClubHome } from './screens/ClubHome';
 import { pushTargets, refreshPush } from './lib/push';
 import { resultsMessage } from './screens/autoResults';
@@ -89,7 +89,8 @@ function Screen({ path }: { path: string[] }) {
     case 'about':
       return <About />;
     case 'club':
-      return <ClubScreen />;
+      // Ancienne page « Le club » : la liste des nageurs est dans l'onglet Club
+      return <ClubHome />;
     case 'esn':
       return <ClubHome />;
     default:

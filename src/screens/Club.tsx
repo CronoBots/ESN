@@ -2,9 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { firstGroups, useProgressive } from '../components/progressive';
 import { actions, batch, getState, ROSTER_PARSER, useData } from '../store/store';
 import { fullName, isActiveMember, isFormerMember } from '../store/hooks';
-import { Avatar, Empty, NavBar, Section, SheetLayout, overlay } from '../components/ui';
+import { Avatar, Empty, Section, SheetLayout, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { openShareApp } from '../components/Invite';
 import { offerInstall } from './Install';
 import { navigate } from '../router';
 import { decryptEntries, decryptHistory, decryptOfficialRecords, decryptRankings, decryptRoster, isEncryptedRoster, keepClubRaces, WrongCodeError, type EncryptedRoster, type RosterGroup } from '../lib/roster';
@@ -244,30 +243,6 @@ async function runClubHistory(): Promise<number> {
     if (now) actions.updateSettings({ club: { ...now, historyVersion: enc.iv, historyParser: HISTORY_PARSER } });
   });
   return added;
-}
-
-/** « groupes A, B et C » (ou les noms des groupes s'ils sont personnalisés). */
-export function groupsLabel(groups: RosterGroup[]): string {
-  const letters = groups.every((g) => g.name === `Groupe ${g.id}`);
-  const names = groups.map((g) => (letters ? g.id : g.name));
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names.join('');
-  return letters ? `${names.length > 1 ? 'groupes' : 'groupe'}\u00a0${list}` : list;
-}
-
-/** « nés de 2008 à 2016 » */
-export function yearsLabel(swimmers: Swimmer[]): string {
-  const years = swimmers.map((s) => s.birthYear).filter((y): y is number => !!y);
-  if (!years.length) return '';
-  const min = Math.min(...years);
-  const max = Math.max(...years);
-  return min === max ? `nés en\u00a0${min}` : `nés de ${min} à\u00a0${max}`;
-}
-
-/** Résumé de la liste du club : groupes s'il y en a, sinon années de naissance. */
-export function clubSummary(groups: RosterGroup[], members: Swimmer[]): string {
-  return [`${members.length}\u00a0nageur${members.length > 1 ? 's' : ''}`, groups.length ? groupsLabel(groups) : yearsLabel(members)]
-    .filter(Boolean)
-    .join('\u00a0· ');
 }
 
 export function groupName(groups: RosterGroup[], id?: string): string | undefined {
@@ -569,15 +544,20 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
 
 const GROUP_KEY = 'esn.clubGroup';
 
+/** Filtre mémorisé ; par défaut les membres actifs (les anciens d'un geste, sans allonger l'onglet Club). */
 function savedGroup(): string {
   try {
-    return localStorage.getItem(GROUP_KEY) || 'all';
+    return localStorage.getItem(GROUP_KEY) || 'active';
   } catch {
-    return 'all';
+    return 'active';
   }
 }
 
-export function ClubScreen() {
+/**
+ * Nageurs de l'ESN, dans l'onglet Club : filtres (actifs, anciens, suivis, groupes), recherche et liste complète
+ * par année de naissance.
+ */
+export function ClubDirectory() {
   const data = useData();
   const available = useRosterAvailable();
   const club = data.settings.club;
@@ -630,48 +610,36 @@ export function ClubScreen() {
 
   if (!club) {
     return (
-      <>
-        <NavBar title="Le club" back="/" />
-        <main className="page">
-          <div className="card pad center club-lock">
-            <span className="lock-icon" aria-hidden="true">
-              <Icon name="users" />
-            </span>
-            <h2>Les nageurs de l’ESN</h2>
-            <p className="muted">La liste du club se charge dès que le téléphone est connecté à internet.</p>
-            {available && (
-              <button
-                className="btn"
-                disabled={loading}
-                onClick={() => {
-                  setLoading(true);
-                  void loadClub().finally(() => setLoading(false));
-                }}
-              >
-                <Icon name="download" /> {loading ? 'Chargement…' : 'Charger la liste du club'}
-              </button>
-            )}
-          </div>
-        </main>
-      </>
+      <Section title="Nageurs de l’ESN">
+        <div className="card pad center club-lock">
+          <span className="lock-icon" aria-hidden="true">
+            <Icon name="users" />
+          </span>
+          <h2>Les nageurs de l’ESN</h2>
+          <p className="muted">La liste du club se charge dès que le téléphone est connecté à internet.</p>
+          {available && (
+            <button
+              className="btn"
+              disabled={loading}
+              onClick={() => {
+                setLoading(true);
+                void loadClub().finally(() => setLoading(false));
+              }}
+            >
+              <Icon name="download" /> {loading ? 'Chargement…' : 'Charger la liste du club'}
+            </button>
+          )}
+        </div>
+      </Section>
     );
   }
 
   const shown = sections.reduce((n, s) => n + s.items.length, 0);
   return (
     <>
-      <NavBar
-        title="Le club"
-        subtitle={`${activeMembers.length} membres actifs${formerCount ? ` · ${formerCount} anciens membres` : ''} · par année de naissance`}
-        back="/"
-        right={
-          <button className="icon-btn" onClick={openShareApp} aria-label="Partager l’application">
-            <Icon name="share" />
-          </button>
-        }
-      />
-      <main className="page">
-        <div className="chips" style={{ marginTop: 8 }} role="group" aria-label="Nageurs affichés">
+      {/* Nombre de membres actifs et anciens : sur les pastilles de filtre */}
+      <Section title="Nageurs de l’ESN">
+        <div className="chips" role="group" aria-label="Nageurs affichés">
           {['all', ...choices].map(
             (v) => (
               <button key={v} className={`chip${active === v ? ' active' : ''}`} aria-pressed={active === v} onClick={() => choose(v)}>
@@ -710,50 +678,50 @@ export function ClubScreen() {
         <div style={{ marginTop: 10 }}>
           <SearchField value={q} onChange={setQ} label="Rechercher un nageur" />
         </div>
-        {shown === 0 && (
-          <div className="card" style={{ marginTop: 16 }}>
-            <Empty icon="person" title="Aucun nageur trouvé" text={q ? 'Vérifiez l’orthographe du nom ou du prénom.' : undefined} />
-          </div>
-        )}
-        {sections.map((sec) => (
-          <Section key={sec.id} title={`${sec.title} · ${sec.items.length} nageur${sec.items.length > 1 ? 's' : ''}`}>
-            <div className="list">
-              {sec.items.map((sw) => {
-                const st = stats.get(sw.id);
-                const sub = [
-                  yearInTitle(sec.id) ? null : sw.birthYear, // l'année est le plus souvent le titre de la section
-                  sw.former ? 'ancien membre' : null,
-                  st?.count
-                    ? `${st.count}\u00a0course${st.count > 1 ? 's' : ''}`
-                    : st?.planned
-                      ? `${st.planned}\u00a0épreuve${st.planned > 1 ? 's' : ''} au programme, résultats en attente`
-                      : 'Pas encore de résultat',
-                  st?.last ? `dernière le ${st.last.slice(0, 4) === String(new Date().getFullYear()) ? formatDayMonth(st.last) : formatDate(st.last)}` : null,
-                ].filter(Boolean);
-                return (
-                  <div key={sw.id} className="row club-row">
-                    <button className="club-row-main" onClick={() => navigate(`/swimmer/${sw.id}`)}>
-                      <Avatar swimmer={sw} size={38} />
-                      <div className="row-body">
-                        <div className="row-title" style={isFollowed(sw) ? { fontWeight: 600 } : undefined}>
-                          {fullName(sw)}
-                        </div>
-                        <div className="row-sub">{sub.join('\u00a0· ')}</div>
-                      </div>
-                    </button>
-                    <FollowButton swimmer={sw} />
-                  </div>
-                );
-              })}
-            </div>
-          </Section>
-        ))}
-        <div className="section-foot center" style={{ marginTop: 18 }}>
-          Liste du club du {formatDate(club.updated)} · ouverte avec le QR code de l’ESN.
-          <br />
-          Les résultats de compétition de chaque nageur sont ajoutés automatiquement.
+      </Section>
+      {shown === 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <Empty icon="person" title="Aucun nageur trouvé" text={q ? 'Vérifiez l’orthographe du nom ou du prénom.' : undefined} />
         </div>
-      </main>
+      )}
+      {sections.map((sec) => (
+        <Section key={sec.id} title={`${sec.title} · ${sec.items.length} nageur${sec.items.length > 1 ? 's' : ''}`}>
+          <div className="list">
+            {sec.items.map((sw) => {
+              const st = stats.get(sw.id);
+              const sub = [
+                yearInTitle(sec.id) ? null : sw.birthYear, // l'année est le plus souvent le titre de la section
+                sw.former ? 'ancien membre' : null,
+                st?.count
+                  ? `${st.count}\u00a0course${st.count > 1 ? 's' : ''}`
+                  : st?.planned
+                    ? `${st.planned}\u00a0épreuve${st.planned > 1 ? 's' : ''} au programme, résultats en attente`
+                    : 'Pas encore de résultat',
+                st?.last ? `dernière le ${st.last.slice(0, 4) === String(new Date().getFullYear()) ? formatDayMonth(st.last) : formatDate(st.last)}` : null,
+              ].filter(Boolean);
+              return (
+                <div key={sw.id} className="row club-row">
+                  <button className="club-row-main" onClick={() => navigate(`/swimmer/${sw.id}`)}>
+                    <Avatar swimmer={sw} size={38} />
+                    <div className="row-body">
+                      <div className="row-title" style={isFollowed(sw) ? { fontWeight: 600 } : undefined}>
+                        {fullName(sw)}
+                      </div>
+                      <div className="row-sub">{sub.join('\u00a0· ')}</div>
+                    </div>
+                  </button>
+                  <FollowButton swimmer={sw} />
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      ))}
+      <div className="section-foot center" style={{ marginTop: 18 }}>
+        Liste du club du {formatDate(club.updated)} · ouverte avec le QR code de l’ESN.
+        <br />
+        Les résultats de compétition de chaque nageur sont ajoutés automatiquement.
+      </div>
     </>
   );
 }
