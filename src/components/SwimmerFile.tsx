@@ -838,35 +838,35 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
         {trend.ongoing && <div className="hero-trend-sub">en cours&nbsp;: {trend.ongoing.points}&nbsp;pts</div>}
       </div>
       <div className="hero-trend-chart">
-        <svg
-          className="hero-spark"
-          viewBox={`0 0 ${w} ${h}`}
-          preserveAspectRatio="none"
-          role="img"
-          aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
-        >
-          <path d={area} style={{ fill: 'var(--trend-area)' }} />
-          <polyline points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {trend.ongoing && (
-            <polyline
-              points={`${pt(vals.length - 2)} ${pt(vals.length - 1)}`}
-              fill="none"
-              style={{ stroke: 'var(--trend-ink)' }}
-              strokeWidth="2"
-              strokeDasharray="3 3"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-          <circle
-            cx={x(vals.length - 1)}
-            cy={y(last.points)}
-            r="3.5"
-            style={{ fill: trend.ongoing ? 'var(--trend-bg)' : 'var(--trend-ink)', stroke: 'var(--trend-ink)' }}
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
+        {/* La courbe s’étire en largeur ; le point final est posé en HTML pour rester rond. */}
+        <div className="hero-spark-wrap">
+          <svg
+            className="hero-spark"
+            viewBox={`0 0 ${w} ${h}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
+          >
+            <path d={area} style={{ fill: 'var(--trend-area)' }} />
+            <polyline points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {trend.ongoing && (
+              <polyline
+                points={`${pt(vals.length - 2)} ${pt(vals.length - 1)}`}
+                fill="none"
+                style={{ stroke: 'var(--trend-ink)' }}
+                strokeWidth="2"
+                strokeDasharray="3 3"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </svg>
+          <span
+            className={`hero-spark-dot${trend.ongoing ? ' open' : ''}`}
+            style={{ left: `${(x(vals.length - 1) / w) * 100}%`, top: y(last.points) }}
+            aria-hidden="true"
           />
-        </svg>
+        </div>
         <div className="hero-trend-axis" aria-hidden="true">
           <span>{seasonShort(trend.seasons[0].season)}</span>
           <span>{seasonShort(last.season)}</span>
