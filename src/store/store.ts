@@ -840,7 +840,7 @@ export const actions = {
             eventNo: rs.eventNo,
             round: rs.round,
           };
-          // Programme déjà connu : on met à jour série, ligne, heure et engagement s'ils ont changé
+          // Programme déjà connu : on met à jour jour, série, ligne, heure et engagement s'ils ont changé
           if (rs.timeCs == null && rs.status === 'OK') {
             const same = [...mine, ...addedSwims, ...refreshed].find(
               (x) =>
@@ -853,6 +853,7 @@ export const actions = {
             );
             if (same) {
               const changed =
+                (rs.date != null && rs.date !== same.date) ||
                 (rs.heat != null && rs.heat !== same.heat) ||
                 (rs.lane != null && rs.lane !== same.lane) ||
                 (rs.startTime != null && rs.startTime !== same.startTime) ||
@@ -861,6 +862,7 @@ export const actions = {
               if (changed)
                 refreshed.push({
                   ...same,
+                  date: rs.date ?? same.date,
                   heat: rs.heat ?? same.heat,
                   lane: rs.lane ?? same.lane,
                   startTime: rs.startTime ?? same.startTime,

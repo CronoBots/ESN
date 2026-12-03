@@ -124,8 +124,13 @@ export function parseSheetHeader(texts: string[]): SheetHeader {
     if (!h.date) {
       // Heure tronquée (« 14-11-26 - 15:3 ») : on garde au moins le jour
       const m = /\b(\d{1,2})[-/](\d{1,2})[-/](\d{2})\s*-\s*\d/.exec(l);
+      // Jour seul, sans heure, en tête de ligne (« 06/12/2026   Liste des séries »)
+      const day = m ? null : /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?!\s*-\s*\d)(?:\s|$)/.exec(l);
       if (m) {
         const d = makeISO(2000 + +m[3], +m[2], +m[1]);
+        if (d) h.date = d;
+      } else if (day) {
+        const d = makeISO(+day[3], +day[2], +day[1]);
         if (d) h.date = d;
       }
     }
