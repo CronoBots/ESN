@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppData, Swimmer } from '../src/store/types';
+import { parseSheetHeader } from '../src/lib/resultSheet';
+import { eventSeconds, scheduleEvents } from '../src/lib/heatSheet';
+import { parseMeetSchedule } from '../src/lib/liveResults';
+
+/*
+ * Heures du programme quand les listes des séries ne donnent que le jour (championnats publiés sur
+ * live.swimrankings.net) : sessions lues sur la page de la compétition, heure estimée de chaque série.
+ * Compétition, nageurs, clubs et temps fictifs uniquement.
+ */
+
+// Lecteur PDF simulé : le « PDF » est un texte, une ligne par morceau
+const fakePdfjs = vi.hoisted(() => () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: ({ data }: { data: Uint8Array }) => {
+    const lines = new TextDecoder().decode(data).split('\n');
+    const page = {
+      getTextContent: async () => ({ items: lines.map((str, i) => ({ str, transform: [1, 0, 0, 1, 0, 1000 - i * 12], width: str.length * 5 })) }),
+    };
+    return { promise: Promise.resolve({ numPages: 1, getPage: async () => page }), destroy: async () => {} };
+  },
+}));
+vi.mock('pdfjs-dist/legacy/build/pdf.min.mjs', () => fakePdfjs());
+vi.mock('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url', () => ({ default: 'pdf.worker.js' }));
+
+const row = (cells: string[], cls = 'trList1') => `<tr class="${cls}">${cells.map((c) => `<td class="leftText">${c}</td>`).join('')}</tr>`;
+const session = (title: string) => `<tr><td class="title1" colspan="8">${title}</td></tr>`;
+const event = (no: number, who: string, name: string, cat: string, time = '') =>
+  row([`${no}.`, who, name, 'Finale directe', cat, `<a href="StartList_${no}.pdf" target="_blank">Séries</a>`, '.........', time]);
+
+/** Page d'une compétition fictive : tableau par nage (sans numéro), puis les sessions. */
+const PAGE = [
+  '<table>',
+  '<tr><td class="title1">Libre</td></tr>',
+  row(['', '100m', 'Finale directe', '11 - 12', 'Séries']),
+  row(['31.', 'Mixte', '4 x 50m Libre', 'Finale directe', '11 - 12 ans', 'Séries']),
+  '</table><table>',
+  session('1 - samedi 5 décembre 2026 - 05/12/2026 - 8:30'),
+  event(1, 'Garçons', '100m Libre', '11 - 12 ans'),
+  event(2, 'Filles', '100m Libre', '11 - 12 ans'),
+  '<tr class="trList1"><td></td><td class="leftText" colspan="6">Pause</td><td class="rightText"></td></tr>',
+  event(31, 'Mixte', '4 x 50m Libre', '11 - 12 ans'),
+  '</table><table>',
+  session('3 - dimanche 6 décembre 2026 - 06/12/2026 - 14:00'),
+  event(32, 'Filles', '50m Dos', '11 - 12 ans'),
+  event(33, 'Filles', '200m Brasse', '11 - 12 ans', '15:10'),
+  '</table>',
+].join('');
+
+const sheet = (no: number, day: string, title: string, heats: string[][]) =>
+  [
+    'Championnats fictifs',
+    'Fictiville, 5 - 6/12/2026',
+    `Epreuve ${no}   ${title}   11 - 12 ans`,
+    `${day}   Liste des séries`,
+    ...heats.flatMap((rows, i) => [`Série ${i + 1} de ${heats.length}`, ...rows]),
+  ].join('\n');
+
+const START_1 = sheet(1, '05/12/2026', 'Garçons, 100m Libre', [
+  ['3 MARTIN, Hugo   14   CLUBA   1:20.00', '4 DURAND, Léo   14   CLUBB   1:15.00'],
+  ['3 PETIT, Noé   14   CLUBA   1:10.00', '4 MOREAU, Tom   14   CLUBC   1:05.00'],
+]);
+const START_2 = sheet(2, '05/12/2026', 'Filles, 100m Libre', [
+  ['3 LAMBERT, Zoé   14   CLUBA   1:30.00', '4 ROUX, Inès   14   CLUBB   1:25.00'],
+  ['4 FICTIF, Alice   14   ESN   1:12.40', '5 BLANC, Mia   14   CLUBC   1:14.00'],
+]);
+const START_32 = sheet(32, '06/12/2026', 'Filles, 50m Dos', [['4 FICTIF, Alice   14   ESN   38.20', '5 NOIR, Lou   14   CLUBA   39.00']]);
+const START_33 = sheet(33, '06/12/2026', 'Filles, 200m Brasse', [['4 FICTIF, Alice   14   ESN   3:30.00']]);
+
+describe('page de la compétition : sessions et ordre des épreuves', () => {
+  it('lit le jour et l’heure de chaque session, les épreuves dans l’ordre, la distance des relais', () => {
+    expect(parseMeetSchedule(PAGE)).toEqual([
+      {
+        date: '2026-12-05',
+        start: '08:30',
+        events: [
+          { no: 1, distance: 100 },
+          { no: 2, distance: 100 },
+          { no: 31, distance: 200 },
+        ],
+      },
+      {
+        date: '2026-12-06',
+        start: '14:00',
+        events: [
+          { no: 32, distance: 50 },
+          { no: 33, distance: 200, time: '15:10' },
+        ],
+      },
+    ]);
+  });
+
+  it('page sans sessions datées : rien', () => {
+    expect(parseMeetSchedule('<tr><td class="title1">Libre</td></tr>' + row(['1.', 'Filles', '100m Libre']))).toEqual([]);
+  });
+});
+
+describe('liste des séries sans heure', () => {
+  it('garde le jour imprimé seul sous l’épreuve', () => {
+    const h = parseSheetHeader([START_32]);
+    expect(h.date).toBe('2026-12-06');
+    expect(h.startTime).toBeUndefined();
+    expect(h.startDate).toBe('2026-12-05');
+  });
+
+  it('durée d’une épreuve : séries au temps le plus lent + 45 s, relais compris, temps type sans engagement', () => {
+    expect(eventSeconds(START_1, 100)).toBe(80 + 45 + 70 + 45);
+    expect(eventSeconds('Série 1 de 1\n3 CLUBA 11-12 ans   CLUBA   2:40.00', 200)).toBe(160 + 45);
+    expect(eventSeconds('Série 1 de 1\n3 DUPONT, Hugo   14   CLUBA   NT', 100)).toBe(140 + 45);
+    expect(eventSeconds('Aucune série', 100)).toBe(0);
+  });
+
+  it('heure de chaque épreuve : début de la session puis la durée des précédentes ; l’heure donnée recale la suite', () => {
+    const plan = scheduleEvents(parseMeetSchedule(PAGE), new Map([[1, START_1], [2, START_2]]));
+    expect(plan.get(1)).toEqual({ date: '2026-12-05', time: '08:30' });
+    expect(plan.get(2)).toEqual({ date: '2026-12-05', time: '08:34' });
+    // Épreuve 2 : 1:30.00 + 45 s puis 1:14.00 + 45 s ; la pause n'est pas comptée
+    expect(plan.get(31)).toEqual({ date: '2026-12-05', time: '08:38' });
+    expect(plan.get(33)).toEqual({ date: '2026-12-06', time: '15:10' });
+    // Durée d'une épreuve inconnue (résultats publiés, feuille illisible) : la suite de la session n'a que son jour
+    const partial = scheduleEvents(parseMeetSchedule(PAGE), new Map([[2, START_2]]), (no) => no === 1);
+    expect(partial.get(1)).toEqual({ date: '2026-12-05', time: '08:30' });
+    expect(partial.get(2)).toEqual({ date: '2026-12-05' });
+    expect(partial.get(32)).toEqual({ date: '2026-12-06', time: '14:00' });
+    // … sauf l'heure donnée par l'organisateur
+    expect(scheduleEvents(parseMeetSchedule(PAGE), new Map(), (no) => no === 32).get(33)).toEqual({ date: '2026-12-06', time: '15:10' });
+  });
+});
+
+const swimmer = (id: string, firstName: string, lastName: string): Swimmer => ({
+  id,
+  firstName,
+  lastName,
+  gender: 'F',
+  birthYear: 2014,
+  color: 0,
+  relation: 'followed',
+  favorite: false,
+  createdAt: 0,
+  member: true,
+});
+
+async function fresh() {
+  vi.resetModules();
+  const store = await import('../src/store/store');
+  const live = await import('../src/lib/liveResults');
+  return { ...store, ...live };
+}
+
+let site: Record<string, string | number>;
+beforeEach(() => {
+  site = {};
+  const m = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+  vi.stubGlobal('fetch', async (url: string) => {
+    const a = site[url.replace('https://live.swimrankings.net', '')];
+    if (a === undefined) return new Response('', { status: 404 });
+    if (typeof a === 'number') return new Response('', { status: a });
+    return new Response(a);
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('programme des championnats : jour et heure de passage de chaque course', () => {
+  const meet = { id: '7301', status: 'upcoming' as const, name: 'Championnats fictifs', course: 'SCM' as const, startDate: '2026-12-05', endDate: '2026-12-06' };
+  const alice = swimmer('a1', 'Alice', 'FICTIF');
+
+  beforeEach(() => {
+    site['/7301/'] = PAGE;
+    site['/7301/StartList_1.pdf'] = START_1;
+    site['/7301/StartList_2.pdf'] = START_2;
+    site['/7301/StartList_31.pdf'] = 'Epreuve 31   Mixte, 4 x 50m Libre\n05/12/2026   Liste des séries\nSérie 1 de 1\n3 CLUBA 11-12 ans   CLUBA   2:40.00';
+    site['/7301/StartList_32.pdf'] = START_32;
+    site['/7301/StartList_33.pdf'] = START_33;
+  });
+
+  it('chaque course a son jour (dimanche compris) et l’heure estimée de sa série', async () => {
+    const r = (await (await fresh()).readMeetPdfs(meet, [alice], /seraing|\besn\b/i))!;
+    const swims = r.found.get('a1')!.map((s) => [s.eventNo, s.date, s.startTime, s.heat]);
+    // Épreuve 2 à 08:34, sa série 2 après la série 1 (1:30.00 + 45 s)
+    expect(swims).toEqual([
+      [2, '2026-12-05', '08:36', 2],
+      [32, '2026-12-06', '14:00', 1],
+      [33, '2026-12-06', '15:10', 1],
+    ]);
+  });
+
+  it('une liste des séries illisible : le jour seulement pour les épreuves qui la suivent (pas d’heure trop tôt)', async () => {
+    site['/7301/StartList_1.pdf'] = 503;
+    const r = (await (await fresh()).readMeetPdfs(meet, [alice], /seraing|\besn\b/i))!;
+    expect(r.found.get('a1')!.map((s) => [s.eventNo, s.date, s.startTime])).toEqual([
+      [2, '2026-12-05', undefined],
+      [32, '2026-12-06', '14:00'],
+      [33, '2026-12-06', '15:10'],
+    ]);
+    expect(r.complete).toBe(false);
+  });
+
+  it('programme déjà importé (tout le samedi, sans heure) : jour et heure corrigés', async () => {
+    const app = await fresh();
+    app.actions.replaceAll({
+      version: 1,
+      swimmers: [alice],
+      meets: [],
+      swims: [],
+      goals: [],
+      settings: { theme: 'auto', includeTraining: false, defaultCourse: 'SCM', onboarded: true, celebrate: true, liveSync: { enabled: true, processed: {} } },
+    } as AppData);
+    const report = { name: meet.name, course: meet.course, startDate: meet.startDate, endDate: meet.endDate, liveId: meet.id };
+    const base = { eventNo: 32, distance: 50, stroke: 'BACK' as const, course: 'SCM' as const, round: 'TIM' as const, status: 'OK' as const, heat: 1, lane: 4, entryCs: 3820 };
+    app.actions.importClubResults('a1', [{ meet: report, swims: [{ ...base, date: '2026-12-05' }] }]);
+    const r = (await app.readMeetPdfs(meet, [alice], /seraing|\besn\b/i))!;
+    app.actions.importClubResults('a1', [{ meet: report, swims: r.found.get('a1')! }]);
+    const swims = app.getState().swims.filter((s) => s.swimmerId === 'a1');
+    expect(swims.find((s) => s.eventNo === 32)).toMatchObject({ date: '2026-12-06', startTime: '14:00' });
+    expect(swims.filter((s) => s.eventNo === 32)).toHaveLength(1);
+  });
+});

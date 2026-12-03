@@ -198,6 +198,17 @@ function fallbackCs(distance: number): number {
   return Math.round(distance * 1.4 * 100);
 }
 
+/** Durée d'une série (secondes) : le temps d'engagement le plus lent, sinon un temps type, + 45 s de mise en place. */
+function heatSeconds(slowestCs: number, distance: number): number {
+  return Math.round((slowestCs || fallbackCs(distance)) / 100) + 45;
+}
+
+const toSeconds = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h * 60 + m) * 60;
+};
+const clock = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+
 /**
  * Heure de départ estimée de chaque série : départ de l'épreuve, puis pour
  * chaque série le temps d'engagement le plus lent + 45 s de mise en place.
@@ -205,17 +216,68 @@ function fallbackCs(distance: number): number {
 export function estimateHeatStarts(sheet: EventSheet, distance: number): EventSheet {
   const start = sheet.header.startTime;
   if (!start) return sheet;
-  const [h, m] = start.split(':').map(Number);
-  let t = (h * 60 + m) * 60;
+  let t = toSeconds(start);
   const heats = sheet.heats.map((heat) => {
-    const hh = Math.floor(t / 3600) % 24;
-    const mm = Math.floor((t % 3600) / 60);
-    const out = { ...heat, start: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` };
-    const slowest = Math.max(0, ...heat.rows.map((r) => r.entryCs ?? 0));
-    t += Math.round((slowest || fallbackCs(distance)) / 100) + 45;
+    const out = { ...heat, start: clock(t) };
+    t += heatSeconds(Math.max(0, ...heat.rows.map((r) => r.entryCs ?? 0)), distance);
     return out;
   });
   return { ...sheet, heats };
+}
+
+/**
+ * Durée estimée d'une épreuve (secondes) d'après sa liste des séries, relais compris : la somme de ses séries
+ * (le temps d'engagement le plus lent de chacune, en fin de ligne). Sans série lisible : 0.
+ */
+export function eventSeconds(text: string, distance: number): number {
+  let total = 0;
+  let slowest: number | null = null;
+  for (const line of text.split('\n')) {
+    if (/^\s*(?:S[ée]rie|Heat|Reeks)\s+\d+/i.test(line)) {
+      if (slowest != null) total += heatSeconds(slowest, distance);
+      slowest = 0;
+      continue;
+    }
+    if (slowest == null) continue;
+    const c = cols(line);
+    const t = c.length ? timeCs(c[c.length - 1]) : undefined;
+    if (t != null && t > slowest) slowest = t;
+  }
+  if (slowest != null) total += heatSeconds(slowest, distance);
+  return total;
+}
+
+/** Session publiée sur la page de la compétition : jour, heure de début, épreuves dans l'ordre de nage. */
+export interface MeetSession {
+  /** AAAA-MM-JJ */
+  date: string;
+  /** HH:MM */
+  start: string;
+  /** `distance` : distance totale (relais : 4 × 100 → 400) ; `time` : heure de l'épreuve, si l'organisateur la donne. */
+  events: { no: number; distance?: number; time?: string }[];
+}
+
+/**
+ * Jour et heure estimée de chaque épreuve : début de sa session, plus la durée estimée des épreuves qui la
+ * précèdent (`sheets` : listes des séries par numéro d'épreuve). L'heure d'une épreuve donnée par
+ * l'organisateur fait foi et recale la suite. Les pauses, de durée inconnue, ne sont pas comptées : l'heure
+ * estimée est plutôt en avance. `unknown` : épreuve dont la durée n'est pas connue (résultats publiés, liste
+ * des séries illisible) ; les épreuves qui la suivent dans sa session n'ont que leur jour, sauf heure donnée.
+ */
+export function scheduleEvents(sessions: MeetSession[], sheets: Map<number, string>, unknown?: (no: number) => boolean): Map<number, { date: string; time?: string }> {
+  const out = new Map<number, { date: string; time?: string }>();
+  for (const s of sessions) {
+    let t: number | null = toSeconds(s.start);
+    for (const e of s.events) {
+      if (e.time) t = toSeconds(e.time);
+      out.set(e.no, t != null ? { date: s.date, time: clock(t) } : { date: s.date });
+      const text = sheets.get(e.no);
+      if (t == null) continue;
+      if (unknown?.(e.no)) t = null;
+      else if (text && e.distance) t += eventSeconds(text, e.distance);
+    }
+  }
+  return out;
 }
 
 /** Ligne du classement général : la catégorie d'origine et la place toutes catégories confondues. */
