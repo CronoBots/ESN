@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import { Section, Segmented } from './ui';
 import { isSettled, liveUrl, loadEventSheet } from '../lib/liveResults';
 import { Icon } from './Icon';
-import { overallRanking, podiumGap, splitLine, type EventSheet, type SheetRow } from '../lib/heatSheet';
+import { overallRanking, podiumGap, splitLine, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
 import { normName, swimmerNames } from '../lib/results';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
@@ -34,6 +34,26 @@ export function rowSub(r: SheetRow, extra?: string | null): string {
 const MEDAL = ['', 'or', 'argent', 'bronze'];
 
 /**
+ * Sous-titre d'une ligne du classement « Toutes catégories » : club, année, puis la catégorie et la place
+ * qu'on y occupe, aux couleurs de la médaille (le podium officiel, qui se joue par catégorie).
+ */
+export function overallSub(r: OverallRow, medals: boolean, multi: boolean): ReactNode {
+  if (!multi) return rowSub(r);
+  const p = r.status === 'OK' ? r.place : undefined;
+  return (
+    <>
+      {rowSub(r, r.category)}
+      {p != null && (
+        <span className={`cat-place tnum${medals && p <= 3 ? ` place-pill place-${p}` : ''}`} title={`${placeLabel(p)}${r.category ? ` en ${r.category}` : ''}`}>
+          {p}
+          {p === 1 ? 're' : 'e'}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
  * Ligne d'une série ou d'un classement, comme la feuille officielle (SplashMe) : place (aux couleurs de la
  * médaille sur un podium, `medals`), nom, club et année, temps et « PB » quand il bat son temps d'engagement
  * (avec le gain), points, passages ; disqualifié : son temps nagé et le motif.
@@ -44,19 +64,23 @@ export function RankRow({
   lead,
   sub,
   medals,
+  rank,
   onOpen,
 }: {
   row: SheetRow;
   mine: boolean;
   lead: string | number;
-  sub?: string;
+  sub?: ReactNode;
   medals?: boolean;
+  /** Place colorée sur le podium, si ce n'est pas la place de la catégorie (classement toutes catégories). */
+  rank?: number;
   /** Nageur de l'ESN suivi dans l'app : sa course s'ouvre. */
   onOpen?: () => void;
 }) {
   const swum = row.status === 'OK' && row.timeCs != null;
   const pb = swum && row.entryCs != null && row.timeCs! < row.entryCs;
-  const podium = medals && row.status === 'OK' && row.place != null && row.place <= 3 ? row.place : 0;
+  const at = rank ?? row.place;
+  const podium = medals && row.status === 'OK' && at != null && at <= 3 ? at : 0;
   const laps = splitLine(row);
   const second = [
     pb ? (
@@ -69,7 +93,7 @@ export function RankRow({
   const Tag = onOpen ? 'button' : 'div';
   return (
     <Tag className={`row heat-row${mine ? ' mine' : ''}`} {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}>
-      <span className={`lane tnum${podium ? ` medal-${podium}` : ''}`} title={podium ? `Médaille d’${MEDAL[podium]}` : undefined}>
+      <span className={`lane tnum${podium ? ` medal-${podium}` : ''}`} title={podium ? (rank != null ? `${placeLabel(podium)} toutes catégories` : `Médaille d’${MEDAL[podium]}`) : undefined}>
         {lead}
       </span>
       <div className="row-body">
@@ -266,22 +290,32 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
             </div>
           )}
           {rankView === 'overall' || groups.length === 1 ? (
-            <div className="list">
-              {overall.map((r, i) => (
-                <RankRow
-                  key={i}
-                  row={r}
-                  mine={isSwimmer(r, swimmer)}
-                  lead={r.overall ?? '–'}
-                  sub={rowSub(r, groups.length > 1 ? r.category : null)}
-                  medals={medals && groups.length === 1}
-                />
-              ))}
+            <div className="heat-block">
+              <div className="heat-cat">
+                {groups.length > 1 ? 'Toutes catégories, au temps' : (groups[0].category ?? 'Classement')}
+                <span className="heat-cat-n">{overall.length}</span>
+              </div>
+              <div className="list">
+                {overall.map((r, i) => (
+                  <RankRow
+                    key={i}
+                    row={r}
+                    mine={isSwimmer(r, swimmer)}
+                    lead={r.overall ?? '–'}
+                    sub={overallSub(r, medals, groups.length > 1)}
+                    medals={medals}
+                    rank={r.overall}
+                  />
+                ))}
+              </div>
             </div>
           ) : (
             byCategory.map((g, gi) => (
               <div key={gi} className="heat-block">
-                {g.category && <div className="heat-cat">{g.category}</div>}
+                <div className="heat-cat">
+                  {g.category ?? 'Classement'}
+                  <span className="heat-cat-n">{g.rows.length}</span>
+                </div>
                 <div className="list">
                   {g.rows.map((r, i) => (
                     <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} />

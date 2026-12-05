@@ -14,7 +14,7 @@ import { formatTime } from '../lib/time';
 import { capitalize } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { fullYear, isSwimmer, RankRow, rowSub } from './HeatPanel';
+import { fullYear, isSwimmer, overallSub, RankRow, rowSub } from './HeatPanel';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -466,7 +466,10 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
         )}
         {view === 'overall' || groups.length === 1 ? (
           <div className="heat-block">
-            <div className="heat-cat">{groups.length > 1 ? 'Toutes catégories, au temps' : (groups[0].category ?? 'Classement')}</div>
+            <div className="heat-cat">
+              {groups.length > 1 ? 'Toutes catégories, au temps' : (groups[0].category ?? 'Classement')}
+              <span className="heat-cat-n">{overall.length}</span>
+            </div>
             <div className="list">
               {overall.map((r, i) => (
                 <RankRow
@@ -474,8 +477,9 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                   row={r}
                   mine={mine(r)}
                   lead={r.overall ?? '–'}
-                  sub={rowSub(r, groups.length > 1 ? r.category : null)}
-                  medals={medals && groups.length === 1}
+                  sub={overallSub(r, medals, groups.length > 1)}
+                  medals={medals}
+                  rank={r.overall}
                   onOpen={mine(r) ? opener(r) : undefined}
                 />
               ))}
