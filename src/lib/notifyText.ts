@@ -7,8 +7,9 @@ import type { Round, Stroke } from '../store/types';
 /*
  * Texte des notifications envoyées par le robot du club : un résultat (temps, place, comparaison au record
  * personnel, course suivante ou bilan de la journée), plusieurs résultats d'un coup, le programme publié et
- * le rappel juste avant une course (avec l'avancement de la compétition). Écran verrouillé : titre court,
- * l'essentiel sur les deux premières lignes.
+ * le rappel juste avant une course (avec l'avancement de la compétition). Écran verrouillé (4 lignes de texte
+ * visibles, une trentaine de caractères chacune) : le nom du nageur en titre, sans emoji ; l'épreuve, le temps
+ * et la place en première ligne ; des lignes courtes.
  */
 
 export interface NotifyResult {
@@ -48,10 +49,9 @@ const ordinal = (p: number) => `${p}${p === 1 ? 're' : 'e'}`;
 const roundTag = (r: Round) => (r === 'FINAL' ? ' (finale)' : r === 'SEMI' ? ' (demi-finale)' : '');
 export const dayLabel = (iso: string) => `${formatShortWeekday(iso)} ${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 
-/** Médaille : places 1 à 3 d'une finale ou d'une finale directe. */
-export function medalOf(r: Pick<NotifyResult, 'status' | 'place' | 'round'>): string | null {
-  if (r.status !== 'OK' || !r.place || r.place > 3 || heatRound(r.round)) return null;
-  return ['🥇', '🥈', '🥉'][r.place - 1];
+/** Podium : places 1 à 3 d'une finale ou d'une finale directe (pas des séries ni des demi-finales). */
+export function medalOf(r: Pick<NotifyResult, 'status' | 'place' | 'round'>): boolean {
+  return r.status === 'OK' && !!r.place && r.place <= 3 && !heatRound(r.round);
 }
 
 export const isPb = (r: NotifyResult, best: number | undefined) => r.status === 'OK' && r.timeCs != null && best != null && r.timeCs < best;
@@ -62,9 +62,9 @@ function comparison(r: NotifyResult, best: number | undefined, short: boolean): 
   const t = r.timeCs;
   if (best == null) {
     if (short) return '1er temps';
-    return r.entryCs ? `Premier temps officiel · engagé en ${formatTime(r.entryCs)}` : 'Premier temps sur cette épreuve';
+    return r.entryCs ? `Premier temps · engagé en ${formatTime(r.entryCs)}` : 'Premier temps sur cette épreuve';
   }
-  if (t < best) return short ? `record perso −${formatTime(best - t)}` : `Record perso battu de ${formatTime(best - t)} (ancien : ${formatTime(best)})`;
+  if (t < best) return short ? `record perso −${formatTime(best - t)}` : `Record perso −${formatTime(best - t)} (avant : ${formatTime(best)})`;
   if (t === best) return short ? 'égale son record' : `Égale son record perso (${formatTime(best)})`;
   return short ? `à ${formatTime(t - best)} du record` : `À ${formatTime(t - best)} de son record (${formatTime(best)})`;
 }
@@ -94,8 +94,8 @@ function dayLine(day: { pb: boolean; medal: boolean }[]): string | null {
 }
 
 /**
- * Un résultat : « 🥉 Hugo FICTIF · 100 m Brasse » / « 1:27.37 · 3e place » / comparaison au record /
- * course suivante (heure recalée sur l'avancement) ou, après sa dernière course du jour, son bilan.
+ * Un résultat : « Hugo FICTIF » / « 100 m Brasse · 1:27.37 · 3e place » / comparaison au record / course
+ * suivante (heure recalée sur l'avancement) ou, après sa dernière course du jour, son bilan.
  */
 export function resultMessage(
   name: string,
@@ -103,26 +103,24 @@ export function resultMessage(
   best: number | undefined,
   opts: { today: string; next?: NotifyEntry; day?: { pb: boolean; medal: boolean }[] } = { today: r.date },
 ): Message {
-  const pb = isPb(r, best);
-  const icon = medalOf(r) ?? (pb ? '🔥' : r.status !== 'OK' ? '⚠️' : '🏊');
   // Course suivante le jour même ; sinon le bilan de la journée, puis la course d'un autre jour
   const later = opts.next && opts.next.date !== opts.today;
   const lines = [
-    headline(r),
+    `${eventLabel(r.distance, r.stroke)}${roundTag(r.round)} · ${headline(r)}`,
     comparison(r, best, false),
     opts.next && !later ? nextLine(opts.next, opts.today) : opts.day ? dayLine(opts.day) : null,
     later ? nextLine(opts.next!, opts.today) : null,
   ];
-  return { title: `${icon} ${name} · ${eventLabel(r.distance, r.stroke)}${roundTag(r.round)}`, body: lines.filter(Boolean).join('\n') };
+  return { title: name, body: lines.filter(Boolean).join('\n') };
 }
 
 /** Plusieurs résultats d'un coup (lus ensemble) : une ligne par course, puis la suite. */
 export function resultsMessage(name: string, list: { r: NotifyResult; best: number | undefined }[], opts: { today: string; next?: NotifyEntry }): Message {
   const pbs = list.filter((x) => isPb(x.r, x.best)).length;
-  const medal = list.map((x) => medalOf(x.r)).find(Boolean);
   const lines = list.map(({ r, best }) => [`${eventLabel(r.distance, r.stroke)}${roundTag(r.round)} ${headline(r, true)}`, comparison(r, best, true)].filter(Boolean).join(' · '));
   if (opts.next) lines.push(nextLine(opts.next, opts.today));
-  return { title: `${medal ?? (pbs ? '🔥' : '🏊')} ${name} · ${list.length} résultats${pbs ? ` · ${pbs} record${pbs > 1 ? 's' : ''} perso` : ''}`, body: lines.join('\n') };
+  lines.unshift(`${list.length} résultats${pbs ? ` · ${pbs} record${pbs > 1 ? 's' : ''} perso` : ''}`);
+  return { title: name, body: lines.join('\n') };
 }
 
 /** Retard sur l'horaire estimé, dit simplement. */
@@ -132,18 +130,18 @@ export function delayText(min: number): string {
 }
 
 /**
- * Rappel juste avant une course : « ⏱ Hugo FICTIF bientôt dans l'eau » / épreuve et heure estimée / série,
- * couloir, engagement / avancement de la compétition (épreuve en cours, retard ou avance).
+ * Rappel juste avant une course : « Hugo FICTIF » / « Bientôt dans l'eau : 200 m Papillon vers 11:43 » /
+ * série, couloir, engagement / avancement de la compétition (épreuve en cours, retard ou avance).
  */
 export function soonMessage(name: string, e: NotifyEntry, progress?: MeetProgress): Message {
   const lines = [
-    `${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? ` · vers ${e.startTime}` : ''}`,
+    `Bientôt dans l’eau : ${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? ` vers ${e.startTime}` : ''}`,
     [e.heat ? `Série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null, e.entryCs ? `engagé en ${formatTime(e.entryCs)}` : null].filter(Boolean).join(' · ') || null,
     progress && progress.date === e.date && progress.next != null
       ? `${e.eventNo != null ? `Épreuve ${e.eventNo} · ` : ''}${progress.next === e.eventNo ? 'c’est l’épreuve suivante' : `en cours : épreuve ${progress.next}`} · ${delayText(progress.delayMin)}`
       : null,
   ];
-  return { title: `⏱ ${name} bientôt dans l’eau`, body: lines.filter(Boolean).join('\n') };
+  return { title: name, body: lines.filter(Boolean).join('\n') };
 }
 
 /** Programme publié : une ligne par épreuve (jour, heure estimée, série, couloir). */
