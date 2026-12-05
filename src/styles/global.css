@@ -5486,3 +5486,47 @@ button.pcard-tr:active {
   }
 }
 
+
+/* Classement : place sur le podium aux couleurs de la médaille, PB, gain, passages et motif de disqualification */
+.heat-row .lane.medal-1 {
+  background: linear-gradient(135deg, #ffd85c, #f5b301);
+  color: #3d2b00;
+}
+
+.heat-row .lane.medal-2 {
+  background: linear-gradient(135deg, #f1f3f6, #bfc6d0);
+  color: #2f3540;
+}
+
+.heat-row .lane.medal-3 {
+  background: linear-gradient(135deg, #f3c9a1, #cf8a4f);
+  color: #4a2508;
+}
+
+.heat-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.heat-time .badge {
+  font-family: var(--font);
+}
+
+.heat-time.out {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.rank-gain {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.rank-note {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
