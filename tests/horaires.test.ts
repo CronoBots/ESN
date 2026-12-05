@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Swimmer } from '../src/store/types';
 import { parseSheetHeader } from '../src/lib/resultSheet';
-import { eventSeconds, scheduleEvents } from '../src/lib/heatSheet';
+import { eventSeconds, parseMeetProgram, scheduleEvents } from '../src/lib/heatSheet';
+import { meetEventLabel } from '../src/lib/meetOverview';
 import { parseMeetSchedule } from '../src/lib/liveResults';
 
 /*
@@ -93,6 +94,32 @@ describe('page de la compétition : sessions et ordre des épreuves', () => {
 
   it('page sans sessions datées : rien', () => {
     expect(parseMeetSchedule('<tr><td class="title1">Libre</td></tr>' + row(['1.', 'Filles', '100m Libre']))).toEqual([]);
+  });
+  it('programme complet : sexe, nage, relais, catégorie d’âge, tour et heure de chaque épreuve', () => {
+    const p = parseMeetProgram(PAGE);
+    expect(p.map((e) => [e.no, e.who, e.gender, e.relay, e.distance, e.stroke, e.round, e.category, e.date, e.time, e.session, e.sessionTime])).toEqual([
+      [1, 'Garçons', 'M', 1, 100, 'FREE', 'TIM', '11 - 12 ans', '2026-12-05', undefined, 1, '08:30'],
+      [2, 'Filles', 'F', 1, 100, 'FREE', 'TIM', '11 - 12 ans', '2026-12-05', undefined, 1, '08:30'],
+      [31, undefined, 'X', 4, 50, 'FREE', 'TIM', '11 - 12 ans', '2026-12-05', undefined, 1, '08:30'],
+      [32, 'Filles', 'F', 1, 50, 'BACK', 'TIM', '11 - 12 ans', '2026-12-06', undefined, 2, '14:00'],
+      [33, 'Filles', 'F', 1, 200, 'BREAST', 'TIM', '11 - 12 ans', '2026-12-06', '15:10', 2, '14:00'],
+    ]);
+    expect(meetEventLabel(p[0]).replace(/\u00a0/g, ' ')).toBe('Garçons, 100 m Libre');
+  });
+
+  it('épreuve à éliminatoires : la finale, qui garde son numéro, est une ligne à part', () => {
+    const page = [
+      session('1 - samedi 5 décembre 2026 - 05/12/2026 - 9:00'),
+      row(['5.', 'Dames', '200m 4 nages', 'Eliminatoire', '13 ans et plus', 'Séries', 'Résultats', '10:40']),
+      session('2 - samedi 5 décembre 2026 - 05/12/2026 - 16:00'),
+      row(['5.', 'Dames', '200m 4 nages', 'Finale', '13 ans et plus', 'Séries', '.........', '16:10']),
+    ].join('');
+    expect(parseMeetProgram(page).map((e) => [e.no, e.round, e.stroke, e.time, e.session])).toEqual([
+      [5, 'HEAT', 'IM', '10:40', 1],
+      [5, 'FINAL', 'IM', '16:10', 2],
+    ]);
+    // Les sessions (heures estimées) ne gardent que la première ligne de l'épreuve
+    expect(parseMeetSchedule(page).map((x) => x.events.map((e) => e.no))).toEqual([[5]]);
   });
 });
 

@@ -4682,6 +4682,16 @@ button.meet-nav-btn:active {
   visibility: hidden;
 }
 
+/* Programme lu sur la page de la compétition : feuille publiée pour l'épreuve */
+.program-state {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* Place sur le podium (finale ou finale directe), aux couleurs de la médaille */
 .place-pill {
   display: inline-block;

@@ -76,7 +76,8 @@ function useSheet(meet: Meet, swim: Swim) {
 export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim; swimmer: Swimmer; pb?: Swim }) {
   const { sheet, live } = useSheet(meet, swim);
   const [heatView, setHeatView] = useState<'mine' | 'all'>('mine');
-  const [rankView, setRankView] = useState<'overall' | 'category'>('overall');
+  // Classement officiel par catégorie d'âge d'abord (celle du nageur en tête), comme la feuille de résultats
+  const [rankView, setRankView] = useState<'overall' | 'category'>('category');
   const overall = useMemo(() => overallRanking(sheet?.results ?? []), [sheet]);
 
   const heat = useMemo(() => {
@@ -200,8 +201,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 onChange={setRankView}
                 ariaLabel="Classement affiché"
                 options={[
-                  { id: 'overall', label: 'Général' },
                   { id: 'category', label: `Par catégorie (${groups.length})` },
+                  { id: 'overall', label: 'Toutes catégories' },
                 ]}
               />
             </div>

@@ -7,7 +7,19 @@ import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './len
 import { computePbFlags } from './stats';
 import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
 import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader } from './resultSheet';
-import { estimateHeatStarts, parseMeetSchedule, parseResultSheet, parseStartSheet, scheduleEvents, splitName, type EventSheet, type MeetSession, type SheetRow } from './heatSheet';
+import {
+  estimateHeatStarts,
+  parseMeetProgram,
+  parseMeetSchedule,
+  parseResultSheet,
+  parseStartSheet,
+  scheduleEvents,
+  splitName,
+  type EventSheet,
+  type MeetSession,
+  type ProgramEvent,
+  type SheetRow,
+} from './heatSheet';
 
 export { parseMeetSchedule };
 
@@ -269,6 +281,16 @@ async function loadMeetDocs(id: string, fresh: boolean): Promise<(MeetDocs & { v
   return parseMeetDocs(await res.text());
 }
 
+/**
+ * Programme d'une compétition sans fichier LENEX, d'après sa page : les épreuves, et celles dont le classement
+ * (`results`) ou les séries (`starts`) sont publiés en PDF. null : page illisible ou sans programme.
+ */
+export async function loadMeetProgram(id: string, fresh: boolean): Promise<{ events: ProgramEvent[]; results: Set<number>; starts: Set<number> } | null> {
+  const docs = await loadMeetDocs(id, fresh);
+  if (!docs?.program?.length) return null;
+  return { events: docs.program, results: new Set(docs.results.keys()), starts: new Set(docs.starts.keys()) };
+}
+
 /** Fichier LENEX d'une copie de livetiming : seulement s'il est publié, relu à chaque nouvelle version. */
 function fetchMirroredLenex(id: string): Promise<LenexMeet | null> {
   return mirroredVersions(id).then((versions) => {
@@ -337,6 +359,8 @@ export interface MeetDocs {
   stats?: string;
   /** Sessions (jour, heure de début, épreuves dans l'ordre), si la page les donne. */
   schedule?: MeetSession[];
+  /** Programme complet (épreuve, catégorie d'âge, tour, heure), si la page le donne. */
+  program?: ProgramEvent[];
 }
 
 /** Feuilles publiées sur la page d'une compétition (ResultList_N.pdf, StartList_N.pdf…). */
@@ -348,6 +372,8 @@ export function parseMeetDocs(html: string): MeetDocs {
   if (/href="EntryStatistics\.pdf"/.test(html)) docs.stats = 'EntryStatistics.pdf';
   const schedule = parseMeetSchedule(html);
   if (schedule.length) docs.schedule = schedule;
+  const program = parseMeetProgram(html);
+  if (program.length) docs.program = program;
   return docs;
 }
 
