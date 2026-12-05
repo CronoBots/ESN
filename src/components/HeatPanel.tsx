@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import { Section, Segmented } from './ui';
-import { isSettled, loadEventSheet } from '../lib/liveResults';
-import { overallRanking, splitLine, type EventSheet, type SheetRow } from '../lib/heatSheet';
+import { isSettled, liveUrl, loadEventSheet } from '../lib/liveResults';
+import { Icon } from './Icon';
+import { overallRanking, podiumGap, splitLine, type EventSheet, type SheetRow } from '../lib/heatSheet';
 import { normName, swimmerNames } from '../lib/results';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
@@ -17,7 +18,7 @@ export function displayName(name: string): string {
 export const fullYear = (yy?: string) => (yy ? (Number(yy) < 40 ? `20${yy}` : `19${yy}`) : undefined);
 
 /** La ligne du nageur suivi : nom, prénom (le sien ou l'un de ses autres noms) et année de naissance. */
-function isSwimmer(row: SheetRow, sw: Swimmer): boolean {
+export function isSwimmer(row: SheetRow, sw: Swimmer): boolean {
   const n = normName(row.name);
   return swimmerNames(sw).some(
     (x) => n.includes(normName(x.lastName)) && n.includes(normName(x.firstName)) && !(row.yy && x.birthYear && row.yy !== String(x.birthYear % 100).padStart(2, '0')),
@@ -37,7 +38,22 @@ const MEDAL = ['', 'or', 'argent', 'bronze'];
  * médaille sur un podium, `medals`), nom, club et année, temps et « PB » quand il bat son temps d'engagement
  * (avec le gain), points, passages ; disqualifié : son temps nagé et le motif.
  */
-export function RankRow({ row, mine, lead, sub, medals }: { row: SheetRow; mine: boolean; lead: string | number; sub?: string; medals?: boolean }) {
+export function RankRow({
+  row,
+  mine,
+  lead,
+  sub,
+  medals,
+  onOpen,
+}: {
+  row: SheetRow;
+  mine: boolean;
+  lead: string | number;
+  sub?: string;
+  medals?: boolean;
+  /** Nageur de l'ESN suivi dans l'app : sa course s'ouvre. */
+  onOpen?: () => void;
+}) {
   const swum = row.status === 'OK' && row.timeCs != null;
   const pb = swum && row.entryCs != null && row.timeCs! < row.entryCs;
   const podium = medals && row.status === 'OK' && row.place != null && row.place <= 3 ? row.place : 0;
@@ -50,8 +66,9 @@ export function RankRow({ row, mine, lead, sub, medals }: { row: SheetRow; mine:
     ) : null,
     row.points != null ? <span key="p">{row.points} pts</span> : null,
   ].filter(Boolean);
+  const Tag = onOpen ? 'button' : 'div';
   return (
-    <div className={`row heat-row${mine ? ' mine' : ''}`}>
+    <Tag className={`row heat-row${mine ? ' mine' : ''}`} {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}>
       <span className={`lane tnum${podium ? ` medal-${podium}` : ''}`} title={podium ? `Médaille d’${MEDAL[podium]}` : undefined}>
         {lead}
       </span>
@@ -81,7 +98,7 @@ export function RankRow({ row, mine, lead, sub, medals }: { row: SheetRow; mine:
           )
         )}
       </span>
-    </div>
+    </Tag>
   );
 }
 
@@ -144,6 +161,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
     groups.length > 1 && mineCat?.place
       ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length}${mineGroup!.category ? ` en ${mineGroup!.category.charAt(0).toLowerCase()}${mineGroup!.category.slice(1)}` : ' dans sa catégorie'}`
       : null,
+    mineGroup && mineCat ? podiumGap(mineGroup.rows, mineCat) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -275,6 +293,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           {placeNote && <div className="section-foot">{placeNote}</div>}
         </Section>
       )}
+      <div className="section-foot">
+        <a className="ev-source" href={sheet.source ?? liveUrl(meet.liveId)} target="_blank" rel="noopener noreferrer">
+          Feuille officielle de l’organisateur
+          <Icon name="chevronRight" />
+        </a>
+      </div>
     </>
   );
 }

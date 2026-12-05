@@ -52,6 +52,8 @@ export interface EventSheet {
   heats: SheetHeat[];
   /** Classement par catégorie (« Benjamines », « 11 - 12 ans »…). */
   results: { category?: string; rows: SheetRow[] }[];
+  /** Adresse de la feuille officielle (PDF) ou de la page de la compétition. */
+  source?: string;
 }
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})$/;
@@ -557,6 +559,52 @@ export function scheduleEvents(sessions: MeetSession[], sheets: Map<number, stri
     }
   }
   return out;
+}
+
+/** Chiffres d'un classement : classés, PB (temps d'engagement battu), disqualifiés, forfaits et abandons. */
+export function sheetFigures(groups: { rows: SheetRow[] }[]) {
+  const rows = groups.flatMap((g) => g.rows);
+  const ranked = rows.filter((r) => r.status === 'OK' && r.timeCs != null);
+  return {
+    ranked: ranked.length,
+    pb: ranked.filter((r) => r.entryCs != null && r.timeCs! < r.entryCs).length,
+    dsq: rows.filter((r) => r.status === 'DSQ').length,
+    out: rows.filter((r) => r.status === 'DNS' || r.status === 'DNF').length,
+  };
+}
+
+/**
+ * Écart d'un nageur classé avec les places qui comptent dans sa catégorie : son avance sur le suivant (1re
+ * place), son retard sur la 1re place (2e, 3e) ou sur le podium (au-delà).
+ */
+export function podiumGap(rows: SheetRow[], row: SheetRow): string | null {
+  if (row.status !== 'OK' || row.timeCs == null || row.place == null) return null;
+  const timed = rows.filter((r) => r.status === 'OK' && r.timeCs != null && r.place != null);
+  if (row.place === 1) {
+    const next = Math.min(...timed.filter((r) => r.timeCs! > row.timeCs!).map((r) => r.timeCs!));
+    return Number.isFinite(next) ? `${formatTime(next - row.timeCs)} d’avance` : null;
+  }
+  if (row.place <= 3) {
+    const first = timed.find((r) => r.place === 1)?.timeCs;
+    return first != null ? `à ${formatTime(row.timeCs - first)} de la 1re place` : null;
+  }
+  const podium = timed.filter((r) => r.place! <= 3).map((r) => r.timeCs!);
+  return podium.length ? `à ${formatTime(row.timeCs - Math.max(...podium))} du podium` : null;
+}
+
+/**
+ * Épreuve en cours d'une compétition publiée en PDF : celle qui suit la dernière épreuve classée du jour,
+ * dans la même session (pas pendant la pause entre deux sessions). `done` : épreuves au classement publié.
+ */
+export function eventInProgress<E extends { no: number; date?: string; session?: number }>(events: E[], done: Set<number>, today: string): E | undefined {
+  const day = events.filter((e) => e.date === today);
+  let last = -1;
+  day.forEach((e, i) => {
+    if (done.has(e.no)) last = i;
+  });
+  if (last < 0) return undefined;
+  const next = day.slice(last + 1).find((e) => !done.has(e.no));
+  return next && next.session === day[last].session ? next : undefined;
 }
 
 /** Ligne du classement général : la catégorie d'origine et la place toutes catégories confondues. */

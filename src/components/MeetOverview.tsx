@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CLUB } from '../club';
-import type { Meet } from '../store/types';
-import { fetchLiveResults, isMirrored, isSettled, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
+import type { Meet, Round, Swim, Swimmer } from '../store/types';
+import { useData } from '../store/store';
+import { usePbFlags } from '../store/hooks';
+import { navigate } from '../router';
+import { fetchLiveResults, isMirrored, isSettled, liveUrl, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
 import type { MeetEvent, MeetOverview } from '../lib/lenex';
 import { medalTable, meetEventLabel } from '../lib/meetOverview';
-import { overallRanking, type EventSheet, type SheetRow } from '../lib/heatSheet';
+import { eventInProgress, overallRanking, podiumGap, sheetFigures, type EventSheet, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
+import { formatTime } from '../lib/time';
 import { capitalize } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { RankRow, rowSub } from './HeatPanel';
+import { fullYear, isSwimmer, RankRow, rowSub } from './HeatPanel';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -70,6 +74,41 @@ function useProgram(meet: Meet, wanted: boolean, live: boolean): Program | undef
 
 const dash = (n: number) => (n ? String(n) : '–');
 
+const OUT: Record<Swim['status'], string> = { OK: '', DSQ: 'disq.', DNS: 'forfait', DNF: 'abandon' };
+
+/** Nageurs de l'ESN d'une épreuve du programme : place (couleur du podium), prénom, temps, PB ; trois au plus. */
+function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; round: Round; names: Map<string, Swimmer>; pbs: Map<string, { isPB: boolean }> }) {
+  const podium = round === 'TIM' || round === 'FINAL';
+  return (
+    <div className="program-esn">
+      {swims.slice(0, 3).map((s) => {
+        const w = names.get(s.swimmerId);
+        const placed = s.status === 'OK' && s.place != null;
+        return (
+          <span key={s.id} className="program-swim">
+            {placed && (
+              <span className={`program-place tnum${podium && s.place! <= 3 ? ` place-pill place-${s.place}` : ''}`}>
+                {s.place}
+                {s.place === 1 ? 're' : 'e'}
+              </span>
+            )}
+            <span className="program-who">{w ? `${w.firstName}${w.lastName ? ` ${w.lastName.charAt(0)}.` : ''}` : 'ESN'}</span>
+            {s.status !== 'OK' ? (
+              <span className="program-out">{OUT[s.status]}</span>
+            ) : s.timeCs != null ? (
+              <span className="tnum">{formatTime(s.timeCs)}</span>
+            ) : s.heat ? (
+              <span className="program-out">série {s.heat}</span>
+            ) : null}
+            {pbs.get(s.id)?.isPB && <span className="badge pb">PB</span>}
+          </span>
+        );
+      })}
+      {swims.length > 3 && <span className="program-more">+{swims.length - 3}</span>}
+    </div>
+  );
+}
+
 /** Chiffres, médailles par club et programme d'une compétition publiée en direct. */
 /** Sections présentes, pour les raccourcis de la page (null : pas encore lues ou pas de fichier officiel). */
 export type OverviewSections = { figures: boolean; medals: boolean; program: boolean } | null;
@@ -79,6 +118,19 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
   // Pas de fichier LENEX : programme de la page, classements des feuilles PDF
   const program = useProgram(meet, overview === null, live);
   const table = useMemo(() => (overview ? medalTable(overview) : []), [overview]);
+  // Courses des nageurs suivis à cette compétition, sous chaque épreuve du programme
+  const data = useData();
+  const pbFlags = usePbFlags();
+  const names = useMemo(() => new Map(data.swimmers.map((w) => [w.id, w])), [data.swimmers]);
+  const meetSwims = useMemo(() => data.swims.filter((s) => s.meetId === meet.id && s.eventNo != null), [data.swims, meet.id]);
+  const swimsOf = (e: MeetEvent) =>
+    e.no == null
+      ? []
+      : meetSwims
+          .filter((s) => s.eventNo === e.no && sameRound(s.round, e.round))
+          .sort((a, b) => (a.place ?? 999) - (b.place ?? 999) || (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity));
+  // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour
+  const current = useMemo(() => (program && live ? eventInProgress(program.events, program.results, todayISO()) : undefined), [program, live]);
   const sessions = useMemo(() => {
     const out: { key: string; date?: string; time?: string; events: MeetEvent[] }[] = [];
     for (const e of overview?.events ?? program?.events ?? []) {
@@ -182,17 +234,24 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
         <Section id="meet-program" title={`Programme · ${eventCount} épreuves`}>
           {sessions.map((s) => (
             <div key={s.key} className="program-session">
-              <div className="group-head">
-                {s.date ? capitalize(formatLongDay(s.date)) : 'Programme'}
-                {s.time ? ` · ${s.time}` : ''}
+              <div className="group-head program-head">
+                <span>
+                  {s.date ? capitalize(formatLongDay(s.date)) : 'Programme'}
+                  {s.time ? ` · ${s.time}` : ''}
+                </span>
+                <span className="program-head-n">
+                  {s.events.length} épreuve{s.events.length > 1 ? 's' : ''}
+                </span>
               </div>
               <div className="list">
                 {s.events.map((e, i) => {
                   const sheet = published(e.no);
+                  const esn = swimsOf(e);
+                  const now = e === current;
                   return (
                     <button
                       key={`${e.no ?? i}-${e.round}`}
-                      className="row program-row"
+                      className={`row program-row${now ? ' now' : ''}`}
                       onClick={() => openMeetEvent(meet, e, live, settled)}
                       disabled={!e.no || (!!program && !sheet)}
                     >
@@ -206,9 +265,17 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
+                        {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
                       </div>
-                      {/* Classement publié : signalé ; séries seules : la ligne s'ouvre, sans mention */}
-                      {sheet === 'Résultats' && <span className="program-state">Résultats</span>}
+                      {/* Classement publié : signalé ; épreuve en cours ; séries seules : la ligne s'ouvre, sans mention */}
+                      {now ? (
+                        <span className="program-state live">
+                          <span className="live-dot" aria-hidden />
+                          En cours
+                        </span>
+                      ) : (
+                        sheet === 'Résultats' && <span className="program-state">Résultats</span>
+                      )}
                       <Icon name="chevronRight" className="chev" />
                     </button>
                   );
@@ -218,8 +285,8 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
           ))}
           <div className="section-foot">
             {program
-              ? 'Touchez une épreuve pour son classement par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur ; les nageurs de l’ESN sont mis en évidence.'
-              : 'Touchez une épreuve pour ses séries et son classement ; les nageurs de l’ESN sont mis en évidence.'}
+              ? 'Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. Touchez une épreuve pour son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur.'
+              : 'Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. Touchez une épreuve pour ses séries et son classement complet.'}
           </div>
         </Section>
       )}
@@ -227,30 +294,163 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
   );
 }
 
-function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent; live: boolean; settled: boolean }) {
-  const [sheet, setSheet] = useState<EventSheet | null | undefined>(undefined);
+const clock = (at: number) => new Date(at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+
+/** Bloc d'en-tête d'une épreuve : intitulé, catégorie, tour, jour et heure, état de la feuille, chiffres. */
+function EventHead({ ev, state, figures }: { ev: MeetEvent; state?: ReactNode; figures: [number, string][] }) {
+  // Heure de l'épreuve, sinon celle du début de sa séance
+  const when = ev.time ?? (ev.sessionTime ? `séance de ${ev.sessionTime}` : '');
+  const meta = [ev.category, ROUND_LABEL[ev.round], ev.date ? capitalize(formatLongDay(ev.date)) : '', when].filter(Boolean).join(' · ');
+  return (
+    <div className="card ev-head">
+      <div className="ev-head-top">
+        <div className="ev-name">{meetEventLabel(ev)}</div>
+        {state}
+      </div>
+      {meta && <div className="ev-meta">{meta}</div>}
+      {figures.length > 0 && (
+        <div className="ev-figures">
+          {figures.map(([n, label]) => (
+            <div key={label} className="ev-fig">
+              <b className="tnum">{n}</b>
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Squelette pendant la lecture de la feuille : la place de l'en-tête et des premières lignes. */
+function SheetSkeleton() {
+  return (
+    <div className="ev-skeleton" aria-busy="true" aria-label="Chargement du classement">
+      <div className="card ev-head">
+        <span className="skel" style={{ width: '62%', height: 16 }} />
+        <span className="skel" style={{ width: '44%' }} />
+        <span className="skel" style={{ width: '100%', height: 34, marginTop: 6 }} />
+      </div>
+      <div className="list">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="row heat-row">
+            <span className="lane skel" />
+            <div className="row-body">
+              <span className="skel" style={{ width: `${58 - (i % 3) * 9}%` }} />
+              <span className="skel" style={{ width: '30%', marginTop: 6 }} />
+            </div>
+            <span className="skel" style={{ width: 52 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Même tour, ou l'un des deux en finale directe (programme et course lus à des sources différentes). */
+const sameRound = (a: Round, b: Round) => a === b || a === 'TIM' || b === 'TIM';
+
+function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: MeetEvent; live: boolean; settled: boolean; close: () => void }) {
+  const data = useData();
+  const [state, setState] = useState<{ sheet: EventSheet | null; at: number } | undefined>(undefined);
   // Classement officiel par catégorie d'âge d'abord, comme la feuille de résultats
   const [view, setView] = useState<'overall' | 'category'>('category');
   useEffect(() => {
     let alive = true;
-    loadEventSheet(meet.liveId!, ev.no!, live, settled, ev.round)
-      .then((s) => alive && setSheet(s))
-      .catch(() => alive && setSheet(null));
+    const load = () =>
+      loadEventSheet(meet.liveId!, ev.no!, live, settled, ev.round)
+        .then((s) => alive && setState({ sheet: s, at: Date.now() }))
+        .catch(() => alive && setState((cur) => cur ?? { sheet: null, at: Date.now() }));
+    load();
+    // Pendant la compétition : relue toutes les minutes, comme le panneau d'une course
+    const timer = live ? setInterval(load, 60000) : undefined;
     return () => {
       alive = false;
+      if (timer) clearInterval(timer);
     };
   }, [meet.liveId, ev.no, ev.round, live, settled]);
-  if (sheet === undefined) return <div className="section-foot center">Chargement…</div>;
+
+  // Courses des nageurs suivis dans cette épreuve : leur ligne ouvre la course dans l'app
+  const tracked = useMemo(
+    () =>
+      data.swims
+        .filter((s) => s.meetId === meet.id && s.eventNo === ev.no && sameRound(s.round, ev.round))
+        .map((s) => ({ swim: s, swimmer: data.swimmers.find((w) => w.id === s.swimmerId) }))
+        .filter((t): t is { swim: Swim; swimmer: Swimmer } => !!t.swimmer),
+    [data.swims, data.swimmers, meet.id, ev.no, ev.round],
+  );
+  const opener = (r: SheetRow) => {
+    const t = tracked.find((x) => isSwimmer(r, x.swimmer));
+    return t
+      ? () => {
+          close();
+          navigate(`/swim/${t.swim.id}`);
+        }
+      : undefined;
+  };
+
+  if (state === undefined) return <SheetSkeleton />;
+  const { sheet, at } = state;
   if (!sheet || (!sheet.results.length && !sheet.heats.length))
-    return <div className="section-foot center">Pas encore de séries ni de classement publiés pour cette épreuve.</div>;
+    return (
+      <>
+        <EventHead ev={ev} figures={[]} />
+        <div className="section-foot center">Pas encore de séries ni de classement publiés pour cette épreuve.</div>
+      </>
+    );
   const groups = sheet.results;
   const overall = overallRanking(groups);
   const mine = (r: SheetRow) => isEsn(r.club);
   // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
   const medals = ev.round === 'TIM' || ev.round === 'FINAL';
+  const relay = ev.relay > 1;
+  const source = sheet.source ?? liveUrl(meet.liveId!);
+  const foot = (text: string) => (
+    <div className="section-foot ev-foot">
+      {text}
+      {live && (
+        <span className="ev-read">
+          <span className="live-dot" aria-hidden />
+          Relu à {clock(at)}, puis chaque minute.
+        </span>
+      )}
+      <a className="ev-source" href={source} target="_blank" rel="noopener noreferrer">
+        Feuille officielle de l’organisateur
+        <Icon name="chevronRight" />
+      </a>
+    </div>
+  );
+
   if (groups.length) {
+    const f = sheetFigures(groups);
+    const esn = groups.flatMap((g) => g.rows.filter(mine).map((row) => ({ row, group: g })));
+    const figures: [number, string][] = [
+      [f.ranked, relay ? (f.ranked > 1 ? 'équipes' : 'équipe') : f.ranked > 1 ? 'classés' : 'classé'],
+      ...(relay ? [] : [[f.pb, 'PB'] as [number, string]]),
+      [f.dsq, 'disq.'],
+      ...(esn.length ? [[esn.length, 'ESN'] as [number, string]] : groups.length > 1 ? [[groups.length, 'catégories'] as [number, string]] : []),
+    ];
     return (
-      <>
+      <div className="ev-sheet">
+        <EventHead ev={ev} state={<span className="badge good">Résultats</span>} figures={figures} />
+        {esn.length > 0 && (
+          <div className="heat-block ev-esn">
+            <div className="heat-cat">L’ESN dans cette épreuve</div>
+            <div className="list">
+              {esn.map(({ row, group }, i) => (
+                <RankRow
+                  key={i}
+                  row={row}
+                  mine={false}
+                  lead={row.place ?? '–'}
+                  sub={[relay ? null : fullYear(row.yy), groups.length > 1 ? group.category : null, podiumGap(group.rows, row)].filter(Boolean).join(' · ')}
+                  medals={medals}
+                  onOpen={opener(row)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         {groups.length > 1 && (
           <div className="heat-switch">
             <Segmented
@@ -265,28 +465,73 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
           </div>
         )}
         {view === 'overall' || groups.length === 1 ? (
-          <div className="list">
-            {overall.map((r, i) => (
-              <RankRow key={i} row={r} mine={mine(r)} lead={r.overall ?? '–'} sub={rowSub(r, groups.length > 1 ? r.category : null)} medals={medals && groups.length === 1} />
-            ))}
+          <div className="heat-block">
+            <div className="heat-cat">{groups.length > 1 ? 'Toutes catégories, au temps' : (groups[0].category ?? 'Classement')}</div>
+            <div className="list">
+              {overall.map((r, i) => (
+                <RankRow
+                  key={i}
+                  row={r}
+                  mine={mine(r)}
+                  lead={r.overall ?? '–'}
+                  sub={rowSub(r, groups.length > 1 ? r.category : null)}
+                  medals={medals && groups.length === 1}
+                  onOpen={mine(r) ? opener(r) : undefined}
+                />
+              ))}
+            </div>
           </div>
         ) : (
           groups.map((g, gi) => (
             <div key={gi} className="heat-block">
-              <div className="heat-cat">{g.category ?? 'Classement'}</div>
+              <div className="heat-cat">
+                {g.category ?? 'Classement'}
+                <span className="heat-cat-n">{g.rows.length}</span>
+              </div>
               <div className="list">
                 {g.rows.map((r, i) => (
-                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} />
+                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} onOpen={mine(r) ? opener(r) : undefined} />
                 ))}
               </div>
             </div>
           ))
         )}
-      </>
+        {foot(
+          relay
+            ? 'Places et médailles par catégorie d’âge, comme sur la feuille officielle.'
+            : 'Places et médailles par catégorie d’âge, comme sur la feuille officielle. PB : temps meilleur que le temps d’engagement (le record annoncé par le club), avec le temps gagné en vert.',
+        )}
+      </div>
     );
   }
+
+  const entrants = sheet.heats.reduce((n, h) => n + h.rows.length, 0);
+  const esn = sheet.heats.flatMap((h) => h.rows.filter(mine).map((row) => ({ row, heat: h })));
+  const figures: [number, string][] = [
+    [sheet.heats.length, sheet.heats.length > 1 ? 'séries' : 'série'],
+    [entrants, relay ? (entrants > 1 ? 'équipes' : 'équipe') : entrants > 1 ? 'engagés' : 'engagé'],
+    ...(esn.length ? [[esn.length, 'ESN'] as [number, string]] : []),
+  ];
   return (
-    <>
+    <div className="ev-sheet">
+      <EventHead ev={ev} state={<span className="badge">Séries</span>} figures={figures} />
+      {esn.length > 0 && (
+        <div className="heat-block ev-esn">
+          <div className="heat-cat">L’ESN dans cette épreuve</div>
+          <div className="list">
+            {esn.map(({ row, heat }, i) => (
+              <RankRow
+                key={i}
+                row={row}
+                mine={false}
+                lead={row.lane ?? '–'}
+                sub={[`Série ${heat.heat}${heat.total ? ` sur ${heat.total}` : ''}`, row.lane != null ? `ligne ${row.lane}` : null, heat.start ? `≈ ${heat.start}` : null].filter(Boolean).join(' · ')}
+                onOpen={opener(row)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       {sheet.heats.map((h) => (
         <div key={h.heat} className="heat-block">
           <div className="heat-cat">
@@ -296,12 +541,13 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
           </div>
           <div className="list">
             {h.rows.map((r, i) => (
-              <RankRow key={i} row={r} mine={mine(r)} lead={r.lane ?? '–'} sub={rowSub(r)} />
+              <RankRow key={i} row={r} mine={mine(r)} lead={r.lane ?? '–'} sub={rowSub(r)} onOpen={mine(r) ? opener(r) : undefined} />
             ))}
           </div>
         </div>
       ))}
-    </>
+      {foot('À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.')}
+    </div>
   );
 }
 
@@ -309,8 +555,8 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
 export function openMeetEvent(meet: Meet, ev: MeetEvent, live: boolean, settled: boolean) {
   if (!meet.liveId || !ev.no) return;
   overlay.sheet((close) => (
-    <SheetLayout title={`${ev.no}. ${meetEventLabel(ev)}${ev.category ? ` · ${ev.category}` : ''}`} onCancel={close} cancelLabel="Fermer">
-      <EventSheetBody meet={meet} ev={ev} live={live} settled={settled} />
+    <SheetLayout title={`Épreuve ${ev.no}`} onCancel={close} cancelLabel="Fermer">
+      <EventSheetBody meet={meet} ev={ev} live={live} settled={settled} close={close} />
     </SheetLayout>
   ));
 }
