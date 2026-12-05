@@ -1,0 +1,36 @@
+name: Renvoi des notifications
+
+# Renvoi ponctuel, lancé à la main : les résultats du jour au format actuel, vers un seul téléphone
+# (empreinte de son abonnement), sans rien marquer comme envoyé ; les autres téléphones ne reçoivent rien.
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Empreinte de l'abonnement (16 premiers caractères du SHA-256 de son adresse)
+        required: true
+      swimmers:
+        description: Codes des nageurs, séparés par des virgules (vide = tous ceux de l'abonnement)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  resend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx rolldown -c scripts/notify.rolldown.config.mjs
+      - run: node .notify-build/notify.mjs
+        env:
+          ESN_PUSH_TOKEN: ${{ secrets.ESN_PUSH_TOKEN }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          NOTIFY_RESEND_TO: ${{ inputs.device }}
+          NOTIFY_RESEND_SWIMMERS: ${{ inputs.swimmers }}
