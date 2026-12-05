@@ -5530,3 +5530,254 @@ button.pcard-tr:active {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+
+/* ------------------------------------------------------------ Fiche d'une épreuve (programme d'une compétition) */
+
+.ev-head {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+
+.ev-head-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ev-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.ev-meta {
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.ev-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--separator);
+}
+
+.ev-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.ev-fig b {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ev-fig span {
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Encadré des nageurs de l'ESN : liseré à la couleur du club */
+.ev-esn {
+  margin-bottom: 16px;
+}
+
+.ev-esn .list {
+  border-left: 3px solid var(--accent);
+}
+
+/* Catégories collées en haut de la feuille pendant le défilement */
+.ev-sheet .heat-cat {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 10px 20px 6px;
+  background: var(--bg-solid);
+}
+
+.ev-sheet .heat-block + .heat-block {
+  margin-top: 6px;
+}
+
+.heat-cat-n {
+  margin-left: auto;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ev-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ev-read .live-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.ev-source {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 2px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ev-source svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Chargement : squelette de l'en-tête et des premières lignes */
+.skel {
+  display: block;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--fill) 0%, var(--fill-2) 50%, var(--fill) 100%);
+  background-size: 200% 100%;
+  animation: skel 1.4s ease-in-out infinite;
+}
+
+.lane.skel {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.ev-skeleton .ev-head .skel + .skel {
+  margin-top: 8px;
+}
+
+@keyframes skel {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
+
+/* Programme : nombre d'épreuves de la séance, nageurs de l'ESN sous chaque épreuve, épreuve en cours */
+.program-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.program-head-n {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.program-esn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+
+.program-swim {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.program-place {
+  margin-left: -5px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.program-place.place-pill {
+  padding: 0 5px;
+  line-height: 1.45;
+}
+
+.program-who {
+  font-weight: 600;
+}
+
+.program-out {
+  color: var(--text-2);
+}
+
+.program-swim .badge {
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.program-more {
+  align-self: center;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.program-state.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+}
+
+.program-state.live .live-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.program-row.now::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--danger);
+}

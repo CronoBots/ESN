@@ -605,7 +605,7 @@ export function loadEventSheet(liveId: string, eventNo: number, live: boolean, s
 async function readEventSheet(liveId: string, eventNo: number, live: boolean, settled: boolean, round?: Round): Promise<EventSheet | null> {
   const l = await fetchLiveResults(liveId, live, settled).catch(() => null);
   const fromLenex = l ? sheetFromLenex(l, eventNo, round) : null;
-  if (fromLenex) return fromLenex;
+  if (fromLenex) return { ...fromLenex, source: liveUrl(liveId) };
   const docs = await meetDocs(liveId, live);
   if (!docs) return null;
   const startFile = docs.starts.get(eventNo);
@@ -618,7 +618,14 @@ async function readEventSheet(liveId: string, eventNo: number, live: boolean, se
   const start = st ? parseStartSheet(st) : null;
   const result = rs ? parseResultSheet(rs) : null;
   const header = start?.header ?? result!.header;
-  const sheet: EventSheet = { header, title: start?.title ?? result?.title, heats: start?.heats ?? [], results: result?.results ?? [] };
+  const file = resultFile ?? startFile;
+  const sheet: EventSheet = {
+    header,
+    title: start?.title ?? result?.title,
+    heats: start?.heats ?? [],
+    results: result?.results ?? [],
+    ...(file ? { source: liveUrl(liveId, file) } : {}),
+  };
   return header.distance ? estimateHeatStarts(sheet, header.distance) : sheet;
 }
 
