@@ -1,4 +1,6 @@
+import type { Round, Stroke } from '../store/types';
 import { makeISO } from './dates';
+import type { MeetEvent } from './lenex';
 import { parseSheetHeader, type SheetHeader } from './resultSheet';
 
 /**
@@ -131,39 +133,75 @@ const STATUS: [RegExp, SheetRow['status']][] = [
   [/^(aband\.?|abandon|dnf)$/i, 'DNF'],
 ];
 
-/** Liste résultats : classement de l'épreuve, par catégorie. */
+/**
+ * Liste résultats : classement de l'épreuve, par catégorie. En-têtes en français (« Rang … AN … Temps ») ou
+ * en anglais (« QU PL NAME YB CLUB COUNTRY I-TIM S-TIME WA ») : dans ce cas, le temps d'engagement (I-TIM)
+ * précède le temps réalisé (S-TIME) et la nationalité suit le club.
+ */
 export function parseResultSheet(text: string): EventSheet {
   const header = parseSheetHeader([text]);
   const groups: { category?: string; rows: SheetRow[] }[] = [];
   let cur: { category?: string; rows: SheetRow[] } = { rows: [] };
   groups.push(cur);
   let started = false;
+  /** Colonne du temps d'engagement avant celle du temps réalisé ; colonne de la nationalité. */
+  let entryFirst = false;
+  let country = false;
+  /** Relais : une ligne par équipe (nom de l'équipe, sans année de naissance), les relayeurs en dessous. */
+  const relay = /\d\s*x\s*\d{2,4}\s?m/i.test(titleOf(text) ?? text.slice(0, 400));
+  // Catégorie déjà vue (suite d'une page à l'autre) : mêmes lignes
+  const toCategory = (category: string) => {
+    cur = groups.find((g) => g.category === category) ?? { category, rows: [] };
+    if (!groups.includes(cur)) groups.push(cur);
+  };
   for (const line of text.split('\n')) {
     const c = cols(line);
     if (!c.length) continue;
-    if (/^(Rang|Place|Pl\.)\b/i.test(c[0])) {
-      started = true;
+    // Bas de page : on attend l'en-tête des colonnes de la page suivante
+    if (/Splash Meet Manager|Registered to|Page \d/i.test(line)) {
+      started = false;
       continue;
     }
-    if (!started || /Splash Meet Manager|Registered to|Page \d/i.test(line)) continue;
+    // Haut de page suivante : « Epreuve 27, Filles, 400m Libre, 13 ans » (suite de la catégorie)
+    const cont = c.length === 1 ? /^(?:[ÉE]preuve|Event)\s+\d+\s*,(.*)$/i.exec(c[0]) : null;
+    if (cont) {
+      const parts = cont[1].split(',').map((x) => x.trim());
+      if (parts.length > 2 && parts[2]) toCategory(parts.slice(2).join(', '));
+      continue;
+    }
+    if (/^(Rang|Place|Pl\.)\b/i.test(c[0]) || /^\s*(?:QU?\s+)?PL(?:\s*(?:NAME|NOM))?(?![A-Za-z])/i.test(line)) {
+      started = true;
+      const entryAt = line.search(/\bI-TIM|Temps d.engagement|\bEngag/i);
+      const swimAt = line.search(/\bS-TIME|\bTemps\b(?! d.engagement)/i);
+      entryFirst = entryAt >= 0 && swimAt > entryAt;
+      country = /\bCOUN|\bNAT\b|\bNation|\bPays\b/i.test(line);
+      continue;
+    }
+    if (!started) continue;
     // Catégorie écrite en chiffres (« 11 - 12 ans », « 13 ans et plus ») : avant le rang, qui la prendrait pour « 11. »
     if (c.length === 1 && /\bans\b|cat[ée]gorie/i.test(c[0]) && !/\d[.:]\d{2}/.test(c[0])) {
-      cur = { category: c[0], rows: [] };
-      groups.push(cur);
+      toCategory(c[0]);
       continue;
     }
-    // Rang : « 1. », « 1. NOM… », « disq. NOM… »
-    const head = /^(\d{1,3})\.?(?:\s+(.+))?$/.exec(c[0]) ?? /^(disq\.?|dsq|forf\.?|forfait|aband\.?|abandon|dns|dnf)(?:\s+(.+))?$/i.exec(c[0]);
+    // Rang : « 1. », « 1. NOM… », « 1.NOM… » (collé), « disq. NOM… »
+    const head =
+      /^(\d{1,3})\.?(?:\s+(.+))?$/.exec(c[0]) ??
+      /^(\d{1,3})\.(\S.*)$/.exec(c[0]) ??
+      /^(disq\.?|dsq|forf\.?|forfait|aband\.?|abandon|dns|dnf)(?:\s+(.+))?$/i.exec(c[0]) ??
+      /^(disq\.|forf\.|aband\.)(\S.*)$/i.exec(c[0]);
     if (!head) {
-      // Ligne de catégorie (« Benjamines », « 11 - 12 ans ») : courte, sans temps
-      if (c.length === 1 && c[0].length <= 40 && !/\d[.:]\d{2}/.test(c[0])) {
-        cur = { category: c[0], rows: [] };
-        groups.push(cur);
-      }
+      // Ligne de catégorie (« Benjamines », « 11 - 12 ans ») : courte, sans temps ; pas le motif d'une
+      // disqualification (« SW 4.4 - Départ anticipé ») ni sa fin renvoyée à la ligne (« superposées. »)
+      if (c.length === 1 && c[0].length <= 40 && !/\d[.:]\d{2}/.test(c[0]) && !/^[A-Z]{2}\s?\d|^[a-zà-ÿ]|\.$/.test(c[0])) toCategory(c[0]);
       continue;
     }
-    const rest = [...(head[2] ? [head[2]] : []), ...c.slice(1)];
-    const yi = rest.findIndex((x, i) => i > 0 && /^\d{2}$/.test(x));
+    let rest = [...(head[2] ? [head[2]] : []), ...c.slice(1)];
+    // Relais : « 1. PERRON 1   PERRON BEL   4:47.19   4:53.19   424 » (équipe, club, temps)
+    if (relay && !rest.some((x, i) => i > 0 && /^\d{2}$/.test(x))) rest = [rest[0], '', ...rest.slice(1)];
+    // Année collée au nom (« DUPONT, Hugo 12 », « DUPONT, Hugo12 ») : séparée
+    const glued = rest.some((x, i) => i > 0 && /^\d{2}$/.test(x)) ? null : /^(.*[^\d\s])\s*(\d{2})$/.exec(rest[0] ?? '');
+    if (glued) rest = [glued[1], glued[2], ...rest.slice(1)];
+    const yi = rest.findIndex((x, i) => i > 0 && (/^\d{2}$/.test(x) || (relay && i === 1 && x === '')));
     if (yi < 1) continue;
     const status = STATUS.find(([re]) => re.test(head[1]))?.[1] ?? 'OK';
     const place = status === 'OK' ? Number(head[1]) : undefined;
@@ -171,8 +209,16 @@ export function parseResultSheet(text: string): EventSheet {
     let club: string | undefined;
     let time: number | undefined;
     let points: number | undefined;
+    let entryCs: number | undefined;
+    let skipEntry = entryFirst;
     for (const part of after) {
       const t = timeCs(part);
+      // Temps d'engagement (ou « NT ») d'abord : le temps réalisé est le suivant
+      if (skipEntry && club != null && (t != null || /^NT$/i.test(part))) {
+        skipEntry = false;
+        entryCs = t;
+        continue;
+      }
       if (time == null && t != null) {
         time = t;
         continue;
@@ -189,7 +235,9 @@ export function parseResultSheet(text: string): EventSheet {
       }
       if (time != null) break;
     }
-    cur.rows.push({ place, status, name: rest.slice(0, yi).join(' '), yy: rest[yi], club, timeCs: status === 'OK' ? time : undefined, points });
+    // Nationalité collée au club (« PERRON BEL ») ; seule dans sa colonne, elle n'a pas été prise
+    if (country && club) club = club.replace(/\s+[A-Z]{3}$/, '') || club;
+    cur.rows.push({ place, status, name: rest.slice(0, yi).join(' '), yy: rest[yi] || undefined, club, timeCs: status === 'OK' ? time : undefined, points, ...(entryCs != null ? { entryCs } : {}) });
   }
   return { header, title: titleOf(text), heats: [], results: groups.filter((g) => g.rows.length) };
 }
@@ -298,6 +346,80 @@ export function parseMeetSchedule(html: string): MeetSession[] {
     cur.events.push({ no: +no[1], ...(d ? { distance: Number(d[1] ?? 1) * Number(d[2]) } : {}), ...(time ? { time: `${time[1].padStart(2, '0')}:${time[2]}` } : {}) });
   }
   return out.filter((s) => s.events.length);
+}
+
+/** Épreuve du programme publié sur la page de la compétition. */
+export interface ProgramEvent extends MeetEvent {
+  no: number;
+}
+
+const PROGRAM_STROKES: [RegExp, Stroke][] = [
+  [/4\s*nages|quatre\s*nages/i, 'IM'],
+  [/libre/i, 'FREE'],
+  [/\bdos\b/i, 'BACK'],
+  [/brasse/i, 'BREAST'],
+  [/papillon/i, 'FLY'],
+];
+
+function programRound(text: string): Round {
+  if (/finale\s+directe/i.test(text)) return 'TIM';
+  if (/demi/i.test(text)) return 'SEMI';
+  if (/[ée]liminatoire|s[ée]ries/i.test(text)) return 'HEAT';
+  if (/finale/i.test(text)) return 'FINAL';
+  return 'TIM';
+}
+
+/**
+ * Programme complet de la page d'une compétition (Splash Meet Manager), pour l'afficher quand le fichier LENEX
+ * n'est pas publié : chaque rangée « 3. | Filles | 400m Libre | Finale directe | 11 - 12 ans | Séries | … | 9:41 »
+ * sous le titre de sa session. Contrairement aux sessions (`parseMeetSchedule`), la finale d'une épreuve à
+ * éliminatoires, qui garde son numéro, est une ligne à part.
+ */
+export function parseMeetProgram(html: string): ProgramEvent[] {
+  const out: ProgramEvent[] = [];
+  const seen = new Set<string>();
+  let day: { date: string; start: string; session: number } | null = null;
+  let session = 0;
+  for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const row = m[1];
+    if (/class="title1"/.test(row)) {
+      const s = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(stripTags(row));
+      const date = s && +s[4] < 24 && +s[5] < 60 ? makeISO(+s[3], +s[2], +s[1]) : null;
+      day = date ? { date, start: `${s![4].padStart(2, '0')}:${s![5]}`, session: ++session } : null;
+      continue;
+    }
+    if (!day) continue;
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => stripTags(c[1]));
+    const no = /^(\d{1,3})\.$/.exec(cells[0] ?? '');
+    if (!no) continue;
+    const di = cells.findIndex((c, i) => i > 0 && /\d{2,4}\s?m\b/i.test(c));
+    if (di < 1) continue;
+    const d = /(?:\b(\d)\s*x\s*)?(\d{2,4})\s?m\b/i.exec(cells[di])!;
+    const stroke = PROGRAM_STROKES.find(([re]) => re.test(cells[di]))?.[1];
+    const round = programRound(cells[di + 1] ?? '');
+    const key = `${no[1]}|${round}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const who = cells[di - 1] ?? '';
+    const gender = /dames|filles|women|girls/i.test(who) ? 'F' : /messieurs|gar[çc]ons|men|boys/i.test(who) ? 'M' : 'X';
+    const cat = cells[di + 2];
+    const time = cells.map((c) => /^(\d{1,2})[:h.](\d{2})$/.exec(c)).find((x) => x && +x[1] < 24 && +x[2] < 60);
+    out.push({
+      no: +no[1],
+      gender,
+      ...(gender !== 'X' && who ? { who } : {}),
+      distance: +d[2],
+      ...(stroke ? { stroke } : {}),
+      relay: d[1] ? +d[1] : 1,
+      round,
+      ...(cat && !/^(s[ée]ries|r[ée]sultats|\.+)$/i.test(cat) ? { category: cat } : {}),
+      date: day.date,
+      ...(time ? { time: `${time[1].padStart(2, '0')}:${time[2]}` } : {}),
+      session: day.session,
+      sessionTime: day.start,
+    });
+  }
+  return out;
 }
 
 /**

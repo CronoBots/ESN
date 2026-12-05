@@ -534,7 +534,7 @@ export function MeetDetail({ id }: { id: string }) {
           <nav className="chips jump-chips" aria-label="Aller à">
             {[
               bySwimmer.length > 0 ? ['meet-swimmers', `Nageurs · ${bySwimmer.length}`] : null,
-              overview ? ['meet-figures', 'En chiffres'] : null,
+              overview?.figures ? ['meet-figures', 'En chiffres'] : null,
               overview?.medals ? ['meet-medals', 'Médailles'] : null,
               overview?.program ? ['meet-program', 'Programme'] : null,
               ['meet-infos', 'Infos'],

@@ -110,6 +110,10 @@ export interface LenexAthlete {
 export interface MeetEvent {
   no?: number;
   gender?: 'F' | 'M' | 'X';
+  /** Mot de l'organisateur pour le sexe (« Filles », « Garçons »), s'il le donne. */
+  who?: string;
+  /** Catégorie d'âge du programme (« 13 - 14 ans »), si l'organisateur la donne. */
+  category?: string;
   distance: number;
   stroke?: Stroke;
   /** Nombre de nageurs par équipe (1 : épreuve individuelle). */
