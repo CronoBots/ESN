@@ -12,6 +12,10 @@
  *   NOTIFY_LIVE_IDS     compétitions de live.swimrankings.net en plus (essai), « 11570,11666 »
  *   NOTIFY_TODAY        jour de référence (essai), « 2026-11-14 »
  *   NOTIFY_PDF_BASES    pages de livetiming en plus (essai), « https://…/CB-test/ »
+ *   NOTIFY_RESEND_TO    renvoi ponctuel (workflow « Renvoi des notifications ») : empreinte d'un seul abonnement
+ *                       (16 premiers caractères du SHA-256 de son adresse) ; ses résultats du jour au format
+ *                       actuel, sans rien marquer comme envoyé, ni programme ni rappel
+ *   NOTIFY_RESEND_SWIMMERS  avec le renvoi : codes des nageurs concernés (sinon tous ceux de l'abonnement)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -34,6 +38,10 @@ import type { Course, Round, Stroke } from '../src/store/types';
 
 const TOKEN = process.env.ESN_PUSH_TOKEN ?? '';
 const DRY = process.env.NOTIFY_DRY === '1';
+const RESEND_TO = (process.env.NOTIFY_RESEND_TO ?? '').trim().toLowerCase();
+const RESEND_SWIMMERS = new Set((process.env.NOTIFY_RESEND_SWIMMERS ?? '').split(',').map((k) => k.trim()).filter(Boolean));
+/** Empreinte d'un abonnement (rien de son adresse n'apparaît dans le journal ni dans le workflow). */
+const endpointPrint = (endpoint: string) => createHash('sha256').update(endpoint).digest('hex').slice(0, 16);
 const UA = 'ESN-Competition/1.0 (application du club, notifications des résultats)';
 const CACHE = '.notify-cache';
 /** Jour et minute du jour, heure belge. */
@@ -352,11 +360,17 @@ async function main() {
   console.log(`Notifications : ${results.length} résultats et ${entries.length} épreuves au programme pour le club (${liveIds.size} compétition(s) signalée(s), ${mirrored.length} livetiming de la fédération).`);
   if (!results.length && !entries.length) return;
 
-  const subs = TOKEN ? await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN }) : [];
-  const wanted = new Set(subs.flatMap((s) => s.swimmers));
-  /** Nouveau (une seule fois) ? En essai : tout ce qui est du jour. */
+  const allSubs = TOKEN ? await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN }) : [];
+  // Renvoi ponctuel : un seul abonnement, éventuellement limité à certains nageurs
+  const subs = RESEND_TO ? allSubs.filter((s) => endpointPrint(s.endpoint) === RESEND_TO) : allSubs;
+  if (RESEND_TO && !subs.length) {
+    console.log('Renvoi : aucun abonnement avec cette empreinte.');
+    return;
+  }
+  const wanted = new Set(subs.flatMap((s) => s.swimmers).filter((k) => !RESEND_SWIMMERS.size || RESEND_SWIMMERS.has(k)));
+  /** Nouveau (une seule fois) ? En essai et en renvoi : tout ce qui est du jour, sans rien marquer. */
   const claim = async (id: string) =>
-    DRY || (await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(id).digest('hex') }));
+    DRY || !!RESEND_TO || (await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(id).digest('hex') }));
 
   // Résultats : une seule fois chacun ; ceux des jours précédents sont marqués sans notification. Chaque
   // résultat est comparé au meilleur temps d'avant la course (historique du club, puis la compétition).
@@ -371,13 +385,13 @@ async function main() {
   // Programme : chaque épreuve une seule fois (finale comprise, quand le nageur s'y qualifie)
   const newEntries: Entry[] = [];
   for (const e of entries) {
-    if (!DRY && !wanted.has(e.key)) continue;
+    if (RESEND_TO || (!DRY && !wanted.has(e.key))) continue; // renvoi : les résultats seulement
     if (await claim(`entry|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) newEntries.push(e);
   }
   // Rappel avant la course : dès 25 minutes avant l'heure estimée de sa série (horaire recalé sur l'avancement)
   const soon: Entry[] = [];
   for (const e of entries) {
-    if ((!DRY && !wanted.has(e.key)) || e.date !== today || !e.startTime) continue;
+    if (RESEND_TO || (!DRY && !wanted.has(e.key)) || e.date !== today || !e.startTime) continue;
     const wait = toMinutes(e.startTime) - nowMinutes;
     if (wait < -5 || wait > SOON_MIN) continue;
     if (await claim(`soon|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) soon.push(e);
