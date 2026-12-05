@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import { Section, Segmented } from './ui';
 import { isSettled, loadEventSheet } from '../lib/liveResults';
-import { overallRanking, type EventSheet, type SheetRow } from '../lib/heatSheet';
+import { overallRanking, splitLine, type EventSheet, type SheetRow } from '../lib/heatSheet';
 import { normName, swimmerNames } from '../lib/results';
 import { todayISO, swimDate } from '../lib/dates';
-import { formatTime } from '../lib/time';
+import { formatDelta, formatTime } from '../lib/time';
 import { placeLabel } from '../lib/text';
 
 /** « DUPONT, Hugo » → « Hugo DUPONT » (les feuilles de résultats écrivent « DUPONT Hugo »). */
@@ -24,17 +24,62 @@ function isSwimmer(row: SheetRow, sw: Swimmer): boolean {
   );
 }
 
-function HeatRow({ row, mine, lead, time, sub, pts }: { row: SheetRow; mine: boolean; lead: string | number; time: string; sub: string; pts?: number }) {
+/** Sous-titre d'une ligne : club (sauf relais, dont l'équipe porte déjà le nom : « CLUB 1 »), année, catégorie. */
+export function rowSub(r: SheetRow, extra?: string | null): string {
+  const club = r.club && !r.name.toUpperCase().startsWith(r.club.toUpperCase()) ? r.club : null;
+  return [club, fullYear(r.yy), extra].filter(Boolean).join(' · ');
+}
+
+const MEDAL = ['', 'or', 'argent', 'bronze'];
+
+/**
+ * Ligne d'une série ou d'un classement, comme la feuille officielle (SplashMe) : place (aux couleurs de la
+ * médaille sur un podium, `medals`), nom, club et année, temps et « PB » quand il bat son temps d'engagement
+ * (avec le gain), points, passages ; disqualifié : son temps nagé et le motif.
+ */
+export function RankRow({ row, mine, lead, sub, medals }: { row: SheetRow; mine: boolean; lead: string | number; sub?: string; medals?: boolean }) {
+  const swum = row.status === 'OK' && row.timeCs != null;
+  const pb = swum && row.entryCs != null && row.timeCs! < row.entryCs;
+  const podium = medals && row.status === 'OK' && row.place != null && row.place <= 3 ? row.place : 0;
+  const laps = splitLine(row);
+  const second = [
+    pb ? (
+      <span key="g" className="rank-gain">
+        {formatDelta(row.timeCs! - row.entryCs!)}
+      </span>
+    ) : null,
+    row.points != null ? <span key="p">{row.points} pts</span> : null,
+  ].filter(Boolean);
   return (
     <div className={`row heat-row${mine ? ' mine' : ''}`}>
-      <span className="lane tnum">{lead}</span>
+      <span className={`lane tnum${podium ? ` medal-${podium}` : ''}`} title={podium ? `Médaille d’${MEDAL[podium]}` : undefined}>
+        {lead}
+      </span>
       <div className="row-body">
         <div className="row-title">{displayName(row.name)}</div>
         {sub && <div className="row-sub">{sub}</div>}
+        {row.status === 'DSQ' && row.reason && <div className="rank-note">{row.reason}</div>}
+        {laps && <div className="rank-note tnum">{laps}</div>}
       </div>
       <span className="row-end heat-end">
-        <span className="tnum heat-time">{time}</span>
-        {pts != null && <span className="heat-pts tnum">{pts} pts</span>}
+        <span className={`tnum heat-time${row.status !== 'OK' ? ' out' : ''}`}>
+          {pb && <span className="badge pb">PB</span>}
+          {swum ? formatTime(row.timeCs) : row.status !== 'OK' ? statusLabel(row) : row.entryCs ? formatTime(row.entryCs) : 'NT'}
+        </span>
+        {row.status !== 'OK' && row.swumCs != null ? (
+          <span className="heat-pts tnum">{formatTime(row.swumCs)}</span>
+        ) : (
+          second.length > 0 && (
+            <span className="heat-pts tnum">
+              {second.map((x, i) => (
+                <span key={i}>
+                  {i ? ' · ' : ''}
+                  {x}
+                </span>
+              ))}
+            </span>
+          )
+        )}
       </span>
     </div>
   );
@@ -120,6 +165,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const unit = swim.round === 'FINAL' ? 'Finale' : swim.round === 'SEMI' ? 'Demi-finale' : 'Série';
   const units = swim.round === 'FINAL' ? 'finales' : swim.round === 'SEMI' ? 'demi-finales' : 'séries';
   const swum = swim.timeCs != null || swim.status !== 'OK';
+  // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
+  const medals = swim.round === 'TIM' || swim.round === 'FINAL';
   return (
     <>
       <div className="tiles three heat-summary">
@@ -172,14 +219,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
               )}
               <div className="list">
                 {h.rows.map((r, i) => (
-                  <HeatRow
-                    key={i}
-                    row={r}
-                    mine={isSwimmer(r, swimmer)}
-                    lead={r.lane ?? '–'}
-                    sub={[r.club, fullYear(r.yy)].filter(Boolean).join('\u00a0· ')}
-                    time={r.timeCs != null ? formatTime(r.timeCs) : r.status !== 'OK' ? statusLabel(r) : r.entryCs ? formatTime(r.entryCs) : 'NT'}
-                  />
+                  <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} />
                 ))}
               </div>
             </div>
@@ -210,14 +250,13 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           {rankView === 'overall' || groups.length === 1 ? (
             <div className="list">
               {overall.map((r, i) => (
-                <HeatRow
+                <RankRow
                   key={i}
                   row={r}
                   mine={isSwimmer(r, swimmer)}
                   lead={r.overall ?? '–'}
-                  sub={[r.club, fullYear(r.yy), groups.length > 1 ? r.category : null].filter(Boolean).join('\u00a0· ')}
-                  pts={r.points}
-                  time={r.timeCs != null && r.status === 'OK' ? formatTime(r.timeCs) : statusLabel(r)}
+                  sub={rowSub(r, groups.length > 1 ? r.category : null)}
+                  medals={medals && groups.length === 1}
                 />
               ))}
             </div>
@@ -227,15 +266,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 {g.category && <div className="heat-cat">{g.category}</div>}
                 <div className="list">
                   {g.rows.map((r, i) => (
-                    <HeatRow
-                      key={i}
-                      row={r}
-                      mine={isSwimmer(r, swimmer)}
-                      lead={r.place ?? '–'}
-                      sub={[r.club, fullYear(r.yy)].filter(Boolean).join('\u00a0· ')}
-                      pts={r.points}
-                      time={r.timeCs != null && r.status === 'OK' ? formatTime(r.timeCs) : statusLabel(r)}
-                    />
+                    <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} />
                   ))}
                 </div>
               </div>

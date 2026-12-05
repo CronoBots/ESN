@@ -2,6 +2,7 @@ import type { Round, Stroke } from '../store/types';
 import { makeISO } from './dates';
 import type { MeetEvent } from './lenex';
 import { parseSheetHeader, type SheetHeader } from './resultSheet';
+import { formatTime } from './time';
 
 /**
  * Lecture complète d'une feuille de compétition (Splash Meet Manager) :
@@ -24,7 +25,15 @@ export interface SheetRow {
   yy?: string;
   club?: string;
   entryCs?: number;
+  /** Temps réalisé, classé (status OK). */
   timeCs?: number;
+  /** Temps nagé d'un disqualifié (non classé), comme l'imprime la feuille officielle. */
+  swumCs?: number;
+  /** Motif de la disqualification (« Départ anticipé »). */
+  reason?: string;
+  /** Temps de passage cumulés tous les `splitStep` mètres, arrivée non comprise (trou : passage non relevé). */
+  splits?: (number | undefined)[];
+  splitStep?: number;
   points?: number;
 }
 
@@ -127,6 +136,43 @@ export function parseStartSheet(text: string): EventSheet {
   return { header, title: titleOf(text), heats: heats.filter((x) => x.rows.length), results: [] };
 }
 
+/**
+ * Temps de passage imprimés après le temps final : temps au tour (leur somme fait le temps final) ou temps
+ * cumulés (croissants, le dernier est le temps final). Rendus cumulés, arrivée non comprise, avec l'écart
+ * entre deux passages (25, 50 ou 100 m) ; rien si les temps ne collent pas au temps final et à la distance.
+ */
+export function splitsOf(tokens: number[], total: number | undefined, distance: number | undefined): Pick<SheetRow, 'splits' | 'splitStep'> {
+  const n = tokens.length;
+  if (!total || n < 2 || !distance || distance % n || ![25, 50, 100].includes(distance / n)) return {};
+  const step = distance / n;
+  const sum = tokens.reduce((a, b) => a + b, 0);
+  if (Math.abs(sum - total) <= n) {
+    const cum: number[] = [];
+    tokens.slice(0, -1).reduce((acc, t) => (cum.push(acc + t), acc + t), 0);
+    return { splits: cum, splitStep: step };
+  }
+  if (tokens[n - 1] === total && tokens.every((t, i) => i === 0 || t > tokens[i - 1])) return { splits: tokens.slice(0, -1), splitStep: step };
+  return {};
+}
+
+/**
+ * Passages, comme sur la feuille officielle : temps de chaque tour (« par 50 m : 36.53 · 41.51 ») ; s'il en
+ * manque, temps cumulés avec leur distance (« 100 m 1:12.30 · 200 m 2:30.44 »).
+ */
+export function splitLine(row: SheetRow): string | null {
+  const step = row.splitStep;
+  if (!row.splits?.length || !step) return null;
+  const all = [...row.splits, row.timeCs ?? row.swumCs];
+  if (all.every((x) => x != null)) return `par ${step} m : ${all.map((x, i) => formatTime(x! - (i ? all[i - 1]! : 0))).join(' · ')}`;
+  return row.splits
+    .map((x, i) => (x != null ? `${(i + 1) * step} m ${formatTime(x)}` : null))
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement). */
+const REASON = /^[A-Z]{2}\s?\d+(?:\.\d+)*(?:\.?[a-z])?\s*[-–:]\s*\/?\s*(\S.*)$/;
+
 const STATUS: [RegExp, SheetRow['status']][] = [
   [/^(disq\.?|dsq|dq)$/i, 'DSQ'],
   [/^(forf\.?|forfait|dns|abs\.?)$/i, 'DNS'],
@@ -149,6 +195,9 @@ export function parseResultSheet(text: string): EventSheet {
   let country = false;
   /** Relais : une ligne par équipe (nom de l'équipe, sans année de naissance), les relayeurs en dessous. */
   const relay = /\d\s*x\s*\d{2,4}\s?m/i.test(titleOf(text) ?? text.slice(0, 400));
+  /** Dernière ligne lue, et si son motif de disqualification peut continuer sur la ligne suivante. */
+  let last: SheetRow | undefined;
+  let reasonOpen = false;
   // Catégorie déjà vue (suite d'une page à l'autre) : mêmes lignes
   const toCategory = (category: string) => {
     cur = groups.find((g) => g.category === category) ?? { category, rows: [] };
@@ -178,6 +227,48 @@ export function parseResultSheet(text: string): EventSheet {
       continue;
     }
     if (!started) continue;
+    // Motif de disqualification, éventuellement renvoyé à la ligne (« … ou mains » / « superposées. »)
+    const why = c.length === 1 && last?.status === 'DSQ' ? REASON.exec(c[0]) : null;
+    if (why) {
+      last!.reason = why[1].trim();
+      reasonOpen = true;
+      continue;
+    }
+    if (reasonOpen && c.length === 1 && /^[a-zà-ÿ]/.test(c[0])) {
+      last!.reason = `${last!.reason} ${c[0].trim()}`;
+      continue;
+    }
+    reasonOpen = false;
+    // Passages des longues distances, sous la ligne du nageur : « 50m:   34.63   34.63   150m: … » puis
+    // « 100m:   1:12.96   38.33   200m:   2:32.71 … » (temps cumulé, puis temps du tour ; certains absents)
+    if (/^\d{2,4}m:/.test(c[0])) {
+      const total = header.distance;
+      if (last && total && !relay) {
+        const step = last.splitStep ?? 50;
+        const splits = last.splits ? [...last.splits] : [];
+        let at: number | undefined;
+        for (const tok of c.join(' ').split(/\s+/)) {
+          const m = /^(\d{2,4})m:$/.exec(tok);
+          if (m) {
+            at = +m[1];
+            continue;
+          }
+          const t = timeCs(tok);
+          if (t == null || at == null) continue;
+          if (at < total && at % step === 0) splits[at / step - 1] ??= t;
+          at = undefined;
+        }
+        if (splits.some((x) => x != null)) {
+          // Relevés tous les 100 m seulement (1500 m) : passages aux 100 m, sans trous
+          const every100 = step === 50 && total % 100 === 0 && splits.every((x, i) => x == null || (i + 1) % 2 === 0);
+          last.splits = every100
+            ? Array.from({ length: total / 100 - 1 }, (_, i) => splits[2 * i + 1])
+            : Array.from({ length: splits.length }, (_, i) => splits[i]);
+          last.splitStep = every100 ? 100 : step;
+        }
+      }
+      continue;
+    }
     // Catégorie écrite en chiffres (« 11 - 12 ans », « 13 ans et plus ») : avant le rang, qui la prendrait pour « 11. »
     if (c.length === 1 && /\bans\b|cat[ée]gorie/i.test(c[0]) && !/\d[.:]\d{2}/.test(c[0])) {
       toCategory(c[0]);
@@ -211,6 +302,8 @@ export function parseResultSheet(text: string): EventSheet {
     let points: number | undefined;
     let entryCs: number | undefined;
     let skipEntry = entryFirst;
+    /** Temps imprimés après le temps final (et les points) : les passages. */
+    const laps: number[] = [];
     for (const part of after) {
       const t = timeCs(part);
       // Temps d'engagement (ou « NT ») d'abord : le temps réalisé est le suivant
@@ -229,15 +322,36 @@ export function parseResultSheet(text: string): EventSheet {
         if (s.time != null) time = s.time;
         continue;
       }
-      if (time != null && points == null && /^\d{1,4}$/.test(part)) {
+      if (time != null && points == null && !laps.length && /^\d{1,4}$/.test(part)) {
         points = Number(part);
-        break;
+        continue;
+      }
+      // Passages : une colonne chacun, ou plusieurs dans la même (« 1:00.28 1:00.82 »)
+      const ts = time != null ? part.split(/\s+/).map(timeCs) : [];
+      if (ts.length && ts.every((x) => x != null)) {
+        laps.push(...(ts as number[]));
+        continue;
       }
       if (time != null) break;
     }
     // Nationalité collée au club (« PERRON BEL ») ; seule dans sa colonne, elle n'a pas été prise
     if (country && club) club = club.replace(/\s+[A-Z]{3}$/, '') || club;
-    cur.rows.push({ place, status, name: rest.slice(0, yi).join(' '), yy: rest[yi] || undefined, club, timeCs: status === 'OK' ? time : undefined, points, ...(entryCs != null ? { entryCs } : {}) });
+    const row: SheetRow = {
+      place,
+      status,
+      name: rest.slice(0, yi).join(' '),
+      yy: rest[yi] || undefined,
+      club,
+      timeCs: status === 'OK' ? time : undefined,
+      points,
+      ...(entryCs != null ? { entryCs } : {}),
+      // Temps d'un disqualifié, sauf invraisemblable (course non terminée : c'est un passage)
+      ...(status !== 'OK' && time != null && (!header.distance || time >= header.distance * 42) ? { swumCs: time } : {}),
+      ...(relay ? {} : splitsOf(laps, time, header.distance)),
+    };
+    cur.rows.push(row);
+    last = row;
+    reasonOpen = false;
   }
   return { header, title: titleOf(text), heats: [], results: groups.filter((g) => g.rows.length) };
 }

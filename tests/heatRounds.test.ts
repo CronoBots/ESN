@@ -37,3 +37,34 @@ describe('séries et finales d’une même épreuve', () => {
     expect(s.results[0].rows.map((r) => r.place)).toEqual([1, 2]);
   });
 });
+
+describe('classement LENEX par catégorie d’âge officielle', () => {
+  const tim = (p: Partial<LenexSwim>) => swim({ eventNo: 12, distance: 200, stroke: 'FLY', round: 'TIM', ...p });
+  const m: LenexMeet = {
+    meet: { name: 'Championnats fictifs', course: 'SCM', startDate: '2026-12-05' },
+    athletes: [
+      { firstName: 'Hugo', lastName: 'Fictif', birthYear: 2014, swims: [tim({ timeCs: 16041, entryCs: 16235, place: 1, ageGroup: '12 ans', ageMin: 12, splits: [3612, 7700, 12100] })] },
+      { firstName: 'Léo', lastName: 'Exemple', birthYear: 2014, swims: [tim({ status: 'DSQ', timeCs: 15773, comment: 'Départ anticipé', ageGroup: '12 ans', ageMin: 12 })] },
+      { firstName: 'Noé', lastName: 'Martin', birthYear: 2015, swims: [tim({ timeCs: 16500, place: 1, ageGroup: '11 ans', ageMin: 11 })] },
+      { firstName: 'Tom', lastName: 'Petit', birthYear: 2014, swims: [tim({ timeCs: 16800, place: 2, ageGroup: '12 ans', ageMin: 12 })] },
+    ],
+  };
+
+  it('une catégorie par âge (dans l’ordre des âges), places officielles, disqualifié avec son temps et son motif', () => {
+    const s = sheetFromLenex(m, 12)!;
+    expect(s.results.map((g) => [g.category, g.rows.map((r) => [r.name, r.place, r.status])])).toEqual([
+      ['11 ans', [['MARTIN, Noé', 1, 'OK']]],
+      [
+        '12 ans',
+        [
+          ['FICTIF, Hugo', 1, 'OK'],
+          ['PETIT, Tom', 2, 'OK'],
+          ['EXEMPLE, Léo', undefined, 'DSQ'],
+        ],
+      ],
+    ]);
+    const [hugo, , leo] = s.results[1].rows;
+    expect(hugo).toMatchObject({ timeCs: 16041, entryCs: 16235, splits: [3612, 7700, 12100], splitStep: 50 });
+    expect(leo).toMatchObject({ timeCs: undefined, swumCs: 15773, reason: 'Départ anticipé' });
+  });
+});

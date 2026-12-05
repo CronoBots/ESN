@@ -7,11 +7,10 @@ import { medalTable, meetEventLabel } from '../lib/meetOverview';
 import { overallRanking, type EventSheet, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
-import { formatTime } from '../lib/time';
 import { capitalize } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { displayName, fullYear, statusLabel } from './HeatPanel';
+import { RankRow, rowSub } from './HeatPanel';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -246,24 +245,9 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
     return <div className="section-foot center">Pas encore de séries ni de classement publiés pour cette épreuve.</div>;
   const groups = sheet.results;
   const overall = overallRanking(groups);
-  const row = (r: SheetRow, lead: string | number, extra?: string) => {
-    // Relais : l'équipe porte déjà le nom du club (« CLUB 1 »)
-    const club = r.club && !r.name.toUpperCase().startsWith(r.club.toUpperCase()) ? r.club : null;
-    const sub = [club, fullYear(r.yy), extra].filter(Boolean).join(' · ');
-    return (
-      <div className={`row heat-row${isEsn(r.club) ? ' mine' : ''}`}>
-        <span className="lane tnum">{lead}</span>
-        <div className="row-body">
-          <div className="row-title">{displayName(r.name)}</div>
-          {sub && <div className="row-sub">{sub}</div>}
-        </div>
-        <span className="row-end heat-end">
-          <span className="tnum heat-time">{r.timeCs != null && r.status === 'OK' ? formatTime(r.timeCs) : r.status !== 'OK' ? statusLabel(r) : r.entryCs ? formatTime(r.entryCs) : 'NT'}</span>
-          {r.points != null && <span className="heat-pts tnum">{r.points} pts</span>}
-        </span>
-      </div>
-    );
-  };
+  const mine = (r: SheetRow) => isEsn(r.club);
+  // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
+  const medals = ev.round === 'TIM' || ev.round === 'FINAL';
   if (groups.length) {
     return (
       <>
@@ -281,12 +265,20 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
           </div>
         )}
         {view === 'overall' || groups.length === 1 ? (
-          <div className="list">{overall.map((r, i) => <div key={i}>{row(r, r.overall ?? '–', groups.length > 1 ? r.category : undefined)}</div>)}</div>
+          <div className="list">
+            {overall.map((r, i) => (
+              <RankRow key={i} row={r} mine={mine(r)} lead={r.overall ?? '–'} sub={rowSub(r, groups.length > 1 ? r.category : null)} medals={medals && groups.length === 1} />
+            ))}
+          </div>
         ) : (
           groups.map((g, gi) => (
             <div key={gi} className="heat-block">
               <div className="heat-cat">{g.category ?? 'Classement'}</div>
-              <div className="list">{g.rows.map((r, i) => <div key={i}>{row(r, r.place ?? '–')}</div>)}</div>
+              <div className="list">
+                {g.rows.map((r, i) => (
+                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} />
+                ))}
+              </div>
             </div>
           ))
         )}
@@ -302,7 +294,11 @@ function EventSheetBody({ meet, ev, live, settled }: { meet: Meet; ev: MeetEvent
             {h.total ? ` sur ${h.total}` : ''}
             {h.start ? ` · ≈ ${h.start}` : ''}
           </div>
-          <div className="list">{h.rows.map((r, i) => <div key={i}>{row(r, r.lane ?? '–')}</div>)}</div>
+          <div className="list">
+            {h.rows.map((r, i) => (
+              <RankRow key={i} row={r} mine={mine(r)} lead={r.lane ?? '–'} sub={rowSub(r)} />
+            ))}
+          </div>
         </div>
       ))}
     </>

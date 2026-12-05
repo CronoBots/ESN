@@ -92,6 +92,18 @@ export interface LenexSwim {
   lane?: number;
   /** Raison de la disqualification */
   comment?: string;
+  /** Catégorie d'âge du classement officiel de la course (la plus étroite), et son âge minimal pour l'ordre. */
+  ageGroup?: string;
+  ageMin?: number;
+}
+
+/** Nom d'une catégorie d'âge LENEX : son nom s'il est donné, sinon « 12 ans », « 11 - 12 ans », « 13 ans et plus ». */
+function ageGroupLabel(min: number, max: number, name?: string): string {
+  if (name?.trim()) return name.trim();
+  if (min < 0 && max < 0) return 'Toutes catégories';
+  if (max < 0) return `${min} ans et plus`;
+  if (min < 0) return `${max} ans et moins`;
+  return min === max ? `${min} ans` : `${min} - ${max} ans`;
 }
 
 export interface LenexAthlete {
@@ -166,7 +178,7 @@ export function parseLenex(xml: string): LenexMeet | null {
   }
   const events = new Map<string, Ev>();
   const heats = new Map<string, number>();
-  const places = new Map<string, { place: number; width: number }>();
+  const places = new Map<string, { place: number; width: number; group: string; min: number }>();
   const dates: string[] = [];
   const allEvents: MeetEvent[] = [];
   const podium: { resultid: string; place: 1 | 2 | 3 }[] = [];
@@ -227,7 +239,7 @@ export function parseLenex(xml: string): LenexMeet | null {
         for (const r of walk(ag, 'RANKING')) {
           if (!r.attrs.resultid || !r.attrs.place || +r.attrs.place < 1) continue;
           const prev = places.get(r.attrs.resultid);
-          if (!prev || width < prev.width) places.set(r.attrs.resultid, { place: +r.attrs.place, width });
+          if (!prev || width < prev.width) places.set(r.attrs.resultid, { place: +r.attrs.place, width, group: ageGroupLabel(min, max, ag.attrs.name), min });
         }
       }
     }
@@ -294,6 +306,7 @@ export function parseLenex(xml: string): LenexMeet | null {
           heat: r.attrs.heatid ? heats.get(r.attrs.heatid) : undefined,
           lane: r.attrs.lane ? +r.attrs.lane : undefined,
           comment: r.attrs.comment || undefined,
+          ...(places.has(r.attrs.resultid) && !ev.swimOff ? { ageGroup: places.get(r.attrs.resultid)!.group, ageMin: places.get(r.attrs.resultid)!.min } : {}),
         });
       }
       if (!swims.length) continue;

@@ -281,12 +281,23 @@ async function loadMeetDocs(id: string, fresh: boolean): Promise<(MeetDocs & { v
   return parseMeetDocs(await res.text());
 }
 
+/** Page de la compétition gardée une minute : ouvrir plusieurs épreuves du programme ne la relit pas à chaque fois. */
+const docsMemo = new Map<string, { at: number; p: ReturnType<typeof loadMeetDocs> }>();
+function meetDocs(id: string, fresh: boolean): ReturnType<typeof loadMeetDocs> {
+  const m = docsMemo.get(id);
+  if (m && Date.now() - m.at < 60000) return m.p;
+  const p = loadMeetDocs(id, fresh);
+  docsMemo.set(id, { at: Date.now(), p });
+  p.catch(() => docsMemo.delete(id));
+  return p;
+}
+
 /**
  * Programme d'une compétition sans fichier LENEX, d'après sa page : les épreuves, et celles dont le classement
  * (`results`) ou les séries (`starts`) sont publiés en PDF. null : page illisible ou sans programme.
  */
 export async function loadMeetProgram(id: string, fresh: boolean): Promise<{ events: ProgramEvent[]; results: Set<number>; starts: Set<number> } | null> {
-  const docs = await loadMeetDocs(id, fresh);
+  const docs = await meetDocs(id, fresh);
   if (!docs?.program?.length) return null;
   return { events: docs.program, results: new Set(docs.results.keys()), starts: new Set(docs.starts.keys()) };
 }
@@ -507,7 +518,7 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
   const rounds = new Set(l.athletes.flatMap((a) => a.swims.filter((s) => s.eventNo === eventNo).map((s) => s.round)));
   const want: Round | undefined =
     round && rounds.has(round) ? round : (['HEAT', 'TIM', 'SEMI', 'FINAL'] as Round[]).find((r) => rounds.has(r));
-  const rows: (SheetRow & { heat?: number })[] = [];
+  const rows: (SheetRow & { heat?: number; group?: string; groupMin?: number; official?: number })[] = [];
   let ref: LenexMeet['athletes'][number]['swims'][number] | undefined;
   for (const a of l.athletes) {
     for (const s of a.swims) {
@@ -522,7 +533,13 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
         club: a.club,
         entryCs: s.entryCs,
         timeCs: s.status === 'OK' ? s.timeCs : undefined,
+        ...(s.status !== 'OK' && s.timeCs != null ? { swumCs: s.timeCs } : {}),
+        ...(s.status === 'DSQ' && s.comment ? { reason: s.comment } : {}),
+        ...(s.splits?.length ? { splits: s.splits, splitStep: s.distance === 50 ? 25 : 50 } : {}),
         points: s.points,
+        group: s.ageGroup,
+        groupMin: s.ageMin,
+        official: s.place,
       });
     }
   }
@@ -531,14 +548,30 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
     .sort((a, b) => a - b)
     .map((heat, _i, all) => ({ heat, total: all.length, rows: rows.filter((r) => (r.heat ?? 1) === heat).sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0)) }));
   const done = rows.filter((r) => r.timeCs != null || r.status !== 'OK');
-  const ranked = done
-    .slice()
-    .sort((a, b) => (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity))
-    .map((r, _i, arr) => ({ ...r, place: r.timeCs != null ? arr.findIndex((x) => x.timeCs === r.timeCs) + 1 : undefined }));
+  const byTime = (a: SheetRow, b: SheetRow) => (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity);
+  let results: EventSheet['results'];
+  if (done.some((r) => r.group)) {
+    // Classement officiel de chaque catégorie d'âge (places du fichier), catégories dans l'ordre des âges
+    const groups = [...new Set(done.map((r) => r.group ?? 'Autres'))];
+    const minOf = (g: string) => done.find((r) => (r.group ?? 'Autres') === g)?.groupMin ?? 999;
+    groups.sort((a, b) => minOf(a) - minOf(b));
+    results = groups.map((g) => {
+      const inG = done.filter((r) => (r.group ?? 'Autres') === g);
+      const placed = inG.filter((r) => r.official != null).sort((a, b) => a.official! - b.official! || byTime(a, b));
+      const rest = inG.filter((r) => r.official == null).sort(byTime);
+      return { category: g, rows: [...placed, ...rest].map(({ group: _g, groupMin: _m, official, heat: _h, ...r }) => ({ ...r, place: official })) };
+    });
+  } else {
+    const ranked = done
+      .slice()
+      .sort(byTime)
+      .map((r, _i, arr) => ({ ...r, place: r.timeCs != null ? arr.findIndex((x) => x.timeCs === r.timeCs) + 1 : undefined }));
+    results = ranked.length ? [{ category: 'Tous âges', rows: ranked }] : [];
+  }
   const sheet: EventSheet = {
     header: { round: ref.round, eventNo, distance: ref.distance, stroke: ref.stroke, date: ref.date, startTime: ref.startTime },
     heats,
-    results: ranked.length ? [{ category: 'Tous âges', rows: ranked }] : [],
+    results,
   };
   return estimateHeatStarts(sheet, ref.distance);
 }
@@ -573,7 +606,7 @@ async function readEventSheet(liveId: string, eventNo: number, live: boolean, se
   const l = await fetchLiveResults(liveId, live, settled).catch(() => null);
   const fromLenex = l ? sheetFromLenex(l, eventNo, round) : null;
   if (fromLenex) return fromLenex;
-  const docs = await loadMeetDocs(liveId, live);
+  const docs = await meetDocs(liveId, live);
   if (!docs) return null;
   const startFile = docs.starts.get(eventNo);
   const resultFile = docs.results.get(eventNo);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overallRanking, parseResultSheet } from '../src/lib/heatSheet';
+import { overallRanking, parseResultSheet, splitLine, splitsOf } from '../src/lib/heatSheet';
 
 /*
  * Listes de résultats de Splash Meet Manager à colonnes anglaises (championnats francophones) : temps
@@ -112,5 +112,54 @@ describe('liste résultats à colonnes anglaises', () => {
         ],
       ],
     ]);
+  });
+
+  it('passages au tour (somme = temps final), plusieurs dans une colonne ; disqualifié : temps nagé et motif sur deux lignes', () => {
+    const t = [
+      'Epreuve 23   Filles, 200m Brasse   13 - 14 ans',
+      'Q   PLNAME   YB   CLUB   COUNTR   I-TIME   S-TIME   WA   50m   100m   150m   200m',
+      '13 ans',
+      '1. FICTIF, Zoé   13   CLUBA   BEL   2:49.22   2:45.72   38.39   41.88   42.77   42.68',
+      '2. EXEMPLE, Ana   13   CLUBB   BEL   NT   2:52.94   312   40.00   43.00 45.00   44.94',
+      'disq.MARTIN, Lou   13   CLUBC   BEL   2:50.00   2:44.04   37.11   41.39   47.84   37.70',
+      'SW 7.6 - /A l’arrivée ou au virage n’a pas touché le mur des 2 mains simultanément ou mains',
+      'superposées.',
+      'disq.PETIT, Inès   13   CLUBA   BEL   3:01.09   39.83   46.43',
+      'SW 10.2 - N’a pas couvert la totalité de la distance de l’épreuve',
+    ].join('\n');
+    const [zoe, ana, lou, ines] = parseResultSheet(t).results[0].rows;
+    expect(zoe).toMatchObject({ timeCs: 16572, splits: [3839, 8027, 12304], splitStep: 50 });
+    expect(ana).toMatchObject({ timeCs: 17294, points: 312, splits: [4000, 8300, 12800] });
+    expect(lou).toMatchObject({ status: 'DSQ', timeCs: undefined, swumCs: 16404, entryCs: 17000 });
+    expect(lou.reason).toBe('A l’arrivée ou au virage n’a pas touché le mur des 2 mains simultanément ou mains superposées.');
+    // Course non terminée : le passage n'est pas pris pour son temps
+    expect(ines).toMatchObject({ status: 'DSQ', reason: 'N’a pas couvert la totalité de la distance de l’épreuve' });
+    expect(ines.swumCs).toBeUndefined();
+    expect(splitLine(zoe)).toBe('par 50\u00a0m : 38.39\u00a0· 41.88\u00a0· 42.77\u00a0· 42.68');
+  });
+
+  it('longues distances : passages sur des lignes à part, relevés aux 100 m', () => {
+    const t = [
+      'Epreuve 21   Garçons, 400m Libre   13 - 14 ans',
+      'Q   PL NAME   YB   CLUB   COUN   I-TIME   S-TIME   WA',
+      '13 ans',
+      '1. FICTIF, Hugo   13   CLUBA   BEL   5:30.00   5:20.50   370',
+      '50m:   34.63   34.63   150m:   250m:   350m:',
+      '100m:   1:12.96   38.33   200m:   2:32.71   300m:   3:56.00   400m:   5:20.50',
+      '2. EXEMPLE, Léo   13   CLUBB   BEL   5:40.00   5:35.00   330',
+      '100m:   1:20.00   1:20.00   200m:   2:45.00   300m:   4:10.00   400m:   5:35.00',
+    ].join('\n');
+    const [hugo, leo] = parseResultSheet(t).results[0].rows;
+    expect(hugo).toMatchObject({ splits: [3463, 7296, undefined, 15271, undefined, 23600], splitStep: 50 });
+    expect(leo).toMatchObject({ splits: [8000, 16500, 25000], splitStep: 100 });
+    expect(splitLine(hugo)).toBe('50\u00a0m 34.63\u00a0· 100\u00a0m 1:12.96\u00a0· 200\u00a0m 2:32.71\u00a0· 300\u00a0m 3:56.00');
+    expect(splitLine(leo)).toBe('par 100\u00a0m : 1:20.00\u00a0· 1:25.00\u00a0· 1:25.00\u00a0· 1:25.00');
+  });
+
+  it('passages cumulés, ou qui ne collent pas au temps final', () => {
+    expect(splitsOf([3000, 6200], 6200, 100)).toEqual({ splits: [3000], splitStep: 50 });
+    expect(splitsOf([3000, 3200], 6200, 100)).toEqual({ splits: [3000], splitStep: 50 });
+    expect(splitsOf([3000, 3500], 6200, 100)).toEqual({});
+    expect(splitsOf([1500, 1600, 1700], 4800, 100)).toEqual({});
   });
 });
