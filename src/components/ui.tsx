@@ -458,11 +458,12 @@ export function Avatar({
   );
 }
 
-export function StrokeTag({ stroke, distance, size = 40 }: { stroke: Stroke; distance?: number; size?: number }) {
+/** Pastille de la nage ; `outline` : course à venir (contour seulement, la pastille pleine = course nagée). */
+export function StrokeTag({ stroke, distance, size = 40, outline }: { stroke: Stroke; distance?: number; size?: number; outline?: boolean }) {
   const info = STROKE_BY_ID[stroke];
   return (
     <span
-      className="stroke-tag"
+      className={outline ? 'stroke-tag outline' : 'stroke-tag'}
       style={
         { '--tag-color': `var(${info.colorVar}-tag)`, width: size, height: size, fontSize: size < 36 ? 10 : 12 } as CSSProperties
       }

@@ -7,7 +7,9 @@ import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './len
 import { computePbFlags } from './stats';
 import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
 import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader } from './resultSheet';
-import { estimateHeatStarts, parseResultSheet, parseStartSheet, scheduleEvents, splitName, type EventSheet, type MeetSession, type SheetRow } from './heatSheet';
+import { estimateHeatStarts, parseMeetSchedule, parseResultSheet, parseStartSheet, scheduleEvents, splitName, type EventSheet, type MeetSession, type SheetRow } from './heatSheet';
+
+export { parseMeetSchedule };
 
 /** Nageur du club repéré dans une compétition. */
 export interface ClubCandidate {
@@ -349,35 +351,6 @@ export function parseMeetDocs(html: string): MeetDocs {
   return docs;
 }
 
-/**
- * Sessions de la page d'une compétition (Splash Meet Manager) : « 3 - dimanche 6 décembre 2026 - 06/12/2026 -
- * 8:30 », puis une rangée par épreuve (« 32. | Garçons | 100m Libre | … »), avec son heure si l'organisateur
- * la donne. Les feuilles des épreuves ne portent souvent que le jour : c'est d'ici que vient l'heure.
- */
-export function parseMeetSchedule(html: string): MeetSession[] {
-  const out: MeetSession[] = [];
-  const seen = new Set<number>();
-  let cur: MeetSession | null = null;
-  for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
-    const row = m[1];
-    if (/class="title1"/.test(row)) {
-      const s = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(strip(row));
-      const date = s && +s[4] < 24 && +s[5] < 60 ? makeISO(+s[3], +s[2], +s[1]) : null;
-      cur = date ? { date, start: `${s![4].padStart(2, '0')}:${s![5]}`, events: [] } : null;
-      if (cur) out.push(cur);
-      continue;
-    }
-    if (!cur) continue;
-    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => strip(c[1]));
-    const no = /^(\d{1,3})\.$/.exec(cells[0] ?? '');
-    if (!no || seen.has(+no[1])) continue;
-    seen.add(+no[1]);
-    const d = /(?:\b(\d)\s*x\s*)?(\d{2,4})\s?m\b/i.exec(cells.slice(1).join(' '));
-    const time = cells.map((c) => /^(\d{1,2})[:h.](\d{2})$/.exec(c)).find((x) => x && +x[1] < 24 && +x[2] < 60);
-    cur.events.push({ no: +no[1], ...(d ? { distance: Number(d[1] ?? 1) * Number(d[2]) } : {}), ...(time ? { time: `${time[1].padStart(2, '0')}:${time[2]}` } : {}) });
-  }
-  return out.filter((s) => s.events.length);
-}
 
 /** Texte des feuilles déjà lues : une feuille inchangée (même version publiée) n'est pas relue. */
 const pdfMemo = new Map<string, { tag: string; text: string }>();

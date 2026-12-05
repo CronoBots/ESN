@@ -21,12 +21,12 @@ import { CLUB } from '../src/club';
 import { decryptHistory, decryptRoster, keepClubRaces, type RosterMember } from '../src/lib/roster';
 import { parseSwimrankings } from '../src/lib/swimrankings';
 import { parseLenex, unzipFirst } from '../src/lib/lenex';
-import { findSwimmerEntry, findSwimmerResult, parseSheetHeader } from '../src/lib/resultSheet';
+import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, type SheetHeader } from '../src/lib/resultSheet';
 import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
-import { eventLabel } from '../src/lib/events';
-import { formatTime } from '../src/lib/time';
-import { formatShortWeekday } from '../src/lib/dates';
+import { estimateHeatStarts, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
+import { livePlan, pageUpdatedAt, toMinutes, type DayTime, type MeetProgress } from '../src/lib/liveProgress';
+import { entryLine, isPb, medalOf, resultMessage, resultsMessage, soonMessage, type NotifyEntry } from '../src/lib/notifyText';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 // @ts-expect-error script Node sans types
 import { activeEvents, eventKey, withLinks } from './mirror-live.mjs';
@@ -36,7 +36,21 @@ const TOKEN = process.env.ESN_PUSH_TOKEN ?? '';
 const DRY = process.env.NOTIFY_DRY === '1';
 const UA = 'ESN-Competition/1.0 (application du club, notifications des résultats)';
 const CACHE = '.notify-cache';
-const today = process.env.NOTIFY_TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
+/** Jour et minute du jour, heure belge. */
+function brussels(ms: number): DayTime {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ms))
+      .map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+const today = process.env.NOTIFY_TODAY || brussels(Date.now()).date;
+/** Heure belge actuelle, en minutes (essai : NOTIFY_NOW « 11:20 »). */
+const nowMinutes = process.env.NOTIFY_NOW ? toMinutes(process.env.NOTIFY_NOW) : brussels(Date.now()).minutes;
+const MIN = 60000;
+/** Rappel « bientôt dans l'eau » : au plus tôt 25 minutes avant l'heure estimée de la série. */
+const SOON_MIN = 25;
 
 /** Un résultat officiel d'un nageur du club. */
 interface Result {
@@ -53,6 +67,7 @@ interface Result {
   status: 'OK' | 'DSQ' | 'DNS' | 'DNF';
   timeCs?: number;
   place?: number;
+  entryCs?: number;
 }
 
 async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -68,21 +83,33 @@ async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
 
 const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 
-/** Téléchargement avec cache sur disque (requête conditionnelle : une feuille inchangée n'est pas relue). */
-async function cached(url: string, parse: (buf: ArrayBuffer) => Promise<string>): Promise<string | null> {
+/**
+ * Téléchargement avec cache sur disque (requête conditionnelle : une feuille inchangée n'est pas relue).
+ * `maxAge` : une copie plus récente est reprise sans rien demander au site (moins de requêtes). `first` :
+ * première lecture de ce fichier (publication d'une feuille de résultats, à 2 minutes près).
+ */
+async function cachedEntry(url: string, parse: (buf: ArrayBuffer) => Promise<string>, maxAge = 0): Promise<{ text: string; first: number } | null> {
   mkdirSync(CACHE, { recursive: true });
   const file = `${CACHE}/${createHash('sha1').update(url).digest('hex')}.json`;
-  const prev = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { lm?: string; etag?: string; text: string }) : null;
+  const prev = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { lm?: string; etag?: string; text: string; at?: number; first?: number }) : null;
+  const first = prev?.first ?? Date.now();
+  if (prev && maxAge && prev.at && Date.now() - prev.at < maxAge) return { text: prev.text, first };
   const headers: Record<string, string> = { 'User-Agent': UA };
   if (prev?.etag) headers['If-None-Match'] = prev.etag;
   if (prev?.lm) headers['If-Modified-Since'] = prev.lm;
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(30000) });
-  if (res.status === 304 && prev) return prev.text;
+  const save = (text: string) =>
+    writeFileSync(file, JSON.stringify({ lm: res.headers.get('last-modified') ?? prev?.lm, etag: res.headers.get('etag') ?? prev?.etag, text, at: Date.now(), first }));
+  if (res.status === 304 && prev) {
+    save(prev.text);
+    return { text: prev.text, first };
+  }
   if (!res.ok) return null;
   const text = await parse(await res.arrayBuffer());
-  writeFileSync(file, JSON.stringify({ lm: res.headers.get('last-modified') ?? undefined, etag: res.headers.get('etag') ?? undefined, text }));
-  return text;
+  save(text);
+  return { text, first };
 }
+const cached = (url: string, parse: (buf: ArrayBuffer) => Promise<string>, maxAge = 0) => cachedEntry(url, parse, maxAge).then((e) => e?.text ?? null);
 
 async function pdfText(buf: ArrayBuffer): Promise<string> {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), verbosity: 0 }).promise;
@@ -105,11 +132,16 @@ interface Entry {
   startTime?: string;
   heat?: number;
   lane?: number;
+  entryCs?: number;
 }
 
 interface MeetRead {
   results: Result[];
   entries: Entry[];
+  /** Avancement de la session en cours (feuilles PDF avec sessions). */
+  progress?: MeetProgress;
+  /** Page de l'application ouverte en touchant la notification. */
+  url: string;
 }
 
 /** Compétition de live.swimrankings.net : fichier LENEX (résultats et programme), sinon ses feuilles PDF. */
@@ -119,8 +151,9 @@ async function liveMeet(liveId: string, members: RosterMember[]): Promise<MeetRe
     return b.length > 4 && b[0] === 0x50 && b[1] === 0x4b ? unzipFirst(buf) : '';
   }).catch(() => null);
   const l = xml ? parseLenex(xml) : null;
-  if (!l) return pdfMeet(`https://live.swimrankings.net/${liveId}/`, `live:${liveId}`, members, '');
-  const out: MeetRead = { results: [], entries: [] };
+  const url = `./#/live/${liveId}`;
+  if (!l) return { ...(await pdfMeet(`https://live.swimrankings.net/${liveId}/`, `live:${liveId}`, members, '')), url };
+  const out: MeetRead = { results: [], entries: [], url };
   for (const a of l.athletes) {
     if (!CLUB.member.test((a.club ?? '').trim())) continue;
     const m = members.find((x) => sameSwimmer(a, x)) ?? members.find((x) => closeSwimmer(a, x));
@@ -130,60 +163,95 @@ async function liveMeet(liveId: string, members: RosterMember[]): Promise<MeetRe
     for (const s of a.swims) {
       const date = s.date ?? l.meet.startDate;
       if (s.status === 'OK' && s.timeCs == null) {
-        out.entries.push({ ...base, eventNo: s.eventNo, distance: s.distance, stroke: s.stroke, round: s.round, date, startTime: s.startTime, heat: s.heat, lane: s.lane });
+        out.entries.push({ ...base, eventNo: s.eventNo, distance: s.distance, stroke: s.stroke, round: s.round, date, startTime: s.startTime, heat: s.heat, lane: s.lane, entryCs: s.entryCs });
         continue;
       }
-      out.results.push({ ...base, eventNo: s.eventNo, distance: s.distance, stroke: s.stroke, course: s.course, round: s.round, date, status: s.status, timeCs: s.timeCs, place: s.place });
+      out.results.push({ ...base, eventNo: s.eventNo, distance: s.distance, stroke: s.stroke, course: s.course, round: s.round, date, status: s.status, timeCs: s.timeCs, place: s.place, entryCs: s.entryCs });
     }
   }
   return out;
 }
 
-/** Feuilles PDF d'une compétition (Splash Meet Manager) : résultats publiés, et programme des épreuves pas encore nagées. */
+/**
+ * Feuilles PDF d'une compétition (Splash Meet Manager) : résultats publiés, programme des épreuves pas encore
+ * nagées, et horaire : sessions de la page (jour, heure de début, ordre des épreuves) et durée des séries,
+ * recalé sur la dernière épreuve aux résultats publiés (retard ou avance de la piscine).
+ */
 async function pdfMeet(base: string, meetKey: string, members: RosterMember[], meetName: string): Promise<MeetRead> {
   const page = await fetch(base, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) }).then((r) => (r.ok ? r.text() : ''));
   const sheets = (kind: string) => new Map([...page.matchAll(new RegExp(`href="(${kind}_(\\d+)\\.pdf)"`, 'g'))].map((m) => [Number(m[2]), m[1]]));
   const resultFiles = sheets('ResultList');
   const startFiles = sheets('StartList');
   const name = (/<title>([^<]*)<\/title>/i.exec(page)?.[1] ?? meetName).replace(/\s*-\s*SPLASH Meet Manager.*$/i, '').trim() || meetName;
-  const out: MeetRead = { results: [], entries: [] };
-  const read = async (f: string) => {
-    const text = await cached(base + f, pdfText).catch(() => null);
-    return text ? { text, h: parseSheetHeader([text]) } : null;
-  };
-  for (const f of resultFiles.values()) {
-    const sheet = await read(f);
-    if (!sheet?.h.distance || !sheet.h.stroke) continue;
-    const { text, h } = sheet;
+  const out: MeetRead = { results: [], entries: [], url: './#/meets?vue=mine' };
+  // Listes des séries de toutes les épreuves (programme, temps d'engagement, durée des épreuves). Une liste
+  // d'une épreuve terminée ne change plus : reprise du cache pendant 6 heures ; les autres, 10 minutes.
+  const starts = new Map<number, { text: string; h: SheetHeader }>();
+  const unreadable = new Set<number>();
+  for (const [no, f] of startFiles) {
+    const e = await cachedEntry(base + f, pdfText, resultFiles.has(no) ? 360 * MIN : 10 * MIN).catch(() => null);
+    if (e) starts.set(no, { text: e.text, h: parseSheetHeader([e.text]) });
+    else unreadable.add(no);
+  }
+  // Résultats : une feuille publiée est relue au plus toutes les 20 minutes (corrections)
+  const finished = new Map<number, { text: string; h: SheetHeader; first: number }>();
+  for (const [no, f] of resultFiles) {
+    const e = await cachedEntry(base + f, pdfText, 20 * MIN).catch(() => null);
+    if (e) finished.set(no, { text: e.text, h: parseSheetHeader([e.text]), first: e.first });
+  }
+
+  // Horaire : sessions de la page (l'heure imprimée sur une liste des séries fait foi pour son épreuve)
+  const schedule = parseMeetSchedule(page).map((s) => ({
+    ...s,
+    events: s.events.map((e) => (e.time || !starts.get(e.no)?.h.startTime ? e : { ...e, time: starts.get(e.no)!.h.startTime })),
+  }));
+  // Fin de la dernière épreuve terminée aujourd'hui : première lecture de ses résultats, ou mise à jour de la page si elle est antérieure
+  const lastDone = [...schedule]
+    .reverse()
+    .filter((x) => x.date === today)
+    .map((x) => x.events.filter((e) => resultFiles.has(e.no)).pop()?.no)
+    .find((no) => no != null);
+  const seen = lastDone != null && finished.get(lastDone) ? brussels(finished.get(lastDone)!.first) : null;
+  const updated = pageUpdatedAt(page);
+  const doneAt = [seen, updated].filter((x): x is DayTime => x?.date === today).sort((a, b) => a.minutes - b.minutes)[0] ?? null;
+  const plan = schedule.length
+    ? livePlan(schedule, new Map([...starts].map(([no, x]) => [no, x.text])), (no) => resultFiles.has(no), (no) => unreadable.has(no), doneAt)
+    : null;
+  out.progress = plan?.progress;
+
+  for (const [no, { text, h }] of finished) {
+    if (!h.distance || !h.stroke) continue;
     const flat = normName(text);
     for (const m of members) {
       if ((h.gender && h.gender !== m.gender) || !flat.includes(normName(m.lastName))) continue;
       const r = findSwimmerResult([text], m, h, CLUB.match);
       if (!r || (r.status === 'OK' && r.timeCs == null)) continue;
+      const start = starts.get(no);
       out.results.push({
         meetKey,
         meetName: name,
         member: m,
         key: await swimmerKey(m),
-        eventNo: h.eventNo,
-        distance: h.distance!,
-        stroke: h.stroke!,
+        eventNo: h.eventNo ?? no,
+        distance: h.distance,
+        stroke: h.stroke,
         course: r.course ?? 'SCM',
         round: h.round,
-        date: h.date ?? today,
+        date: h.date ?? plan?.events.get(h.eventNo ?? no)?.date ?? today,
         status: r.status,
         timeCs: r.timeCs,
         place: r.place,
+        entryCs: start ? findSwimmerEntry(start.text, m, CLUB.match)?.entryCs : undefined,
       });
     }
   }
-  // Programme : listes de départ des épreuves sans résultat
-  for (const [no, f] of startFiles) {
-    if (resultFiles.has(no)) continue;
-    const sheet = await read(f);
-    if (!sheet?.h.distance || !sheet.h.stroke) continue;
-    const { text, h } = sheet;
+  // Programme : listes de départ des épreuves sans résultat, heure de passage de la série (horaire recalé)
+  for (const [no, { text, h }] of starts) {
+    if (resultFiles.has(no) || !h.distance || !h.stroke) continue;
     const flat = normName(text);
+    const slot = plan?.events.get(h.eventNo ?? no);
+    const eventStart = slot?.time ?? h.startTime;
+    const heats = eventStart ? estimateHeatStarts({ ...parseStartSheet(text), header: { ...h, startTime: eventStart } }, h.distance).heats : [];
     for (const m of members) {
       if ((h.gender && h.gender !== m.gender) || !flat.includes(normName(m.lastName))) continue;
       const e = findSwimmerEntry(text, m, CLUB.match);
@@ -194,13 +262,14 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
         member: m,
         key: await swimmerKey(m),
         eventNo: h.eventNo ?? no,
-        distance: h.distance!,
-        stroke: h.stroke!,
+        distance: h.distance,
+        stroke: h.stroke,
         round: h.round,
-        date: h.date ?? today,
-        startTime: h.startTime,
+        date: h.date ?? slot?.date ?? today,
+        startTime: heats.find((x) => x.heat === e.heat)?.start ?? eventStart,
         heat: e.heat,
         lane: e.lane,
+        entryCs: e.entryCs,
       });
     }
   }
@@ -228,18 +297,6 @@ function bestTimes(history: { athletes: { lastName: string; firstName: string; b
   };
 }
 
-const place = (p: number) => `${p}${p === 1 ? 're' : 'e'}`;
-
-function line(r: Result, prevBest: number | undefined): string {
-  const ev = eventLabel(r.distance, r.stroke);
-  if (r.status !== 'OK') return `${ev} · ${r.status === 'DSQ' ? 'disqualification' : r.status === 'DNS' ? 'forfait' : 'abandon'}`;
-  const bits = [ev, formatTime(r.timeCs!)];
-  if (r.place) bits.push(r.round === 'HEAT' || r.round === 'SEMI' ? `${place(r.place)} des séries` : place(r.place));
-  if (prevBest == null) bits.push('1er temps');
-  else if (r.timeCs! < prevBest) bits.push(`record perso −${formatTime(prevBest - r.timeCs!)}`);
-  return bits.join(' · ');
-}
-
 type Kind = 'results' | 'pb' | 'entries';
 interface Sub {
   endpoint: string;
@@ -256,18 +313,7 @@ interface Message {
   title: string;
   body: string;
   tag: string;
-}
-
-const dayLabel = (iso: string) => `${formatShortWeekday(iso)} ${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
-
-function entryLine(e: Entry): string {
-  return [
-    `${dayLabel(e.date)}${e.startTime ? ` ${e.startTime}` : ''}`,
-    eventLabel(e.distance, e.stroke) + (e.round === 'FINAL' ? ' (finale)' : e.round === 'SEMI' ? ' (demi-finale)' : ''),
-    e.heat ? `série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  url: string;
 }
 
 async function main() {
@@ -295,11 +341,14 @@ async function main() {
   const roster = await decryptRoster(json('public/data/club-roster.json'), CLUB.accessKey);
   const members = roster.members.filter((m) => !m.former);
   const read: MeetRead[] = [];
-  for (const id of liveIds) read.push(await liveMeet(id, members).catch((e) => (console.warn(`Compétition ${id} : ${e.message}`), { results: [], entries: [] })));
+  for (const id of liveIds) read.push(await liveMeet(id, members).catch((e) => (console.warn(`Compétition ${id} : ${e.message}`), { results: [], entries: [], url: './#/' })));
   for (const e of mirrored)
-    read.push(await pdfMeet(e.live.replace(/index\.html?$/i, ''), `ext:${e.live}`, members, e.name).catch((err) => (console.warn(`${e.live} : ${err.message}`), { results: [], entries: [] })));
+    read.push(await pdfMeet(e.live.replace(/index\.html?$/i, ''), `ext:${e.live}`, members, e.name).catch((err) => (console.warn(`${e.live} : ${err.message}`), { results: [], entries: [], url: './#/' })));
   const results = read.flatMap((x) => x.results).sort((a, b) => (a.date === b.date ? (a.eventNo ?? 0) - (b.eventNo ?? 0) : a.date < b.date ? -1 : 1));
   const entries = read.flatMap((x) => x.entries).filter((e) => e.date >= today);
+  const meetOf = new Map<string, MeetRead>();
+  for (const m of read) for (const x of [...m.results, ...m.entries]) meetOf.set(x.meetKey, m);
+  for (const m of read) if (m.progress) console.log(`Avancement : épreuve ${m.progress.lastDone} terminée, ${m.progress.next != null ? `épreuve ${m.progress.next} ensuite` : 'session finie'}, écart ${m.progress.delayMin} min.`);
   console.log(`Notifications : ${results.length} résultats et ${entries.length} épreuves au programme pour le club (${liveIds.size} compétition(s) signalée(s), ${mirrored.length} livetiming de la fédération).`);
   if (!results.length && !entries.length) return;
 
@@ -309,15 +358,15 @@ async function main() {
   const claim = async (id: string) =>
     DRY || (await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(id).digest('hex') }));
 
-  // Résultats : une seule fois chacun ; ceux des jours précédents sont marqués sans notification
+  // Résultats : une seule fois chacun ; ceux des jours précédents sont marqués sans notification. Chaque
+  // résultat est comparé au meilleur temps d'avant la course (historique du club, puis la compétition).
   const prevBest = results.length ? bestTimes(await decryptHistory(json('public/data/club-history.json'), CLUB.accessKey)) : () => undefined;
-  const fresh: { r: Result; text: string; pb: boolean }[] = [];
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i];
+  const scored = results.map((r, i) => ({ r, best: prevBest(r, results.slice(0, i)) }));
+  const fresh: typeof scored = [];
+  for (const x of scored) {
+    const { r } = x;
     if (!DRY && !wanted.has(r.key)) continue; // personne ne suit ce nageur : rien à envoyer (ni à marquer)
-    const best = prevBest(r, results.slice(0, i));
-    const pb = r.status === 'OK' && r.timeCs != null && best != null && r.timeCs < best;
-    if ((await claim(`${r.meetKey}|${r.key}|${r.eventNo ?? `${r.distance}-${r.stroke}`}|${r.round}`)) && r.date === today) fresh.push({ r, text: line(r, best), pb });
+    if ((await claim(`${r.meetKey}|${r.key}|${r.eventNo ?? `${r.distance}-${r.stroke}`}|${r.round}`)) && r.date === today) fresh.push(x);
   }
   // Programme : chaque épreuve une seule fois (finale comprise, quand le nageur s'y qualifie)
   const newEntries: Entry[] = [];
@@ -325,31 +374,55 @@ async function main() {
     if (!DRY && !wanted.has(e.key)) continue;
     if (await claim(`entry|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) newEntries.push(e);
   }
-  if (!fresh.length && !newEntries.length) {
+  // Rappel avant la course : dès 25 minutes avant l'heure estimée de sa série (horaire recalé sur l'avancement)
+  const soon: Entry[] = [];
+  for (const e of entries) {
+    if ((!DRY && !wanted.has(e.key)) || e.date !== today || !e.startTime) continue;
+    const wait = toMinutes(e.startTime) - nowMinutes;
+    if (wait < -5 || wait > SOON_MIN) continue;
+    if (await claim(`soon|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) soon.push(e);
+  }
+  if (!fresh.length && !newEntries.length && !soon.length) {
     console.log('Notifications : rien de nouveau.');
     return;
   }
 
   const name = (m: Result['member']) => `${m.firstName} ${m.lastName.toUpperCase()}`;
+  const urlOf = (meetKey: string) => meetOf.get(meetKey)?.url ?? './#/';
+  // Course suivante du nageur dans la même compétition (heure estimée, recalée)
+  const order = (e: Entry) => `${e.date} ${e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')}`;
+  // (après cette course : un jour suivant, ou une épreuve de numéro supérieur le même jour)
+  const after = (e: Entry, r: Result) => e.date > r.date || (e.date === r.date && (r.eventNo == null || e.eventNo == null || e.eventNo > r.eventNo));
+  const nextOf = (r: Result): NotifyEntry | undefined =>
+    entries.filter((e) => e.key === r.key && e.meetKey === r.meetKey && after(e, r)).sort((a, b) => order(a).localeCompare(order(b)))[0];
+  // Bilan du jour : toutes ses courses du jour dans cette compétition (déjà notifiées comprises)
+  const dayOf = (r: Result) =>
+    scored.filter((x) => x.r.key === r.key && x.r.meetKey === r.meetKey && x.r.date === r.date).map((x) => ({ pb: isPb(x.r, x.best), medal: !!medalOf(x.r) }));
+  // Même étiquette que le rappel de la même course : le résultat le remplace sur le téléphone
+  const raceTag = (x: { key: string; eventNo?: number; distance: number; round: Round }) => `${x.key}-${x.eventNo ?? x.distance}-${x.round}`;
   const messages: Message[] = [];
   // Résultats, par nageur : un message par résultat, ou un résumé au-delà de 2. Deux versions : tous les
   // résultats, ou seulement les records perso (pour les téléphones qui n'en veulent pas d'autres).
   for (const kind of ['results', 'pb'] as const) {
     const bySwimmer = new Map<string, typeof fresh>();
-    for (const f of fresh) if (kind === 'results' || f.pb) bySwimmer.set(f.r.key, [...(bySwimmer.get(f.r.key) ?? []), f]);
+    for (const f of fresh) if (kind === 'results' || isPb(f.r, f.best)) bySwimmer.set(f.r.key, [...(bySwimmer.get(f.r.key) ?? []), f]);
     for (const [key, list] of bySwimmer) {
-      const title = `🏊 ${name(list[0].r.member)}`;
+      const who = name(list[0].r.member);
+      const pb = list.some((x) => isPb(x.r, x.best));
+      const url = urlOf(list[0].r.meetKey);
       if (list.length <= 2)
-        for (const { r, text, pb } of list) messages.push({ swimmer: key, kind, pb, title, body: `${text}\n${r.meetName}`, tag: `${key}-${r.eventNo ?? r.distance}-${r.round}` });
-      else
-        messages.push({ swimmer: key, kind, pb: list.some((x) => x.pb), title: `${title} · ${list.length} résultats`, body: list.map((x) => x.text).join('\n'), tag: `${key}-lot-${kind}` });
+        for (const { r, best } of list)
+          messages.push({ swimmer: key, kind, pb: isPb(r, best), ...resultMessage(who, r, best, { today, next: nextOf(r), day: dayOf(r) }), tag: raceTag(r), url });
+      else messages.push({ swimmer: key, kind, pb, ...resultsMessage(who, list, { today, next: nextOf(list[list.length - 1].r) }), tag: `${key}-lot-${kind}`, url });
     }
   }
+  // Rappels juste avant une course (type « programme »)
+  for (const e of soon) messages.push({ swimmer: e.key, kind: 'entries', pb: false, ...soonMessage(name(e.member), e, meetOf.get(e.meetKey)?.progress), tag: raceTag(e), url: urlOf(e.meetKey) });
   // Programme, par nageur et par compétition
   const byMeet = new Map<string, Entry[]>();
   for (const e of newEntries) byMeet.set(`${e.key}|${e.meetKey}`, [...(byMeet.get(`${e.key}|${e.meetKey}`) ?? []), e]);
   for (const list of byMeet.values()) {
-    list.sort((a, b) => `${a.date} ${a.startTime ?? ''}`.localeCompare(`${b.date} ${b.startTime ?? ''}`));
+    list.sort((a, b) => order(a).localeCompare(order(b)));
     const finals = list.every((e) => e.round === 'FINAL' || e.round === 'SEMI');
     const lines = list.slice(0, 6).map(entryLine);
     if (list.length > 6) lines.push(`+ ${list.length - 6} autres épreuves`);
@@ -360,10 +433,11 @@ async function main() {
       title: finals ? `🏁 ${name(list[0].member)} en finale` : `📋 ${name(list[0].member)} au programme`,
       body: `${lines.join('\n')}\n${list[0].meetName}`,
       tag: `${list[0].key}-prog-${list[0].eventNo ?? ''}-${list.length}`,
+      url: urlOf(list[0].meetKey),
     });
   }
   if (DRY) {
-    for (const m of messages) console.log(`[essai · ${m.kind}] ${m.title}\n        ${m.body.replace(/\n/g, '\n        ')}`);
+    for (const m of messages) console.log(`[essai · ${m.kind}] ${m.title}\n        ${m.body.replace(/\n/g, '\n        ')}\n        → ${m.url}`);
     return;
   }
 
@@ -379,7 +453,7 @@ async function main() {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag, url: './#/' }),
+          JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag, url: msg.url }),
           { TTL: 6 * 3600, urgency: 'high' },
         );
         sent++;

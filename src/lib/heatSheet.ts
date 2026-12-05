@@ -1,3 +1,4 @@
+import { makeISO } from './dates';
 import { parseSheetHeader, type SheetHeader } from './resultSheet';
 
 /**
@@ -255,6 +256,48 @@ export interface MeetSession {
   start: string;
   /** `distance` : distance totale (relais : 4 × 100 → 400) ; `time` : heure de l'épreuve, si l'organisateur la donne. */
   events: { no: number; distance?: number; time?: string }[];
+}
+
+/** Texte d'un morceau de page HTML (balises retirées, entités courantes décodées). */
+function stripTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Sessions de la page d'une compétition (Splash Meet Manager) : « 3 - dimanche 6 décembre 2026 - 06/12/2026 -
+ * 8:30 », puis une rangée par épreuve (« 32. | Garçons | 100m Libre | … »), avec son heure si l'organisateur
+ * la donne. Les feuilles des épreuves ne portent souvent que le jour : c'est d'ici que vient l'heure.
+ */
+export function parseMeetSchedule(html: string): MeetSession[] {
+  const out: MeetSession[] = [];
+  const seen = new Set<number>();
+  let cur: MeetSession | null = null;
+  for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const row = m[1];
+    if (/class="title1"/.test(row)) {
+      const s = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(stripTags(row));
+      const date = s && +s[4] < 24 && +s[5] < 60 ? makeISO(+s[3], +s[2], +s[1]) : null;
+      cur = date ? { date, start: `${s![4].padStart(2, '0')}:${s![5]}`, events: [] } : null;
+      if (cur) out.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => stripTags(c[1]));
+    const no = /^(\d{1,3})\.$/.exec(cells[0] ?? '');
+    if (!no || seen.has(+no[1])) continue;
+    seen.add(+no[1]);
+    const d = /(?:\b(\d)\s*x\s*)?(\d{2,4})\s?m\b/i.exec(cells.slice(1).join(' '));
+    const time = cells.map((c) => /^(\d{1,2})[:h.](\d{2})$/.exec(c)).find((x) => x && +x[1] < 24 && +x[2] < 60);
+    cur.events.push({ no: +no[1], ...(d ? { distance: Number(d[1] ?? 1) * Number(d[2]) } : {}), ...(time ? { time: `${time[1].padStart(2, '0')}:${time[2]}` } : {}) });
+  }
+  return out.filter((s) => s.events.length);
 }
 
 /**

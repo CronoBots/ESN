@@ -4795,6 +4795,45 @@ button.meet-nav-btn:active {
   cursor: not-allowed;
 }
 
+/* Page d'une compétition : course à venir (pastille en contour, heure de passage, engagement discret) ;
+   course nagée : pastille pleine et temps réalisé en gras. Sa prochaine course est teintée. */
+.stroke-tag.outline {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--tag-color);
+  color: var(--text);
+}
+
+.row.upcoming .row-when {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Sa prochaine course : liseré bleu à gauche et fond à peine teinté (l'appui garde son gris) */
+.row.is-next:not(:active):not(:hover) {
+  background: rgba(35, 87, 208, 0.06);
+}
+
+.row.is-next {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.row .entry-label {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.row.is-next .entry-label {
+  color: var(--accent);
+}
+
+.row .entry-time {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
 /* Programme : temps à viser (limite d'un championnat, record du club de son âge) */
 .row-sub.entry-targets {
   color: var(--text-2);

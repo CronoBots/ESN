@@ -47,7 +47,7 @@ function activeTab(path: string[]): string {
   if (p === 'progress') return (lastTab = 'home');
   if (p === 'club' || p === 'club-weekend' || p === 'club-records' || p === 'rankings') return lastTab === 'records' ? 'records' : (lastTab = 'club');
   if (p === 'swim' || p === 'swimmer' || p === 'club' || p === 'event' || p === 'club-weekend' || p === 'levels' || p === 'championships') return lastTab;
-  if (p === 'meets' || p === 'meet') lastTab = 'meets';
+  if (p === 'meets' || p === 'meet' || p === 'live') lastTab = 'meets';
   else if (p === 'records' || p === 'rankings' || p === 'club-records') lastTab = 'records';
   else if (p === 'progress') lastTab = 'progress';
   else if (p === 'settings' || p === 'about') lastTab = 'settings';
@@ -64,6 +64,8 @@ function Screen({ path }: { path: string[] }) {
       return <Meets />;
     case 'meet':
       return <MeetDetail id={b} key={b} />;
+    case 'live':
+      return <LiveRedirect liveId={b} />;
     case 'records':
       return <Records />;
     case 'rankings':
@@ -96,6 +98,19 @@ function Screen({ path }: { path: string[] }) {
     default:
       return <Home />;
   }
+}
+
+/**
+ * Lien d'une notification du robot (#/live/<id swimrankings>) : page de la compétition si elle est déjà dans
+ * l'application, sinon les compétitions de mes nageurs (elle y arrive avec la mise à jour en arrière-plan).
+ */
+function LiveRedirect({ liveId }: { liveId?: string }) {
+  const meets = useData().meets;
+  useEffect(() => {
+    const meet = liveId ? meets.find((m) => m.liveId === liveId) : undefined;
+    navigate(meet ? `/meet/${meet.id}` : '/meets?vue=mine', { replace: true });
+  }, [liveId, meets]);
+  return null;
 }
 
 export function App() {
