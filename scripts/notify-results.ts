@@ -411,7 +411,7 @@ async function main() {
     entries.filter((e) => e.key === r.key && e.meetKey === r.meetKey && after(e, r)).sort((a, b) => order(a).localeCompare(order(b)))[0];
   // Bilan du jour : toutes ses courses du jour dans cette compétition (déjà notifiées comprises)
   const dayOf = (r: Result) =>
-    scored.filter((x) => x.r.key === r.key && x.r.meetKey === r.meetKey && x.r.date === r.date).map((x) => ({ pb: isPb(x.r, x.best), medal: !!medalOf(x.r) }));
+    scored.filter((x) => x.r.key === r.key && x.r.meetKey === r.meetKey && x.r.date === r.date).map((x) => ({ pb: isPb(x.r, x.best), medal: medalOf(x.r) }));
   // Même étiquette que le rappel de la même course : le résultat le remplace sur le téléphone
   const raceTag = (x: { key: string; eventNo?: number; distance: number; round: Round }) => `${x.key}-${x.eventNo ?? x.distance}-${x.round}`;
   const messages: Message[] = [];
@@ -444,8 +444,9 @@ async function main() {
       swimmer: list[0].key,
       kind: 'entries',
       pb: false,
-      title: finals ? `🏁 ${name(list[0].member)} en finale` : `📋 ${name(list[0].member)} au programme`,
-      body: `${lines.join('\n')}\n${list[0].meetName}`,
+      // Sans emoji : le nom en titre, la nature du message en première ligne
+      title: name(list[0].member),
+      body: `${finals ? 'En finale' : 'Au programme'} · ${list[0].meetName}\n${lines.join('\n')}`,
       tag: `${list[0].key}-prog-${list[0].eventNo ?? ''}-${list.length}`,
       url: urlOf(list[0].meetKey),
     });

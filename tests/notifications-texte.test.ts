@@ -26,29 +26,28 @@ const next: NotifyEntry = { eventNo: 12, distance: 200, stroke: 'FLY', round: 'T
 describe('notification d’un résultat', () => {
   it('plus lent que son record : l’écart et l’ancien record, puis sa course suivante (heure, série, couloir)', () => {
     expect(resultMessage(NAME, r({}), 8578, { today: '2026-12-05', next })).toEqual({
-      title: '🏊 Hugo FICTIF · 100 m Brasse',
-      body: '1:27.37 · 5e place\nÀ 1.59 de son record (1:25.78)\nEnsuite : 200 m Papillon vers 11:43 · série 2, couloir 4',
+      title: 'Hugo FICTIF',
+      body: '100 m Brasse · 1:27.37 · 5e place\nÀ 1.59 de son record (1:25.78)\nEnsuite : 200 m Papillon vers 11:43 · série 2, couloir 4',
     });
   });
 
-  it('record perso et podium : la médaille dans le titre, le gain et l’ancien record', () => {
+  it('record perso : le gain et l’ancien record ; titre sans emoji (le nom seul), quelle que soit la place', () => {
     const m = resultMessage(NAME, r({ place: 3, timeCs: 8510 }), 8578, { today: '2026-12-05', next });
-    expect(m.title).toBe('🥉 Hugo FICTIF · 100 m Brasse');
-    expect(m.body.split('\n').slice(0, 2)).toEqual(['1:25.10 · 3e place', 'Record perso battu de 0.68 (ancien : 1:25.78)']);
-    // Record sans podium : la flamme
-    expect(resultMessage(NAME, r({ timeCs: 8510 }), 8578).title).toBe('🔥 Hugo FICTIF · 100 m Brasse');
-    // Séries : pas de médaille, « 2e des séries »
-    const heats = resultMessage(NAME, r({ round: 'HEAT', place: 2 }), 8578);
-    expect(heats.title.startsWith('🏊')).toBe(true);
-    expect(heats.body.split('\n')[0]).toBe('1:27.37 · 2e des séries');
+    expect(m.title).toBe('Hugo FICTIF');
+    expect(m.body.split('\n').slice(0, 2)).toEqual(['100 m Brasse · 1:25.10 · 3e place', 'Record perso −0.68 (avant : 1:25.78)']);
+    // Séries : « 2e des séries » ; finale : précisée
+    expect(resultMessage(NAME, r({ round: 'HEAT', place: 2 }), 8578).body.split('\n')[0]).toBe('100 m Brasse · 1:27.37 · 2e des séries');
+    expect(resultMessage(NAME, r({ round: 'FINAL', place: 1 }), 8578).body.split('\n')[0]).toBe('100 m Brasse (finale) · 1:27.37 · 1re place');
+    expect(txt.medalOf({ status: 'OK', place: 3, round: 'TIM' })).toBe(true);
+    expect(txt.medalOf({ status: 'OK', place: 2, round: 'HEAT' })).toBe(false);
   });
 
   it('premier temps : comparé au temps d’engagement ; égalité ; disqualification', () => {
-    expect(resultMessage(NAME, r({ entryCs: 9000 }), undefined).body.split('\n')[1]).toBe('Premier temps officiel · engagé en 1:30.00');
+    expect(resultMessage(NAME, r({ entryCs: 9000 }), undefined).body.split('\n')[1]).toBe('Premier temps · engagé en 1:30.00');
     expect(resultMessage(NAME, r({}), undefined).body.split('\n')[1]).toBe('Premier temps sur cette épreuve');
     expect(resultMessage(NAME, r({}), 8737).body.split('\n')[1]).toBe('Égale son record perso (1:27.37)');
     const dq = resultMessage(NAME, r({ status: 'DSQ', timeCs: undefined, place: undefined }), 8578);
-    expect(dq).toEqual({ title: '⚠️ Hugo FICTIF · 100 m Brasse', body: 'Disqualification' });
+    expect(dq).toEqual({ title: 'Hugo FICTIF', body: '100 m Brasse · Disqualification' });
   });
 
   it('dernière course du jour : son bilan, puis sa course du lendemain', () => {
@@ -77,16 +76,16 @@ describe('notification d’un résultat', () => {
       ],
       { today: '2026-12-05' },
     );
-    expect(m.title).toBe('🥈 Hugo FICTIF · 3 résultats · 1 record perso');
-    expect(m.body).toBe('100 m Brasse 1:27.37 · 5e · à 1.59 du record\n200 m Papillon 2:40.00 · 2e · record perso −2.35\n100 m Dos 1:20.89 · 9e · 1er temps');
+    expect(m.title).toBe('Hugo FICTIF');
+    expect(m.body).toBe('3 résultats · 1 record perso\n100 m Brasse 1:27.37 · 5e · à 1.59 du record\n200 m Papillon 2:40.00 · 2e · record perso −2.35\n100 m Dos 1:20.89 · 9e · 1er temps');
   });
 });
 
 describe('rappel avant une course et avancement de la compétition', () => {
   it('épreuve, heure estimée, série, couloir, engagement, puis où en est la piscine', () => {
     expect(soonMessage(NAME, next, { date: '2026-12-05', lastDone: 9, next: 10, delayMin: 12 })).toEqual({
-      title: '⏱ Hugo FICTIF bientôt dans l’eau',
-      body: '200 m Papillon · vers 11:43\nSérie 2, couloir 4 · engagé en 2:42.35\nÉpreuve 12 · en cours : épreuve 10 · 12 min de retard sur l’horaire estimé',
+      title: 'Hugo FICTIF',
+      body: 'Bientôt dans l’eau : 200 m Papillon vers 11:43\nSérie 2, couloir 4 · engagé en 2:42.35\nÉpreuve 12 · en cours : épreuve 10 · 12 min de retard sur l’horaire estimé',
     });
     expect(soonMessage(NAME, next, { date: '2026-12-05', lastDone: 11, next: 12, delayMin: -2 }).body.split('\n')[2]).toBe('Épreuve 12 · c’est l’épreuve suivante · dans les temps');
     // Avancement d'un autre jour : pas de ligne

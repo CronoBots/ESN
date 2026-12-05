@@ -357,7 +357,7 @@ export async function enablePush(swimmers: Swimmer[]): Promise<PushState> {
   const names = followed(swimmers).map((s) => s.firstName);
   const reg = await worker().catch(() => null);
   await reg
-    ?.showNotification('🔔 Notifications activées', {
+    ?.showNotification('Notifications activées', {
       body: names.length ? `Vous recevrez les résultats de ${names.join(', ')} pendant les compétitions.` : 'Suivez des nageurs pour recevoir leurs résultats.',
       icon: './icons/icon-192.png',
       tag: 'esn-activation',
