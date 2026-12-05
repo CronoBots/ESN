@@ -359,6 +359,9 @@ export function MeetDetail({ id }: { id: string }) {
   const renderGroup = ({ swimmer, swims: list }: { swimmer: Swimmer; swims: Swim[] }) => {
       const days = new Map<string, Swim[]>();
       for (const s of list) days.set(swimDayKey(s), [...(days.get(swimDayKey(s)) ?? []), s]);
+      const swumOf = (s: Swim) => s.timeCs != null || s.status !== 'OK';
+      // Sa prochaine course (compétition en cours ou à venir) : mise en évidence
+      const nextId = isPast ? undefined : list.find((s) => !swumOf(s) && s.date >= today)?.id;
       return (
         <Section
           key={swimmer.id}
@@ -388,10 +391,16 @@ export function MeetDetail({ id }: { id: string }) {
                   const prev = bestOf(swimmer.id, s);
                   // Ligne 1 : quand et où nager ; ligne 2 : le classement
                   // Avant la course : tour, heure, série, couloir ; après : le tour seulement (le reste est dans le détail)
-                  const swum = s.timeCs != null || s.status !== 'OK';
+                  const swum = swumOf(s);
+                  const isNext = s.id === nextId;
+                  // Course à venir : l'heure de passage en évidence
                   const sub = [
                     s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
-                    swum ? null : s.startTime,
+                    swum || !s.startTime ? null : (
+                      <b key="t" className="row-when tnum">
+                        {s.startTime}
+                      </b>
+                    ),
                     swum ? null : s.heat ? `Série\u00a0${s.heat}` : null,
                     swum ? null : s.lane != null ? `Ligne\u00a0${s.lane}` : null,
                   ].filter(Boolean);
@@ -400,16 +409,18 @@ export function MeetDetail({ id }: { id: string }) {
                   return (
                     <button
                       key={s.id}
-                      className="row"
+                      className={`row${swum ? '' : ' upcoming'}${isNext ? ' is-next' : ''}`}
                       onClick={() => navigate(`/swim/${s.id}`)}
                     >
-                      <StrokeTag stroke={s.stroke} distance={s.distance} size={36} />
+                      <StrokeTag stroke={s.stroke} distance={s.distance} size={36} outline={!swum} />
                       <div className="row-body">
                         <div className="row-title">
                           {s.eventNo ? `${s.eventNo}. ` : ''}
                           {eventLabel(s.distance, s.stroke)}
                         </div>
-                        <div className="row-sub">{sub.join('\u00a0· ') || (rank ? null : swimDate(s))}</div>
+                        <div className="row-sub">
+                          {sub.length ? sub.map((x, i) => [i > 0 ? '\u00a0· ' : null, x]) : rank ? null : swimDate(s)}
+                        </div>
                         {rank && <div className="row-sub">{rank}</div>}
                         {targets.length > 0 && (
                           <div className="row-sub entry-targets">
@@ -457,8 +468,11 @@ export function MeetDetail({ id }: { id: string }) {
                             </>
                           ) : (
                             <>
-                              <span className="time-big muted">{s.entryCs ? formatTime(s.entryCs) : 'NT'}</span>
-                              {prev != null ? (
+                              {/* À venir : le temps d'engagement, discret et nommé (le temps réalisé, lui, est en gras) */}
+                              <span className="entry-label">{isNext ? 'Prochaine' : 'À venir'}</span>
+                              <span className="entry-time tnum">{s.entryCs ? `Engagé ${formatTime(s.entryCs)}` : 'Sans temps'}</span>
+                              {/* Record perso : seulement s'il diffère du temps d'engagement */}
+                              {prev != null && prev !== s.entryCs ? (
                                 <span className="hstack small muted tnum" style={{ gap: 4 }}>
                                   <span className="badge">PB</span>
                                   {formatTime(prev)}
