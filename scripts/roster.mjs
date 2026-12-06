@@ -270,8 +270,18 @@ if (cmd === 'code') {
   const d = /(\d{2})[./-](\d{2})[./-](\d{4})/.exec(title);
   const asOf = value('au') ?? (d ? `${d[3]}-${d[2]}-${d[1]}` : null);
   if (!asOf || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) throw new Error('Date de la liste introuvable dans le nom du fichier : ajoutez --au=AAAA-MM-JJ');
-  // PDF : texte en tableau (pdftotext -table garde les colonnes filles / garçons alignées)
-  const text = /\.pdf$/i.test(file) ? execFileSync('pdftotext', ['-enc', 'UTF-8', '-table', file, '-'], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
+  // PDF : texte en tableau (pdftotext -table de xpdf garde les colonnes filles / garçons alignées ; -layout de
+  // poppler, qui n'a pas -table, aussi)
+  const pdfText = (mode) => execFileSync('pdftotext', ['-enc', 'UTF-8', mode, file, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const text = /\.pdf$/i.test(file)
+    ? (() => {
+        try {
+          return pdfText('-table');
+        } catch {
+          return pdfText('-layout');
+        }
+      })()
+    : readFileSync(file, 'utf8');
   const { records, unread } = parseOfficialRecordsText(text);
   if (!records.length) throw new Error('Aucun record lu : est-ce bien la liste « Records Club » du club ?');
   // Vérifié : même nageur, même épreuve, même temps (et même bassin s'il est indiqué) dans l'historique relevé (tous clubs)

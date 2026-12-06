@@ -41,8 +41,9 @@ const EVENT_START = new RegExp(`^${EVENT.source}`);
 const HEADER = /^\s{10,}(Canetons|Benjamins|Minimes|Cadets|Juniors|Seniors|Toutes)(?:\s+(.*?))?\s*$/;
 
 /**
- * Lit le texte du PDF du club (pdftotext -table) : une section par âge, filles à gauche, garçons à droite,
- * une ligne par épreuve « 100m Brasse   01:20,42  NOM Prénom   Lieu (25m) - 30/11/2007 ».
+ * Lit le texte du PDF du club (pdftotext -table, ou -layout) : une section par âge, filles à gauche, garçons à
+ * droite, une ligne par épreuve « 100m Brasse   01:20,42  NOM Prénom   Lieu (25m) - 30/11/2007 ». Avec -layout,
+ * le temps est parfois collé au nom (« 01:28,72 NOM Prénom », une seule espace) : il est détaché.
  * Les cases vides et « A établir » (59:59,99) ne sont pas des records. « unread » : lignes au temps illisible.
  */
 export function parseOfficialRecordsText(text: string): { records: OfficialRecord[]; unread: string[] } {
@@ -57,6 +58,8 @@ export function parseOfficialRecordsText(text: string): { records: OfficialRecor
     const rest = t.slice(m[0].length).trim();
     if (!rest) return;
     const cols = rest.split(/\s{2,}/);
+    const glued = /^(\d{2}:\d{2},\d{2})\s+(\S.*)$/.exec(cols[0] ?? '');
+    if (glued) cols.splice(0, 1, glued[1], glued[2]);
     const tm = /^(\d{2}):(\d{2}),(\d{2})$/.exec(cols[0] ?? '');
     if (!tm) {
       unread.push(t);
