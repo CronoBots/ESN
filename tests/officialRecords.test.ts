@@ -51,6 +51,23 @@ describe('liste officielle des records du club : lecture du PDF', () => {
     ]);
   });
 
+  it('texte de pdftotext -layout : temps collé au nom par une seule espace', () => {
+    const layout = [
+      '                                                                 Canetons 9 ans',
+      '    Filles          Temps              Nom                     Lieu & date                    Garçons          Temps             Nom                       Lieu & date',
+      '100m 4 Nages       01:28,72 LEROY Zoé              CRISNEE Lg NAT (25m) - 24/11/2018       100m 4 Nages       01:26,33 MARTIN Hugo     Bastogne (25m) - 28/12/2002',
+      '200m 4 Nages       03:14,21 DUPONT Emma                                                   200m 4 Nages       03:17,17 DURAND P.',
+    ].join('\n');
+    const r = parseOfficialRecordsText(layout);
+    expect(r.unread).toEqual([]);
+    expect(r.records.map((x) => [x.gender, x.distance, x.timeCs, x.holder, x.place ?? null, x.date ?? null])).toEqual([
+      ['F', 100, 8872, 'LEROY Zoé', 'CRISNEE Lg NAT', '2018-11-24'],
+      ['M', 100, 8633, 'MARTIN Hugo', 'Bastogne', '2002-12-28'],
+      ['F', 200, 19421, 'DUPONT Emma', null, null],
+      ['M', 200, 19717, 'DURAND P.', null, null],
+    ]);
+  });
+
   it('reconnaît le détenteur, aussi écrit avec une initiale', () => {
     expect(holderMatches('DURAND P.', { lastName: 'Durand', firstName: 'Paul' })).toBe(true);
     expect(holderMatches('LEROY Zoé', { lastName: 'LEROY', firstName: 'Zoe' })).toBe(true);
