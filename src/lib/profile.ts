@@ -3,7 +3,7 @@ import type { OfficialRecordsList } from './officialRecordsList';
 import { AGE_BANDS, clubRecords, type AgeBand } from './clubRecords';
 import { seasonOf } from './dates';
 import { distancesFor, STROKES } from './events';
-import { countsForRecords, isValidResult, pointsFor, type PbInfo } from './stats';
+import { chronoCompare, countsForRecords, isValidResult, pointsFor, type PbInfo } from './stats';
 import { ageGroupRankFor, sortRanks } from './rankings';
 
 /**
@@ -186,3 +186,38 @@ export function bestPerformances(bests: BestRow[], swimmer: Swimmer, rankings: N
     });
 }
 
+/** Changement de club d'un nageur : dernière course pour l'ancien club, première pour le nouveau. */
+export interface ClubChange {
+  /** Ancien club ; `null` : l'ESN. */
+  from: string | null;
+  /** Nouveau club ; `null` : l'ESN (arrivée au club). */
+  to: string | null;
+  lastFrom: string;
+  firstTo: string;
+}
+
+/** Club d'une course : un autre club (historique d'avant l'ESN), sinon l'ESN (`null`). */
+export const swimClub = (s: Pick<Swim, 'otherClub'>): string | null => s.otherClub ?? null;
+
+/**
+ * Changements de club d'après les courses nagées (ou disqualifiées) du nageur, dans l'ordre : les courses d'un
+ * autre club viennent de l'historique des membres nés après 2000 (avant leur arrivée à l'ESN). Aucun : [].
+ */
+export function clubChanges(mine: Swim[]): ClubChange[] {
+  if (!mine.some((s) => s.otherClub)) return [];
+  const done = mine.filter((s) => s.timeCs != null || s.status !== 'OK').sort(chronoCompare);
+  const out: ClubChange[] = [];
+  for (let i = 1; i < done.length; i++) {
+    const before = swimClub(done[i - 1]);
+    const now = swimClub(done[i]);
+    if (before !== now) out.push({ from: before, to: now, lastFrom: done[i - 1].date, firstTo: done[i].date });
+  }
+  return out;
+}
+
+/** Arrivée à l'ESN (dernier passage d'un autre club à l'ESN), s'il y en a une. */
+export function esnArrival(mine: Swim[]): ClubChange | undefined {
+  return clubChanges(mine)
+    .filter((c) => c.to == null)
+    .pop();
+}
