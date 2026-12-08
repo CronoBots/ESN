@@ -149,4 +149,34 @@ describe('moment du changement de club', () => {
     expect(clubChanges(list.map((s) => ({ ...s, otherClub: undefined })))).toEqual([]);
     expect(esnArrival([])).toBeUndefined();
   });
+
+  it('club en parallèle (licence française entre deux courses du club belge) : pas un changement de club', async () => {
+    const { clubChanges, esnArrival } = await import('../src/lib/profile');
+    const { changeStartingAt } = await import('../src/components/ClubChange');
+    const A = 'Club Exemple Natation';
+    const F = 'Cercle Nautique Exemple';
+    const list = [
+      swim('ana', 'm0', '2021-11-28', 9000, { otherClub: 'Premier Club Exemple' }),
+      swim('ana', 'm1', '2023-10-08', 8000, { otherClub: A }),
+      swim('ana', 'm2', '2026-01-24', 7600, { otherClub: F }),
+      swim('ana', 'm3', '2026-02-07', 7500, { otherClub: A }),
+      swim('ana', 'm4', '2026-04-12', 7450, { otherClub: F }),
+      swim('ana', 'm5', '2026-07-22', 7400, { otherClub: A }),
+      swim('ana', 'm6', '2026-10-17', 7300),
+      swim('ana', 'm7', '2026-11-14', 7250),
+    ];
+    expect(clubChanges(list)).toEqual([
+      { from: 'Premier Club Exemple', to: A, lastFrom: '2021-11-28', firstTo: '2023-10-08' },
+      { from: A, to: null, lastFrom: '2026-07-22', firstTo: '2026-10-17' },
+    ]);
+    expect(esnArrival(list)).toMatchObject({ from: A, lastFrom: '2026-07-22' });
+    // Une dernière course pour l'ancien club après l'arrivée (transfert en cours de saison) : l'arrivée reste datée
+    const stray = [...list, swim('ana', 'm8', '2026-11-01', 7300, { otherClub: A })];
+    expect(esnArrival(stray)).toMatchObject({ from: A, lastFrom: '2026-07-22', firstTo: '2026-10-17' });
+    // Frise : le repère va à la première compétition (ou course affichée) du nouveau club
+    const at = changeStartingAt(clubChanges(list), list, (s) => s.date);
+    expect([...at.keys()].map((s) => s.meetId)).toEqual(['m1', 'm6']);
+    // Première course du nouveau club masquée par un filtre : le repère passe à la suivante affichée
+    expect([...changeStartingAt(clubChanges(list), [list[5], list[7]], (s) => s.date).keys()].map((s) => s.meetId)).toEqual(['m7']);
+  });
 });

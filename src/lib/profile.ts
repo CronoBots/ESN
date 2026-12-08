@@ -201,17 +201,30 @@ export const swimClub = (s: Pick<Swim, 'otherClub'>): string | null => s.otherCl
 
 /**
  * Changements de club d'après les courses nagées (ou disqualifiées) du nageur, dans l'ordre : les courses d'un
- * autre club viennent de l'historique des membres nés après 2000 (avant leur arrivée à l'ESN). Aucun : [].
+ * autre club viennent de l'historique des membres nés après 2000 (avant leur arrivée à l'ESN). Un changement se place
+ * à la première course pour le nouveau club ; l'ancien club est celui de la dernière course juste avant. Un club où il
+ * nage en parallèle (licence française pour les compétitions en France, toutes ses courses entre deux courses de son
+ * club belge) n'est ni un changement ni l'ancien club. Aucun : [].
  */
 export function clubChanges(mine: Swim[]): ClubChange[] {
   if (!mine.some((s) => s.otherClub)) return [];
   const done = mine.filter((s) => s.timeCs != null || s.status !== 'OK').sort(chronoCompare);
+  const first = new Map<string | null, number>();
+  const last = new Map<string | null, number>();
+  done.forEach((s, i) => {
+    const c = swimClub(s);
+    if (!first.has(c)) first.set(c, i);
+    last.set(c, i);
+  });
+  const parallel = (c: string | null) => [...first.keys()].some((d) => d !== c && first.get(d)! < first.get(c)! && last.get(d)! > last.get(c)!);
   const out: ClubChange[] = [];
-  for (let i = 1; i < done.length; i++) {
-    const before = swimClub(done[i - 1]);
-    const now = swimClub(done[i]);
-    if (before !== now) out.push({ from: before, to: now, lastFrom: done[i - 1].date, firstTo: done[i].date });
-  }
+  done.forEach((s, i) => {
+    const to = swimClub(s);
+    if (i === 0 || first.get(to) !== i || parallel(to)) return;
+    const prev = done.slice(0, i).reverse();
+    const before = prev.find((b) => !parallel(swimClub(b))) ?? prev[0];
+    out.push({ from: swimClub(before), to, lastFrom: before.date, firstTo: s.date });
+  });
   return out;
 }
 

@@ -4220,6 +4220,18 @@ button.meet-nav-btn:active {
   height: 18px;
 }
 
+/* Frise des compétitions : repère arrondi entre deux cartes, point plein sur le fil */
+.club-change.in-timeline {
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.tl-item.tl-change::before {
+  top: 50%;
+  margin-top: -6px;
+  background: var(--accent);
+}
+
 /* La course qui suit la ligne n'a pas de trait de séparation en plus */
 .club-change + .row::before {
   display: none;

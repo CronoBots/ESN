@@ -8,7 +8,9 @@ import { navigate } from '../router';
 import { todayISO, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
 import { eventLabel, courseLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
-import { chronoCompare, clubMeets, countsForRecords, isValidResult } from '../lib/stats';
+import { chronoCompare, clubMeets, countsForRecords, isValidResult, type TimelineEntry } from '../lib/stats';
+import { clubChanges, type ClubChange } from '../lib/profile';
+import { ClubChangeLine, changeStartingAt } from '../components/ClubChange';
 import { buildMeetCalendar, downloadFile, slug } from '../lib/ics';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import { overlay } from '../components/ui';
@@ -98,6 +100,13 @@ export function Meets() {
     }
     return [...g.entries()];
   }, [timeline, order, today]);
+
+  // Changement de club (courses d'un autre club, avant l'ESN) : repère avant la première compétition du nouveau club
+  const changeAt = useMemo(() => {
+    const changes = swimmer ? clubChanges(swimsOf(data.swims, swimmer.id)) : [];
+    if (!changes.length) return new Map<TimelineEntry, ClubChange>();
+    return changeStartingAt(changes, timeline.filter((e) => e.startDate <= today), (e) => e.endDate ?? e.startDate);
+  }, [data.swims, swimmer, timeline, today]);
 
   // Compétitions vraiment nagées : au moins un temps valide (pas seulement des forfaits), comme sur l'accueil
   const pastCount = timeline.filter((e) => e.startDate <= today && e.swims.some(isValidResult)).length;
@@ -220,11 +229,23 @@ export function Meets() {
                 {seasons.map(([season, entries]) => (
                   <Fragment key={season}>
                     <div className="tl-season">{seasonLabel(season)}</div>
-                    {entries.map((e) => (
-                      <div key={e.key} className={`tl-item${e.pbs > 0 ? ' pb' : ''}`}>
-                        <TimelineMeetCard entry={e} swimmer={swimmer} pbFlags={pbFlags} />
-                      </div>
-                    ))}
+                    {entries.map((e) => {
+                      const change = changeAt.get(e);
+                      const marker = change && (
+                        <div className="tl-item tl-change">
+                          <ClubChangeLine change={change} className="in-timeline" />
+                        </div>
+                      );
+                      return (
+                        <Fragment key={e.key}>
+                          {order === 'chrono' && marker}
+                          <div className={`tl-item${e.pbs > 0 ? ' pb' : ''}`}>
+                            <TimelineMeetCard entry={e} swimmer={swimmer} pbFlags={pbFlags} />
+                          </div>
+                          {order === 'recent' && marker}
+                        </Fragment>
+                      );
+                    })}
                   </Fragment>
                 ))}
               </div>
