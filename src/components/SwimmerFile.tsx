@@ -7,12 +7,12 @@ import { CLUB } from '../club';
 import { TimelineMeetCard, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
 import { achievements, chronoCompare, swimmerSummary } from '../lib/stats';
-import { todayISO, formatShortWeekday, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
+import { todayISO, formatDate, formatShortWeekday, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankLabel } from '../lib/rankings';
-import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
+import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
 import { swimrankingsUrl } from '../lib/swimrankings';
@@ -109,6 +109,9 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   // Nageur de l'ESN : le club va de soi dans l'application ; sinon son club (ou « ancien membre »)
   const esn = isActiveMember(swimmer);
   const club = esn ? CLUB.name : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
+  // Arrivé d'un autre club : depuis quand à l'ESN (première course pour l'ESN) et le club d'avant ; le détail
+  // (dernière course pour l'ancien club) est dans l'historique
+  const arrival = esn ? esnArrival(mine) : undefined;
   // Saisons de compétition nagées (septembre → août) : « 1re saison », « 3e saison »
   const seasonCount = seasons.length;
   // Meilleure performance : la course qui rapporte le plus de points
@@ -239,6 +242,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               <div className="pcard-club">
                 {esn && <BrandLogo variant="mark" height={20} className="pcard-club-logo" />}
                 <span>{club}</span>
+              </div>
+            )}
+            {arrival && (
+              <div className="pcard-since">
+                Depuis {monthYearShort(arrival.firstTo)}
+                {arrival.from ? ` · avant\u00a0: ${arrival.from}` : ''}
               </div>
             )}
             {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
@@ -743,3 +752,6 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
     </div>
   );
 }
+
+/** « oct. 2023 » */
+const monthYearShort = (iso: string) => formatDate(iso).split('\u00a0').slice(1).join('\u00a0');

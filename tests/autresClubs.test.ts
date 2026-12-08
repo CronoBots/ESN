@@ -133,3 +133,20 @@ describe('import dans l’application', () => {
     expect(flags.get(mine.find((s) => s.date === '2023-10-12')!.id)?.isFirst).toBe(true);
   });
 });
+
+describe('moment du changement de club', () => {
+  it('dernière course pour l’ancien club, première pour l’ESN ; aucun changement sans course d’un autre club', async () => {
+    const { clubChanges, esnArrival } = await import('../src/lib/profile');
+    const list = [
+      swim('ana', 'm1', '2024-05-12', 7400, { otherClub: 'Club Exemple Natation' }),
+      swim('ana', 'm2', '2025-10-11', 7000),
+      swim('ana', 'm0', '2023-11-04', 7600, { otherClub: 'Club Exemple Natation' }),
+      // Programme pas encore nagé : ne compte pas
+      swim('ana', 'm3', '2026-12-12', 0, { timeCs: null }),
+    ];
+    expect(clubChanges(list)).toEqual([{ from: 'Club Exemple Natation', to: null, lastFrom: '2024-05-12', firstTo: '2025-10-11' }]);
+    expect(esnArrival(list)).toMatchObject({ from: 'Club Exemple Natation', firstTo: '2025-10-11' });
+    expect(clubChanges(list.map((s) => ({ ...s, otherClub: undefined })))).toEqual([]);
+    expect(esnArrival([])).toBeUndefined();
+  });
+});
