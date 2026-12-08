@@ -17,7 +17,8 @@ export const SHOW_MEDAL_COUNTS = true;
 /**
  * Début du compte des médailles : saison 2017/18. Depuis, chaque course classée d'un membre actif a sa place
  * (les autres sont des premiers relayeurs ou des temps de passage, sans place) ; avant, les classements ne sont
- * pas encore tous relevés. À avancer quand les compétitions plus anciennes seront lues.
+ * pas encore tous relevés. Un nageur dont toutes les compétitions d'avant ont leurs places compte depuis sa
+ * première (medalsStart).
  */
 export const MEDALS_SINCE = '2017-09-01';
 
@@ -48,9 +49,33 @@ export function medalSwims(swims: Swim[], swimmerId?: string): MedalSwim[] {
   });
 }
 
-/** Courses médaillées comptées dans le nombre de médailles : depuis MEDALS_SINCE. */
+/**
+ * Début du compte des médailles d'un nageur : MEDALS_SINCE, ou sa première compétition quand toutes ses compétitions
+ * d'avant ont leurs places (historique complet relevé, autres clubs compris). Tout ou rien : un relevé en cours ne
+ * change pas le compte.
+ */
+export function medalsStart(mine: Swim[]): string {
+  const meets = new Map<string, { date: string; placed: boolean }>();
+  for (const s of mine) {
+    if (s.context !== 'competition' || s.date >= MEDALS_SINCE || !isValidResult(s)) continue;
+    const k = s.meetId ?? s.date;
+    const m = meets.get(k) ?? { date: s.date, placed: false };
+    if (s.date < m.date) m.date = s.date;
+    if (s.place != null) m.placed = true;
+    meets.set(k, m);
+  }
+  const list = [...meets.values()];
+  if (!list.length || list.some((m) => !m.placed)) return MEDALS_SINCE;
+  return list.reduce((d, m) => (m.date < d ? m.date : d), MEDALS_SINCE);
+}
+
+/** Courses médaillées comptées dans le nombre de médailles : depuis le début du compte de chaque nageur. */
 export function countedMedalSwims(swims: Swim[], swimmerId?: string): MedalSwim[] {
-  return medalSwims(swims, swimmerId).filter((s) => s.date >= MEDALS_SINCE);
+  const mine = swimmerId ? swims.filter((s) => s.swimmerId === swimmerId) : swims;
+  const bySwimmer = new Map<string, Swim[]>();
+  for (const s of mine) bySwimmer.set(s.swimmerId, [...(bySwimmer.get(s.swimmerId) ?? []), s]);
+  const start = new Map([...bySwimmer].map(([id, list]) => [id, medalsStart(list)]));
+  return medalSwims(mine).filter((s) => s.date >= start.get(s.swimmerId)!);
 }
 
 export function medalCount(list: MedalSwim[]): MedalCount {
@@ -65,18 +90,22 @@ export function medalCount(list: MedalSwim[]): MedalCount {
 
 /**
  * Médailles d'un nageur arrivé d'un autre club (membres actuels nés après 2000, historique d'avant l'ESN) : celles
- * gagnées pour un autre club parmi les comptées, et les compétitions d'un autre club depuis MEDALS_SINCE dont aucune
+ * gagnées pour un autre club parmi les comptées, et ses compétitions pour un autre club (toutes les années) dont aucune
  * place n'est encore relevée (leurs médailles manquent au compte).
  */
 export function otherClubMedals(swims: Swim[], swimmerId: string): { other: number; pendingMeets: number } {
-  const mine = swims.filter((s) => s.swimmerId === swimmerId && s.otherClub && s.context === 'competition' && s.date >= MEDALS_SINCE);
+  const all = swims.filter((s) => s.swimmerId === swimmerId);
+  const mine = all.filter((s) => s.otherClub && s.context === 'competition');
   if (!mine.length) return { other: 0, pendingMeets: 0 };
   const meets = new Map<string, boolean>();
   for (const s of mine.filter(isValidResult)) {
     const k = s.meetId ?? s.date;
     meets.set(k, (meets.get(k) ?? false) || s.place != null);
   }
-  return { other: countedMedalSwims(mine).length, pendingMeets: [...meets.values()].filter((placed) => !placed).length };
+  return {
+    other: countedMedalSwims(all).filter((s) => s.otherClub).length,
+    pendingMeets: [...meets.values()].filter((placed) => !placed).length,
+  };
 }
 
 /** Première date où le classement d'une course du nageur est connu (undefined : aucun classement). */
