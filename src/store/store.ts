@@ -1130,6 +1130,7 @@ export const actions = {
           ...(p.place != null ? { place: p.place } : {}),
           ...(p.splits ? { splits: p.splits, splitEvery: p.splitEvery } : {}),
           ...(p.masters ? { masters: true } : {}),
+          ...(p.otherClub ? { otherClub: p.otherClub } : {}),
           timing: 'electronic',
           source: 'swimrankings',
           createdAt: now,

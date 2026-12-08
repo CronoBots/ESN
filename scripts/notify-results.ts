@@ -22,8 +22,8 @@ import { createHash } from 'node:crypto';
 import webpush from 'web-push';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { CLUB } from '../src/club';
-import { decryptHistory, decryptRoster, keepClubRaces, type RosterMember } from '../src/lib/roster';
-import { parseSwimrankings } from '../src/lib/swimrankings';
+import { decryptHistory, decryptRoster, keepsOtherClubs, type RosterMember } from '../src/lib/roster';
+import { clubHistorySwims } from '../src/lib/swimrankings';
 import { parseLenex, unzipFirst } from '../src/lib/lenex';
 import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, type SheetHeader } from '../src/lib/resultSheet';
 import { groupLines } from '../src/lib/pdfText';
@@ -289,7 +289,8 @@ function bestTimes(history: { athletes: { lastName: string; firstName: string; b
   const best = new Map<string, { cs: number; date: string }[]>();
   for (const a of history.athletes) {
     const k = `${normName(a.lastName)}|${normName(a.firstName)}|${a.birthYear ?? ''}`;
-    for (const s of parseSwimrankings(keepClubRaces(a.text, CLUB.match).text).swims) {
+    // Record personnel : aussi les temps nagés pour un autre club avant l'ESN (membres nés après 2000)
+    for (const s of clubHistorySwims(a.text, CLUB.match, keepsOtherClubs({ birthYear: a.birthYear })).swims) {
       if (s.timeCs == null || s.status) continue; // disqualification, forfait, abandon
       const e = `${k}|${s.course}|${s.distance}|${s.stroke}`;
       best.set(e, [...(best.get(e) ?? []), { cs: s.timeCs, date: s.date }]);

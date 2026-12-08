@@ -6,10 +6,10 @@ import { Avatar, Empty, Section, SheetLayout, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { offerInstall } from './Install';
 import { navigate } from '../router';
-import { decryptEntries, decryptHistory, decryptOfficialRecords, decryptRankings, decryptRoster, isEncryptedRoster, keepClubRaces, WrongCodeError, type EncryptedRoster, type RosterGroup } from '../lib/roster';
+import { decryptEntries, decryptHistory, decryptOfficialRecords, decryptRankings, decryptRoster, isEncryptedRoster, keepsOtherClubs, WrongCodeError, type EncryptedRoster, type RosterGroup } from '../lib/roster';
 import { entriesReport } from '../lib/clubEntries';
 import { todayISO } from '../lib/dates';
-import { historyNote, parseSwimrankings } from '../lib/swimrankings';
+import { clubHistorySwims, historyNote, parseSwimrankings } from '../lib/swimrankings';
 import { sameSwimmer } from '../lib/results';
 import { normName } from '../lib/results';
 import { formatDate, formatDayMonth } from '../lib/dates';
@@ -31,7 +31,8 @@ const RECORDS_URL = './data/club-records.json';
  * 5 : temps de passage officiels (400 m d'un 800 m…) retirés des courses. 6 : rattaché aussi par les autres noms du membre.
  * 7 : disqualifications, forfaits et abandons (DSQ, DNS, DNF, sans temps), avec la raison de la disqualification.
  * 8 : jour non relevé, dates de la compétition affichées à la place (13e colonne). */
-const HISTORY_PARSER = 8;
+// 9 : courses d'un autre club des membres actuels nés après 2000 (temps personnels, hors records du club)
+const HISTORY_PARSER = 9;
 
 const letters = (s: string) => normName(s);
 
@@ -178,8 +179,9 @@ async function runClubHistory(): Promise<number> {
       byName.get(k)?.find((s) => sameSwimmer(a, s)) ??
       byAlias.get(k)?.find((x) => !(x.birthYear && a.birthYear && x.birthYear !== a.birthYear))?.s;
     if (!sw) continue;
-    // Seulement les courses nagées pour l'ESN (club relevé pour chaque course)
-    todo.push({ a, swimmerId: sw.id, parsed: parseSwimrankings(keepClubRaces(a.text, CLUB.match).text) });
+    // Courses nagées pour l'ESN (club relevé pour chaque course) ; membre actuel né après 2000 : aussi celles
+    // d'un autre club, marquées (ses temps personnels, jamais dans les records ni les statistiques du club)
+    todo.push({ a, swimmerId: sw.id, parsed: clubHistorySwims(a.text, CLUB.match, keepsOtherClubs(sw)) });
     if (performance.now() - slice > 12) {
       await new Promise((r) => setTimeout(r, 0));
       slice = performance.now();
@@ -212,6 +214,8 @@ async function runClubHistory(): Promise<number> {
           if (ps.place != null && swim.place == null) extra.place = ps.place;
           if (ps.round && ps.round !== 'TIM' && swim.round === 'TIM') extra.round = ps.round;
           if (ps.splits && !swim.splits?.length) Object.assign(extra, { splits: ps.splits, splitEvery: ps.splitEvery });
+          // Club de la course : celle d'un autre club (déjà présente, lue ailleurs) est marquée comme telle
+          if (swim.source === 'swimrankings' && ps.otherClub !== swim.otherClub) extra.otherClub = ps.otherClub;
           // Raison de la disqualification relevée depuis
           const note = historyNote(ps);
           if (note && !swim.notes) extra.notes = note;

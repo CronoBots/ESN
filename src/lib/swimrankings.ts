@@ -2,6 +2,7 @@ import type { Course, DayRange, Gender, Round, Stroke } from '../store/types';
 import { isValidISO, makeISO, monthFromToken } from './dates';
 import { parseTime } from './time';
 import { isValidEvent } from './events';
+import { clubName, keepClubRaces } from './roster';
 
 /**
  * Import depuis swimrankings.net.
@@ -42,6 +43,10 @@ export interface ParsedSwim {
   /** Temps de passage cumulés (colonne « Passages »). */
   splits?: number[];
   splitEvery?: 25 | 50;
+  /** Club pour lequel la course a été nagée, tel que relevé (8e colonne de l'historique du club). */
+  club?: string;
+  /** Nagée pour un autre club que l'ESN (nom du club) : temps personnel, hors records du club. */
+  otherClub?: string;
 }
 
 export interface ParsedAthlete {
@@ -377,7 +382,7 @@ export function parseSwimrankings(text: string): ParseResult {
   finalize();
 
   // Format d'import en colonnes (épreuve, bassin, temps, points, date, ville, compétition, puis club,
-  // place, tour, passages, séparés par des tabulations) : ville et compétition reprises telles quelles
+  // place, tour, passages, séparés par des tabulations) : ville, compétition et club repris tels quels
   // (« 4e édition… », « Interclubs U15 ») ; place, tour et passages quand ils ont été relevés.
   // Ligne retrouvée par épreuve, bassin, temps et date : deux courses au même temps le même jour
   // (autre bassin, autre épreuve) gardent chacune leur compétition.
@@ -389,7 +394,7 @@ export function parseSwimrankings(text: string): ParseResult {
     const m = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})$/.exec((s ?? '').trim());
     return m && isValidISO(m[1]) && isValidISO(m[2]) && m[1] < m[2] ? { from: m[1], to: m[2] } : undefined;
   };
-  const columns = new Map<string, { city?: string; meet?: string; place?: string; round?: string; splits?: string; days?: string }>();
+  const columns = new Map<string, { city?: string; meet?: string; club?: string; place?: string; round?: string; splits?: string; days?: string }>();
   const statusSwims = new Map<string, ParsedSwim>();
   for (const line of text.split(/\r?\n/)) {
     const c = line.split('\t');
@@ -405,6 +410,7 @@ export function parseSwimrankings(text: string): ParseResult {
       const note = cleanText(c[11] ?? '') || undefined;
       const round = roundFromText(c[9]);
       const dayRange = dayRangeOf(c[12]);
+      const club = cleanText(c[7] ?? '') || undefined;
       if (!statusSwims.has(key))
         statusSwims.set(key, {
           distance: event.distance,
@@ -418,6 +424,7 @@ export function parseSwimrankings(text: string): ParseResult {
           ...(round ? { round } : {}),
           ...(note ? { note } : {}),
           ...(dayRange ? { dayRange } : {}),
+          ...(club ? { club } : {}),
         });
       continue;
     }
@@ -428,6 +435,7 @@ export function parseSwimrankings(text: string): ParseResult {
       columns.set(`${event.distance}|${event.stroke}|${pool}|${time.cs}|${date.iso}`, {
         city: c[5].trim() || undefined,
         meet: c[6].trim() || undefined,
+        club: c[7]?.trim() || undefined,
         place: c[8],
         round: c[9],
         splits: c[10],
@@ -440,6 +448,7 @@ export function parseSwimrankings(text: string): ParseResult {
       const c = columns.get(`${s.distance}|${s.stroke}|${s.course}|${s.timeCs}|${s.date}`);
       if (c?.meet) s.meet = cleanText(c.meet);
       if (c?.city) s.city = cleanText(c.city);
+      if (c?.club) s.club = cleanText(c.club);
       const place = Number(/^\s*(\d{1,3})\b/.exec(c?.place ?? '')?.[1]);
       if (place >= 1) s.place = place;
       const round = roundFromText(c?.round);
@@ -596,4 +605,15 @@ function titleCase(s: string): string {
   return s
     .toLowerCase()
     .replace(/(^|[\s\-'’])([a-zà-ÿ])/g, (_m, p: string, c: string) => p + c.toUpperCase());
+}
+
+/**
+ * Courses de l'historique publié du club pour un nageur : celles nagées pour l'ESN (club relevé pour chaque
+ * course) ; pour un membre actuel né après 2000 (`otherClubs`, voir keepsOtherClubs), aussi celles d'un autre
+ * club, marquées `otherClub` : ses temps personnels, jamais dans les records ni les statistiques du club.
+ */
+export function clubHistorySwims(text: string, club: RegExp, otherClubs: boolean): ParseResult {
+  const parsed = parseSwimrankings(keepClubRaces(text, club, otherClubs).text);
+  for (const s of parsed.swims) if (s.club && !club.test(s.club)) s.otherClub = clubName(s.club);
+  return parsed;
 }

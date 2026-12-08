@@ -123,7 +123,8 @@ function rawRecords(swims: Swim[], swimmers: Swimmer[], gender: Gender): Map<str
     const out = new Map<string, Map<string, RawRecord>>();
     for (const s of swims) {
       const swimmer = members.get(s.swimmerId);
-      if (!swimmer || !countsForRecords(s, false)) continue;
+      // Course nagée pour un autre club (avant l'ESN) : jamais un record du club
+      if (!swimmer || s.otherClub || !countsForRecords(s, false)) continue;
       const age = ageAt(s, swimmer);
       const k = recordKey(s.distance, s.stroke);
       for (const band of AGE_BANDS) {

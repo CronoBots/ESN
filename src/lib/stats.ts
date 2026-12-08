@@ -548,6 +548,7 @@ export function meetTimeline(
 export function clubMeets(swims: Swim[], swimmers: Swimmer[]): Set<string> {
   const active = new Set(swimmers.filter((s) => !s.former).map((s) => s.id));
   const ids = new Set<string>();
-  for (const s of swims) if (s.meetId && active.has(s.swimmerId)) ids.add(s.meetId);
+  // Compétition nagée pour un autre club (avant l'ESN) : seulement sur la fiche du nageur
+  for (const s of swims) if (s.meetId && active.has(s.swimmerId) && !s.otherClub) ids.add(s.meetId);
   return ids;
 }

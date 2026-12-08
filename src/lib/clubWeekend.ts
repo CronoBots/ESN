@@ -54,7 +54,8 @@ export function lastClubWeekend(
 ): ClubWeekend | null {
   const members = new Map(swimmers.filter((s) => s.member && !s.former).map((s) => [s.id, s]));
   const valid = swims.filter(
-    (s): s is Swim & { timeCs: number } => s.context === 'competition' && isValidResult(s) && s.date <= today && members.has(s.swimmerId),
+    (s): s is Swim & { timeCs: number } =>
+      s.context === 'competition' && isValidResult(s) && s.date <= today && members.has(s.swimmerId) && !s.otherClub,
   );
   if (!valid.length) return null;
   const end = valid.reduce((d, s) => (s.date > d ? s.date : d), valid[0].date);
