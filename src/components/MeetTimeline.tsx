@@ -55,6 +55,8 @@ export function TimelineMeetCard({
     Boolean,
   );
   const open = entry.meet ? () => navigate(`/meet/${entry.meet!.id}`) : undefined;
+  // Compétition nagée pour un autre club (historique d'avant l'ESN)
+  const otherClub = entry.swims.find((s) => s.otherClub)?.otherClub;
   return (
     <article className="tl-card">
       <button className="tl-head" type="button" onClick={open} disabled={!open}>
@@ -63,6 +65,11 @@ export function TimelineMeetCard({
           <div className="tl-title">{entry.name}</div>
           <div className="row-sub">{meta.join('\u00a0· ')}</div>
           <div className="tl-badges">
+            {otherClub && (
+              <span className="badge other-club" title={`Nagé pour ${otherClub} : temps personnels, hors records du club`}>
+                {otherClub}
+              </span>
+            )}
             <span className="badge">{plural(entry.swims.length, 'course')}</span>
             {entry.pbs > 0 && <span className="badge pb">{plural(entry.pbs, 'record')}</span>}
             {entry.trend != null && (

@@ -11,8 +11,8 @@ import type { Course, Stroke, Swim } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
 import { useRoute } from '../router';
 import { countedMedalSwims, MEDALS_SINCE, SHOW_MEDAL_COUNTS } from '../lib/medals';
-import { clubChanges, swimClub, type ClubChange } from '../lib/profile';
-import { Icon } from '../components/Icon';
+import { clubChanges, type ClubChange } from '../lib/profile';
+import { ClubChangeLine, changeStartingAt } from '../components/ClubChange';
 
 export function SwimmerProfile({ id }: { id: string }) {
   const data = useData();
@@ -77,21 +77,13 @@ export function SwimmerHistory({ id }: { id: string }) {
     [data.swims, id, stroke, course, only, pbFlags, medalIds],
   );
 
-  // Changements de club (courses d'un autre club, avant l'ESN), datés sur toutes les courses : la ligne
-  // « Arrivée à l'ESN » se place entre deux courses affichées de clubs différents, quels que soient les filtres
+  // Changements de club (courses d'un autre club), datés sur toutes les courses : la ligne « Arrivée à l'ESN »
+  // se place entre deux courses affichées, avant la première pour le nouveau club, quels que soient les filtres
   const changes = useMemo(() => clubChanges(swimsOf(data.swims, id)), [data.swims, id]);
-  const changeAfter = useMemo(() => {
-    const out = new Map<string, ClubChange>();
-    if (!changes.length) return out;
-    for (let i = 0; i + 1 < list.length; i++) {
-      const newer = list[i];
-      const older = list[i + 1];
-      if (swimClub(newer) === swimClub(older)) continue;
-      const c = changes.find((x) => x.to === swimClub(newer) && x.from === swimClub(older) && x.firstTo <= newer.date && x.lastFrom >= older.date);
-      if (c) out.set(newer.id, c);
-    }
-    return out;
-  }, [changes, list]);
+  const changeAfter = useMemo(
+    () => (changes.length ? changeStartingAt(changes, [...list].reverse(), (s) => s.date) : new Map<Swim, ClubChange>()),
+    [changes, list],
+  );
 
   const bySeason = useMemo(() => {
     const m = new Map<string, Swim[]>();
@@ -174,7 +166,7 @@ export function SwimmerHistory({ id }: { id: string }) {
                 {swims.map((s) => (
                   <Fragment key={s.id}>
                     <SwimRow swim={s} pb={pbFlags.get(s.id)} meet={s.meetId ? meetsById.get(s.meetId) : undefined} />
-                    {changeAfter.has(s.id) && <ClubChangeLine change={changeAfter.get(s.id)!} />}
+                    {changeAfter.has(s) && <ClubChangeLine change={changeAfter.get(s)!} />}
                   </Fragment>
                 ))}
               </div>
@@ -186,21 +178,3 @@ export function SwimmerHistory({ id }: { id: string }) {
   );
 }
 
-/** Changement de club dans l'historique : arrivée à l'ESN (ou changement d'un autre club à un autre). */
-function ClubChangeLine({ change }: { change: ClubChange }) {
-  const from = change.from ?? 'l’ESN';
-  const to = change.to ?? 'l’ESN';
-  return (
-    <div className="club-change" role="note">
-      <span className="club-change-icon" aria-hidden="true">
-        <Icon name="swap" />
-      </span>
-      <div className="row-body">
-        <div className="row-title">{change.to == null ? 'Arrivée à l’ESN' : `Passage à ${to}`}</div>
-        <div className="row-sub">
-          Avant : {from} (dernière course le {formatDate(change.lastFrom)}). Première course pour {to} le {formatDate(change.firstTo)}.
-        </div>
-      </div>
-    </div>
-  );
-}
