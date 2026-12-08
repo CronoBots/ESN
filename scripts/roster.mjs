@@ -6,7 +6,8 @@
 //   node scripts/roster.mjs verifier CODE                relit le fichier publié avec ce code
 //   node scripts/roster.mjs lire CODE                    affiche la liste des membres (sur votre ordinateur seulement)
 //   node scripts/roster.mjs manquants CODE               membres actifs dont l'historique n'est pas encore publié, et
-//                                                        compétitions d'un autre club sans place relevée (médailles)
+//                                                        compétitions sans place relevée des membres venus d'un autre
+//                                                        club (historique complet hors ESN, médailles)
 //   node scripts/roster.mjs historique DOSSIER CODE      chiffre l'historique swimrankings (un .txt par nageur)
 //                                                        dans public/data/club-history.json (fusionné avec
 //                                                        l'historique déjà publié : rien n'est perdu) ; seules
@@ -40,7 +41,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, otherClubMeetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -150,17 +151,21 @@ if (cmd === 'code') {
   console.log(`\n${unchecked.length} membres actifs dont le club de chaque course reste à relever (nageurs qui ont pu changer de club)`);
   console.log('groupe;nom;prénom;année;sexe');
   for (const m of unchecked) console.log([m.group ?? '', m.lastName, m.firstName, m.birthYear ?? '', m.gender].join(';'));
-  // Membres actuels nés après 2000 : compétitions nagées pour un autre club sans place relevée (médailles inconnues)
+  // Membres actuels nés après 2000 venus d'un autre club : historique complet hors ESN, compétitions sans place
+  // relevée (toutes celles d'un autre club, et celles de l'ESN d'avant le début du compte des médailles)
   const placeless = roster.members
     .filter((m) => keepsOtherClubs(m))
     .flatMap((m) => {
       const a = done.find((x) => sameMember(x, m));
-      return a ? otherClubMeetsWithoutPlace(a.text, CLUB.match, MEDALS_SINCE).map((x) => ({ m, ...x })) : [];
+      if (!a || !keepClubRaces(a.text, CLUB.match, true).other) return [];
+      const list = meetsWithoutPlace(a.text, CLUB.match, MEDALS_SINCE);
+      return list.some((x) => x.club !== 'ESN') ? list.map((x) => ({ m, ...x })) : [];
     });
   const who = new Set(placeless.map((x) => memberKey(x.m))).size;
+  const other = placeless.filter((x) => x.club !== 'ESN').length;
   console.log(
-    `\n${placeless.length} compétitions nagées pour un autre club depuis le ${MEDALS_SINCE} sans place relevée` +
-      (who ? ` (${who} membre${who > 1 ? 's' : ''}) : médailles pas encore comptées` : ''),
+    `\n${placeless.length} compétitions sans place relevée pour l'historique complet des membres venus d'un autre club` +
+      (who ? ` (${who} membre${who > 1 ? 's' : ''}) : ${other} pour un autre club, ${placeless.length - other} de l'ESN avant le ${MEDALS_SINCE} ; médailles pas encore comptées` : ''),
   );
   console.log('nom;prénom;année;date;ville;compétition;club');
   for (const x of placeless) console.log([x.m.lastName, x.m.firstName, x.m.birthYear ?? '', x.date, x.city, x.meet, x.club].join(';'));

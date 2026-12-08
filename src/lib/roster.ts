@@ -227,21 +227,23 @@ export function historyMonth(date: string): string {
 }
 
 /**
- * Compétitions nagées pour un autre club, depuis `since` (AAAA-MM-JJ, au mois près), dont aucune course n'a sa place
- * (9e colonne) : leurs médailles ne sont pas encore connues. Pour les membres actuels nés après 2000, dont ces courses
- * sont publiées ; à relever sur la page de la compétition (ligne du nageur).
+ * Compétitions dont aucune course n'a sa place (9e colonne) : celles nagées pour un autre club, toutes les années, et
+ * celles de l'ESN d'avant `since` (AAAA-MM-JJ, au mois près, début du compte des médailles). Pour un membre actuel né
+ * après 2000 venu d'un autre club : une fois toutes relevées (page de la compétition, ligne du nageur), ses médailles
+ * comptent depuis sa première compétition. Club « ESN » pour celles de l'ESN.
  */
-export function otherClubMeetsWithoutPlace(text: string, club: RegExp, since: string): { date: string; city: string; meet: string; club: string }[] {
+export function meetsWithoutPlace(text: string, club: RegExp, since: string): { date: string; city: string; meet: string; club: string }[] {
   const meets = new Map<string, { dates: string[]; city: string; meet: string; club: string; placed: boolean }>();
   for (const line of text.split(/\r?\n/)) {
     if (/^\s*@@/.test(line)) continue;
     const c = line.split('\t');
-    if (c.length < 8 || !c[7].trim() || club.test(c[7].trim())) continue;
+    if (c.length < 8 || !c[7].trim()) continue;
+    const esn = club.test(c[7].trim());
     const month = historyMonth(c[4]);
-    if (!month || month < since.slice(0, 7)) continue;
+    if (!month || (esn && month >= since.slice(0, 7))) continue;
     // Compétition sur plusieurs jours : une seule page, ses dates réunies
     const key = `${month}|${c[5].trim()}|${c[6].trim()}`;
-    const m = meets.get(key) ?? { dates: [] as string[], city: c[5].trim(), meet: c[6].trim(), club: clubName(c[7].trim()), placed: false };
+    const m = meets.get(key) ?? { dates: [] as string[], city: c[5].trim(), meet: c[6].trim(), club: esn ? 'ESN' : clubName(c[7].trim()), placed: false };
     if (!m.dates.includes(c[4].trim())) m.dates.push(c[4].trim());
     if (/^\s*\d{1,3}\b/.test(c[8] ?? '')) m.placed = true;
     meets.set(key, m);

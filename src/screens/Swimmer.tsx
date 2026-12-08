@@ -10,7 +10,7 @@ import { STROKES, courseLabel } from '../lib/events';
 import type { Course, Stroke, Swim } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
 import { useRoute } from '../router';
-import { countedMedalSwims, MEDALS_SINCE, otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
+import { countedMedalSwims, medalsStart, otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { clubChanges, type ClubChange } from '../lib/profile';
 import { ClubChangeLine, changeStartingAt } from '../components/ClubChange';
 
@@ -53,6 +53,7 @@ export function SwimmerHistory({ id }: { id: string }) {
   const [only, setOnly] = useState<'all' | 'pb' | 'medals'>(initial === 'medailles' ? 'medals' : initial === 'records' ? 'pb' : 'all');
   const medalIds = useMemo(() => new Set(countedMedalSwims(swimsOf(data.swims, id), id).map((s) => s.id)), [data.swims, id]);
   const fromOther = useMemo(() => otherClubMedals(data.swims, id), [data.swims, id]);
+  const medalsFrom = useMemo(() => medalsStart(swimsOf(data.swims, id)), [data.swims, id]);
   // Filtre ouvert depuis la fiche : sa pastille, au bout de la rangée, ramenée à l'écran
   const activeChip = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -153,7 +154,7 @@ export function SwimmerHistory({ id }: { id: string }) {
         </div>
         {only === 'medals' && (
           <div className="section-foot" style={{ margin: '8px 4px 0' }}>
-            Places 1 à 3 dans sa catégorie, telles que publiées dans les résultats, depuis le {formatDate(MEDALS_SINCE)}.
+            Places 1 à 3 dans sa catégorie, telles que publiées dans les résultats, depuis le {formatDate(medalsFrom)}.
             {fromOther.other > 0 && ` Dont ${medalIds.size - fromOther.other} avec l’ESN et ${fromOther.other} pour un autre club, avant l’ESN.`}
             {fromOther.pendingMeets > 0 &&
               ` Places de ${fromOther.pendingMeets} compétition${fromOther.pendingMeets > 1 ? 's' : ''} pour un autre club pas encore relevées : leurs médailles s’ajouteront.`}

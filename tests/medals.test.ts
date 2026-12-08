@@ -41,12 +41,15 @@ describe('médailles', () => {
     expect(MEDALS_SINCE).toBe('2017-09-01');
     const swims = [
       swim({ place: 1, date: '2016-11-20', meetId: 'old' }), // avant : classements pas tous relevés
+      swim({ date: '2016-10-09', meetId: 'unranked', distance: 100 }), // compétition d'avant sans place
       swim({ place: 2, date: '2017-08-31', meetId: 'summer' }), // saison 2016/17
       swim({ place: 3, date: '2017-09-01', meetId: 'first' }), // premier jour compté
       swim({ place: 1, date: '2026-11-14', meetId: 'recent' }),
     ];
     expect(medalSwims(swims, 'a')).toHaveLength(4);
     expect(countedMedalSwims(swims, 'a').map((s) => s.meetId).sort()).toEqual(['first', 'recent']);
+    // Toutes les compétitions d'avant ont leur place (historique complet relevé) : comptées depuis la première
+    expect(countedMedalSwims(swims.filter((s) => s.meetId !== 'unranked'), 'a').map((s) => s.meetId).sort()).toEqual(['first', 'old', 'recent', 'summer']);
     expect(medalCount(countedMedalSwims(swims, 'a'))).toEqual({ gold: 1, silver: 0, bronze: 1, total: 2 });
   });
 
