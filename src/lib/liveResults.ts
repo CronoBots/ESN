@@ -458,11 +458,23 @@ export async function readMeetPdfs(
     if (text) texts.set(no, text);
     else failed = true;
   });
-  // Jour et heure de chaque épreuve d'après les sessions de la page (feuilles sans heure). Après une épreuve
-  // aux résultats publiés ou à la liste des séries illisible : le jour seulement (l'heure estimée auparavant
-  // est gardée)
-  const unknown = (no: number) => docs.results.has(no) || (docs.starts.has(no) && !texts.has(no));
-  const planned = docs.schedule ? scheduleEvents(docs.schedule, new Map([...texts].filter(([no]) => !docs.results.has(no))), unknown) : null;
+  // Jour et heure de chaque épreuve d'après les sessions de la page (feuilles sans heure) : début de la session
+  // plus la durée des épreuves qui précèdent, lue sur leur liste des séries. Celle d'une épreuve déjà classée
+  // reste en ligne à côté des résultats : elle est lue aussi (une fois, elle ne change plus), sinon l'heure des
+  // épreuves suivantes de la session disparaîtrait dès les premiers résultats. Liste des séries illisible ou
+  // retirée : le jour seulement pour la suite de la session (l'heure estimée auparavant est gardée)
+  const starts = new Map([...texts].filter(([no]) => !docs.results.has(no)));
+  if (docs.schedule && fresh) {
+    const open = docs.schedule.filter((s) => s.events.some((e) => !docs.results.has(e.no)));
+    const settledStarts = open.flatMap((s) => s.events.map((e) => e.no)).filter((no) => docs.results.has(no) && docs.starts.has(no));
+    await mapLimit(settledStarts, 4, async (no) => {
+      const file = docs.starts.get(no)!;
+      const text = await pdfText(liveUrl(m.id, file), false, keep, docs.versions?.[file]).catch(() => '');
+      if (text) starts.set(no, text);
+    });
+  }
+  const unknown = (no: number) => !starts.has(no) && (docs.starts.has(no) || docs.results.has(no));
+  const planned = docs.schedule ? scheduleEvents(docs.schedule, starts, unknown) : null;
   for (const no of events) {
     const text = texts.get(no);
     if (!text) continue;

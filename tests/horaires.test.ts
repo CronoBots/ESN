@@ -227,6 +227,26 @@ describe('programme des championnats : jour et heure de passage de chaque course
     expect(r.complete).toBe(false);
   });
 
+  it('résultats des premières épreuves publiés : les suivantes de la session gardent leur heure', async () => {
+    // L'épreuve 1 est classée ; sa liste des séries reste en ligne à côté des résultats
+    site['/7301/'] = PAGE.replace('<a href="StartList_1.pdf" target="_blank">Séries</a>', '<a href="StartList_1.pdf" target="_blank">Séries</a> <a href="ResultList_1.pdf" target="_blank">Résultats</a>');
+    site['/7301/ResultList_1.pdf'] = 'Epreuve 1   Garçons, 100m Libre   11 - 12 ans\n05/12/2026   Liste des résultats\n1. MOREAU, Tom   14   CLUBC   1:04.10';
+    const r = (await (await fresh()).readMeetPdfs({ ...meet, status: 'live' }, [alice], /seraing|\besn\b/i))!;
+    expect(r.found.get('a1')!.map((s) => [s.eventNo, s.startTime])).toEqual([
+      [2, '08:36'],
+      [32, '14:00'],
+      [33, '15:10'],
+    ]);
+    // Liste des séries de l'épreuve classée retirée : durée inconnue, le jour seulement pour la suite de la session
+    delete site['/7301/StartList_1.pdf'];
+    const r2 = (await (await fresh()).readMeetPdfs({ ...meet, status: 'live' }, [alice], /seraing|\besn\b/i))!;
+    expect(r2.found.get('a1')!.map((s) => [s.eventNo, s.date, s.startTime])).toEqual([
+      [2, '2026-12-05', undefined],
+      [32, '2026-12-06', '14:00'],
+      [33, '2026-12-06', '15:10'],
+    ]);
+  });
+
   it('programme déjà importé (tout le samedi, sans heure) : jour et heure corrigés', async () => {
     const app = await fresh();
     app.actions.replaceAll({
