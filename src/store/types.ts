@@ -105,6 +105,12 @@ export interface Swim {
   points?: number;
   /** Temps réalisé en compétition masters (25 ans et plus), marqué « M » sur swimrankings. */
   masters?: boolean;
+  /**
+   * Course nagée pour un autre club, avant l'arrivée à l'ESN (nom du club). Historique des membres actuels
+   * nés après 2000 : compte dans les temps personnels (records personnels, progression, temps limites),
+   * jamais dans les records, les compétitions ni les statistiques du club.
+   */
+  otherClub?: string;
   timing?: 'electronic' | 'manual';
   notes?: string;
   source: 'manual' | 'swimrankings' | 'club' | 'live';

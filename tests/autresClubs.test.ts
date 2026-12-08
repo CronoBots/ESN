@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { CLUB } from '../src/club';
+import { clubName, keepClubRaces, keepsOtherClubs } from '../src/lib/roster';
+import { clubHistorySwims } from '../src/lib/swimrankings';
+import { clubRecords } from '../src/lib/clubRecords';
+import { clubMeets } from '../src/lib/stats';
+import { meetSummaries } from '../src/lib/meetRecap';
+import type { Swim, Swimmer } from '../src/store/types';
+
+/*
+ * Membres actuels nés après 2000 : leurs temps nagés pour un autre club, avant l'ESN, sont gardés comme temps
+ * personnels, jamais dans les records, les compétitions ni les statistiques du club (noms fictifs uniquement).
+ */
+
+const HEADER = `@@URL:https://www.swimrankings.net/index.php?page=athleteDetail&athleteId=1234567
+@@GENDER:F
+DUPONT, Emma (2012)
+BEL - Ecole Seraing Natation`;
+const TEXT = `${HEADER}
+100m Libre\t25m\t1:05.00\t420\t12 oct 2023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation\t1\tFinale
+100m Libre\t25m\t1:10.00\t400\t11 oct 2025\tSeraing\tMeeting Janus\tBEL - Ecole Seraing Natation\t2
+@@50m Dos\t25m\tDSQ\t\t13 oct 2023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation\t\t\t\t6.4 - Virage`;
+
+describe('qui garde les temps d’un autre club', () => {
+  it('membres actuels nés après 2000 seulement', () => {
+    expect(keepsOtherClubs({ birthYear: 2012 })).toBe(true);
+    expect(keepsOtherClubs({ birthYear: 2001 })).toBe(true);
+    expect(keepsOtherClubs({ birthYear: 2000 })).toBe(false);
+    expect(keepsOtherClubs({ birthYear: 1985 })).toBe(false);
+    expect(keepsOtherClubs({ birthYear: 2012, former: true })).toBe(false);
+    expect(keepsOtherClubs({})).toBe(false);
+    expect(clubName('BEL - Club Exemple Natation')).toBe('Club Exemple Natation');
+    expect(clubName('Club Exemple')).toBe('Club Exemple');
+  });
+});
+
+describe('publication de l’historique', () => {
+  it('né après 2000 : les courses d’un autre club restent, avec leur club ; sinon elles sont retirées', () => {
+    const kept = keepClubRaces(TEXT, CLUB.match, true);
+    expect(kept).toMatchObject({ kept: 1, dropped: 0, other: 2, verified: true });
+    expect(kept.text).toMatch(/Club Exemple/);
+    expect(kept.text).toMatch(/^@@CLUBS$/m);
+    const dropped = keepClubRaces(TEXT, CLUB.match);
+    expect(dropped).toMatchObject({ kept: 1, dropped: 2, other: 0, verified: true });
+    expect(dropped.text).not.toMatch(/Club Exemple/);
+    // Une ancienne version de l'application relit le fichier publié : elle n'en garde que les courses de l'ESN
+    expect(keepClubRaces(kept.text, CLUB.match).text).toBe(dropped.text);
+  });
+
+  it('lecture : les courses d’un autre club sont marquées, celles de l’ESN non', () => {
+    const swims = clubHistorySwims(keepClubRaces(TEXT, CLUB.match, true).text, CLUB.match, true).swims;
+    expect(swims.map((s) => [s.date, s.timeCs ?? s.status, s.otherClub])).toEqual([
+      ['2023-10-12', 6500, 'Club Exemple Natation'],
+      ['2023-10-13', 'DSQ', 'Club Exemple Natation'],
+      ['2025-10-11', 7000, undefined],
+    ]);
+    expect(swims[0]).toMatchObject({ place: 1, round: 'FINAL' });
+    // Membre qui ne les garde pas (ancien membre, né en 2000 ou avant) : retirées même si le fichier les contient
+    expect(clubHistorySwims(TEXT, CLUB.match, false).swims.map((s) => s.date)).toEqual(['2025-10-11']);
+  });
+});
+
+const swimmer = (id: string, birthYear: number): Swimmer =>
+  ({ id, firstName: id, lastName: 'TEST', gender: 'F', birthYear, color: 0, relation: 'child', member: true }) as Swimmer;
+let n = 0;
+const swim = (swimmerId: string, meetId: string, date: string, timeCs: number, extra: Partial<Swim> = {}): Swim =>
+  ({
+    id: `s${n++}`,
+    swimmerId,
+    meetId,
+    context: 'competition',
+    date,
+    distance: 100,
+    stroke: 'FREE',
+    course: 'SCM',
+    timeCs,
+    status: 'OK',
+    round: 'TIM',
+    source: 'swimrankings',
+    createdAt: 0,
+    updatedAt: 0,
+    ...extra,
+  }) as Swim;
+
+describe('records et statistiques du club : temps de l’ESN seulement', () => {
+  const swimmers = [swimmer('ana', 2012), swimmer('bea', 2011)];
+  const swims = [
+    swim('ana', 'm-autre', '2023-10-12', 6500, { otherClub: 'Club Exemple Natation', place: 1 }),
+    swim('ana', 'm-esn', '2025-10-11', 7000),
+    swim('bea', 'm-esn', '2025-10-11', 6900),
+  ];
+
+  it('un temps plus rapide nagé pour un autre club n’est jamais le record du club', () => {
+    const rec = clubRecords(swims, swimmers, { course: 'SCM', gender: 'F' }).get('100-FREE');
+    expect(rec).toMatchObject({ swimmer: { id: 'bea' }, swim: { timeCs: 6900 } });
+  });
+
+  it('la compétition nagée pour un autre club n’est pas une compétition du club', () => {
+    expect([...clubMeets(swims, swimmers)]).toEqual(['m-esn']);
+    const sum = meetSummaries(swims, swimmers, new Map());
+    expect(sum.has('m-autre')).toBe(false);
+    expect(sum.get('m-esn')).toMatchObject({ swimmers: 2 });
+  });
+});
+
+describe('import dans l’application', () => {
+  beforeEach(() => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('la course d’un autre club est ajoutée avec son club ; elle compte dans les temps personnels', async () => {
+    vi.resetModules();
+    const { initStore, actions, getState } = await import('../src/store/store');
+    const { computePbFlags } = await import('../src/lib/stats');
+    await initStore();
+    const id = actions.addSwimmer({ firstName: 'Emma', lastName: 'DUPONT', gender: 'F', birthYear: 2012, relation: 'child' }).id;
+    const parsed = clubHistorySwims(keepClubRaces(TEXT, CLUB.match, true).text, CLUB.match, true);
+    actions.importSwimrankings({ swimmerId: id }, parsed.swims, { select: false });
+    const mine = getState().swims.filter((s) => s.swimmerId === id);
+    expect(mine.map((s) => [s.date, s.otherClub]).sort()).toEqual([
+      ['2023-10-12', 'Club Exemple Natation'],
+      ['2023-10-13', 'Club Exemple Natation'],
+      ['2025-10-11', undefined],
+    ]);
+    // 1:10.00 à l'ESN n'est pas un record personnel : 1:05.00 nagé avant, pour l'autre club
+    const flags = computePbFlags(getState().swims, false);
+    expect(flags.get(mine.find((s) => s.date === '2025-10-11')!.id)?.isPB).toBe(false);
+    expect(flags.get(mine.find((s) => s.date === '2025-10-11')!.id)).toMatchObject({ prevBestCs: 6500 });
+    expect(flags.get(mine.find((s) => s.date === '2023-10-12')!.id)?.isFirst).toBe(true);
+  });
+});

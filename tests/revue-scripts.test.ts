@@ -124,6 +124,21 @@ describe('scripts/roster.mjs historique', () => {
     expect(existsSync(join(dir, 'data/club-rankings.json'))).toBe(false);
   }, 60_000);
 
+  it('membre actuel né après 2000 : ses courses d’un autre club sont publiées ; ancienne membre : retirées', async () => {
+    const OTHER = 'BEL - Club Exemple Natation';
+    const lucas = `${header('MARTIN, Lucas (2012)')}\n${[race('50m Libre', '35.20', '11 oct 2025'), race('50m Libre', '36.90', '12 oct 2022', OTHER)].join('\n')}`;
+    const chloe = `${header('LAMBERT, Chloé (2010)')}\n${[race('50m Libre', '33.10', '11 oct 2023'), race('50m Libre', '34.00', '12 oct 2020', OTHER)].join('\n')}`;
+    const dir = await setup({ 'historique/MARTIN_Lucas.txt': lucas, 'historique/LAMBERT_Chloe.txt': chloe });
+    const r = run(dir, 'historique', 'historique');
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/✓ MARTIN_Lucas\.txt : 2 temps \(dont 1 nagés pour un autre club, gardés/);
+    expect(r.out).toMatch(/✓ LAMBERT_Chloe\.txt : 1 temps \(1 nagés pour un autre club, retirés\)/);
+    const athletes = (await decryptHistory(read(dir, 'club-history.json'), KEY)).athletes;
+    expect(textOf(athletes, 'MARTIN')).toContain(OTHER);
+    expect(textOf(athletes, 'MARTIN')).toMatch(/^@@CLUBS/m);
+    expect(textOf(athletes, 'LAMBERT')).not.toContain(OTHER);
+  }, 60_000);
+
   it('scripts-8 : une année de naissance différente de la liste est signalée, pas marquée ✓', async () => {
     const dir = await setup({ 'historique/DUPONT_Emma.txt': `${header('DUPONT, Emma (2013)')}\n${race('100m Libre', '1:31.08', '11 oct 2025')}` });
     const r = run(dir, 'historique', 'historique');

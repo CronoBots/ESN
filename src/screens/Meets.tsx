@@ -3,6 +3,7 @@ import { useData } from '../store/store';
 import { fullName, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
 import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { CLUB } from '../club';
 import { navigate } from '../router';
 import { todayISO, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
 import { eventLabel, courseLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
@@ -67,7 +68,8 @@ export function Meets() {
   const engagedByMeet = useMemo(() => {
     const members = new Set(data.swimmers.filter((s) => s.member && !s.former).map((s) => s.id));
     const sets = new Map<string, Set<string>>();
-    for (const s of data.swims) if (s.meetId && members.has(s.swimmerId)) sets.set(s.meetId, (sets.get(s.meetId) ?? new Set()).add(s.swimmerId));
+    for (const s of data.swims)
+      if (s.meetId && members.has(s.swimmerId) && !s.otherClub) sets.set(s.meetId, (sets.get(s.meetId) ?? new Set()).add(s.swimmerId));
     return new Map([...sets].map(([id, set]) => [id, set.size]));
   }, [data.swims, data.swimmers]);
 
@@ -162,6 +164,15 @@ export function Meets() {
                 de l’organisateur.
               </div>
             )}
+            <BelgianCalendarLink />
+          </Section>
+        )}
+        {comingUp.length === 0 && (
+          <Section title="À venir">
+            <div className="section-foot" style={{ marginTop: 0 }}>
+              Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.
+            </div>
+            <BelgianCalendarLink />
           </Section>
         )}
 
@@ -643,5 +654,15 @@ export function MeetDetail({ id }: { id: string }) {
         </Section>
       </main>
     </>
+  );
+}
+
+/** Calendrier complet des compétitions en Belgique (swimrankings), à consulter dans le navigateur. */
+function BelgianCalendarLink() {
+  return (
+    <a className="ev-source meets-calendar" href={CLUB.belgianCalendar} target="_blank" rel="noopener noreferrer">
+      Toutes les compétitions en Belgique (swimrankings)
+      <Icon name="chevronRight" />
+    </a>
   );
 }

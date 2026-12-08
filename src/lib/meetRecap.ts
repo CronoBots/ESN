@@ -275,7 +275,7 @@ export function recapText(
 /** Compétitions du club en cours aujourd'hui (au moins une course d'un membre actif). */
 export function liveClubMeets(meets: Meet[], swims: Swim[], swimmers: Swimmer[], today: string): Meet[] {
   const members = new Set(swimmers.filter((s) => s.member && !s.former).map((s) => s.id));
-  const withClub = new Set(swims.filter((s) => s.meetId && members.has(s.swimmerId)).map((s) => s.meetId!));
+  const withClub = new Set(swims.filter((s) => s.meetId && members.has(s.swimmerId) && !s.otherClub).map((s) => s.meetId!));
   return meets.filter((m) => m.startDate <= today && (m.endDate ?? m.startDate) >= today && withClub.has(m.id));
 }
 
@@ -292,7 +292,8 @@ export function meetSummaries(swims: Swim[], swimmers: Swimmer[], pbFlags: Map<s
   const medals = new Set(medalSwims(swims).map((s) => s.id));
   const out = new Map<string, MeetSummary & { ids: Set<string> }>();
   for (const s of swims) {
-    if (!s.meetId || !members.has(s.swimmerId)) continue;
+    // Course nagée pour un autre club (avant l'ESN) : pas dans le bilan du club
+    if (!s.meetId || !members.has(s.swimmerId) || s.otherClub) continue;
     let m = out.get(s.meetId);
     if (!m) out.set(s.meetId, (m = { swimmers: 0, swum: 0, pbs: 0, podiums: 0, ids: new Set() }));
     m.ids.add(s.swimmerId);

@@ -122,7 +122,8 @@ function bestSince(list: OfficialRecordsList, swims: Swim[], swimmers: Swimmer[]
     for (const s of swims) {
       if (s.date <= list.asOf) continue;
       const sw = members.get(s.swimmerId);
-      if (!sw || !countsForRecords(s, false)) continue;
+      // Course nagée pour un autre club (avant l'ESN) : jamais un record du club
+      if (!sw || s.otherClub || !countsForRecords(s, false)) continue;
       const age = ageAt(s, sw);
       const k = `${s.distance}-${s.stroke}`;
       for (const sec of OFFICIAL_SECTIONS) {

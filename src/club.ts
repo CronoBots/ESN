@@ -19,6 +19,8 @@ export const CLUB = {
   member: /ecole\s+seraing|^esn$/i,
   /** Pays des compétitions suivies sur live.swimrankings.net. */
   liveNation: 'BEL',
+  /** Calendrier complet des compétitions en Belgique (saison en cours), ouvert dans le navigateur. */
+  belgianCalendar: 'https://www.swimrankings.net/index.php?page=CalendarList&Nation=BEL&nationId=0&SubPage=CURRENT',
   /**
    * Clé de la liste et de l'historique du club (fichiers chiffrés de public/data).
    * Application ouverte à tous, sans connexion (décision du club) : la clé est

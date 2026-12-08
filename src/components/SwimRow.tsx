@@ -18,6 +18,11 @@ export function SwimBadges({ swim, pb }: { swim: Swim; pb?: PbInfo }) {
           Masters
         </span>
       )}
+      {swim.otherClub && (
+        <span className="badge other-club" title={`Nagé pour ${swim.otherClub}, avant l’ESN : temps personnel, hors records du club`}>
+          Autre club
+        </span>
+      )}
       {pb?.isPB && <span className="badge pb">PB</span>}
       {pb?.isFirst && <span className="badge first">1er temps</span>}
     </>

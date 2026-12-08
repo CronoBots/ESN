@@ -199,15 +199,32 @@ export async function decryptHistory(enc: EncryptedRoster, code: string): Promis
 }
 
 /**
+ * Nageurs dont l'historique garde aussi les courses nagées pour un autre club (avant leur arrivée à l'ESN) :
+ * membres actuels nés après 2000 (décision du club). Ces courses comptent dans leurs temps personnels
+ * (records personnels, progression, temps limites), jamais dans les records ni les statistiques du club.
+ */
+export const OTHER_CLUBS_BORN_AFTER = 2000;
+export const keepsOtherClubs = (m: { birthYear?: number; former?: boolean }) => !m.former && !!m.birthYear && m.birthYear > OTHER_CLUBS_BORN_AFTER;
+
+/** Nom d'un club tel que relevé sur swimrankings, sans la nation (« BEL - Club Exemple » → « Club Exemple »). */
+export const clubName = (raw: string) => raw.trim().replace(/^[A-Z]{3}\s*-\s*/, '').trim();
+
+/**
  * Courses nagées pour le club seulement. Sur swimrankings, chaque course est relevée avec le club
  * pour lequel le nageur nageait (8e colonne) : une course nagée pour un autre club (avant son
- * arrivée, après son départ) est retirée. Les colonnes suivantes (place, tour, passages) restent.
+ * arrivée, après son départ) est retirée, sauf `otherClubs` (membre actuel né après 2000 : elle est
+ * gardée, `other`, avec son club). Les colonnes suivantes (place, tour, passages) restent.
  * Quand toutes les courses portent leur club, l'en-tête reçoit « @@CLUBS » : historique vérifié.
  */
-export function keepClubRaces(text: string, club: RegExp): { text: string; kept: number; dropped: number; verified: boolean } {
+export function keepClubRaces(
+  text: string,
+  club: RegExp,
+  otherClubs = false,
+): { text: string; kept: number; dropped: number; other: number; verified: boolean } {
   const out: string[] = [];
   let kept = 0;
   let dropped = 0;
+  let other = 0;
   let withClub = 0;
   let marked = false;
   for (const line of text.split(/\r?\n/)) {
@@ -223,21 +240,26 @@ export function keepClubRaces(text: string, club: RegExp): { text: string; kept:
     if (cols.length >= 8 && cols[7].trim()) {
       withClub++;
       if (!club.test(cols[7].trim())) {
-        dropped++;
+        if (!otherClubs) {
+          dropped++;
+          continue;
+        }
+        other++;
+        out.push(line);
         continue;
       }
     }
     out.push(line);
     kept++;
   }
-  const verified = marked || (kept + dropped > 0 && withClub === kept + dropped);
+  const verified = marked || (kept + dropped + other > 0 && withClub === kept + dropped + other);
   if (verified) {
     // Marque après les lignes « @@… » du début
     let at = 0;
     while (at < out.length && /^@@/.test(out[at].trim())) at++;
     out.splice(at, 0, '@@CLUBS');
   }
-  return { text: out.join('\n'), kept, dropped, verified };
+  return { text: out.join('\n'), kept, dropped, other, verified };
 }
 
 /** Fichier d'un nageur dans historique/ ou classements/ : « NOM_Prenom.txt » ; « _suivi.txt » (suivi du relevé) n'en est pas un. */

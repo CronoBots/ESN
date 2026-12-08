@@ -9,7 +9,9 @@
 //   node scripts/roster.mjs historique DOSSIER CODE      chiffre l'historique swimrankings (un .txt par nageur)
 //                                                        dans public/data/club-history.json (fusionné avec
 //                                                        l'historique déjà publié : rien n'est perdu) ; seules
-//                                                        les courses nagées pour l'ESN sont gardées (8e colonne) ;
+//                                                        les courses nagées pour l'ESN sont gardées (8e colonne),
+//                                                        sauf pour les membres actuels nés après 2000 (aussi celles
+//                                                        d'un autre club : temps personnels, hors records du club) ;
 //                                                        un fichier plus pauvre que la version publiée (moins de
 //                                                        temps, @@PARTIEL, club non relevé) est écarté sans --remplacer
 //   node scripts/roster.mjs inscriptions FICHIER [CODE]  inscriptions du club à une compétition (PDF « inscription_ESN_pour_… »
@@ -37,7 +39,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, memberKey, normalizeCode, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -159,19 +161,27 @@ if (cmd === 'code') {
     const h = historyHeader(raw);
     if (!h) throw new Error(`${f} : en-tête « NOM, Prénom (AAAA) » introuvable`);
     checkTwin(seen, h, f);
-    // Seulement les courses nagées pour l'ESN (club relevé en 8e colonne)
-    const { text, kept, dropped, verified } = keepClubRaces(raw, CLUB.match);
     // Comme dans l'application : même année de naissance quand les deux sont connues
-    const known = roster.members.some((m) => sameMember(m, h));
+    const member = roster.members.find((m) => sameMember(m, h));
+    const known = !!member;
+    // Courses nagées pour l'ESN (club relevé en 8e colonne) ; membre actuel né après 2000 : aussi celles
+    // d'un autre club (ses temps personnels, jamais dans les records du club)
+    const { text, kept, dropped, other, verified } = keepClubRaces(raw, CLUB.match, !!member && keepsOtherClubs(member));
     const otherYear = !known && roster.members.some((m) => memberKey({ ...m, birthYear: undefined }) === memberKey({ ...h, birthYear: undefined }));
     const mark = known ? '✓' : otherYear ? '⚠ année de naissance différente de la liste (corrigez l’en-tête ou ajoutez l’autre nom) :' : '⚠ pas dans la liste du club :';
-    const club = verified ? (dropped ? ` (${dropped} nagés pour un autre club, retirés)` : ' (tous pour l’ESN)') : ' ⚠ club des courses non relevé';
+    const club = verified
+      ? other
+        ? ` (dont ${other} nagés pour un autre club, gardés : temps personnels, hors records du club)`
+        : dropped
+          ? ` (${dropped} nagés pour un autre club, retirés)`
+          : ' (tous pour l’ESN)'
+      : ' ⚠ club des courses non relevé';
     // Version publiée plus riche (fichier ancien resté sur cet ordinateur) : gardée, sauf --remplacer
     const old = previous.find((a) => sameMember(a, h));
     const was = old ? ` (publié : ${races(old.text)})` : '';
     const poorer = !old
       ? ''
-      : kept + dropped < races(old.text)
+      : kept + dropped + other < races(old.text)
         ? 'moins de temps que la version publiée'
         : /^@@PARTIEL/m.test(raw) && !/^@@PARTIEL/m.test(old.text)
           ? 'historique provisoire (@@PARTIEL), la version publiée est complète'
@@ -182,7 +192,7 @@ if (cmd === 'code') {
       console.log(`⚠ ${f} : ${kept} temps${was}, ${poorer} : version publiée gardée (--remplacer pour publier ce fichier)`);
       continue;
     }
-    console.log(`${mark} ${f} : ${kept} temps${was}${club}`);
+    console.log(`${mark} ${f} : ${kept + other} temps${was}${club}`);
     athletes.push({ ...h, text });
   }
   // Nageurs déjà publiés absents du dossier (autre ordinateur, dossier vidé…) : gardés tels quels,
