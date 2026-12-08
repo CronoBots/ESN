@@ -209,6 +209,50 @@ export const keepsOtherClubs = (m: { birthYear?: number; former?: boolean }) => 
 /** Nom d'un club tel que relevé sur swimrankings, sans la nation (« BEL - Club Exemple » → « Club Exemple »). */
 export const clubName = (raw: string) => raw.trim().replace(/^[A-Z]{3}\s*-\s*/, '').trim();
 
+/** Mois d'une date swimrankings (« 18 oct 2026 », « 3 juil. 2026 », « 12 Apr 2026 ») ; 0 si illisible. */
+function monthNumber(word: string): number {
+  const w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const order: [RegExp, number][] = [
+    [/^jan/, 1], [/^fe/, 2], [/^(mar|maa|mrt)/, 3], [/^(av|ap)/, 4], [/^(mai|may|mei)/, 5],
+    [/^(juin|jun)/, 6], [/^(juil|jul)/, 7], [/^(ao|au)/, 8], [/^se/, 9], [/^(oc|ok)/, 10], [/^no/, 11], [/^(de|dez)/, 12],
+  ];
+  return order.find(([re]) => re.test(w))?.[1] ?? 0;
+}
+
+/** Date AAAA-MM d'une date swimrankings (« 18 oct 2026 » → « 2026-10 ») ; '' si illisible. */
+export function historyMonth(date: string): string {
+  const m = /(\d{1,2})\.?\s+([^\s\d.]+)\.?\s+(\d{4})/.exec(date);
+  const month = m ? monthNumber(m[2]) : 0;
+  return month ? `${m![3]}-${String(month).padStart(2, '0')}` : '';
+}
+
+/**
+ * Compétitions nagées pour un autre club, depuis `since` (AAAA-MM-JJ, au mois près), dont aucune course n'a sa place
+ * (9e colonne) : leurs médailles ne sont pas encore connues. Pour les membres actuels nés après 2000, dont ces courses
+ * sont publiées ; à relever sur la page de la compétition (ligne du nageur).
+ */
+export function otherClubMeetsWithoutPlace(text: string, club: RegExp, since: string): { date: string; city: string; meet: string; club: string }[] {
+  const meets = new Map<string, { dates: string[]; city: string; meet: string; club: string; placed: boolean }>();
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*@@/.test(line)) continue;
+    const c = line.split('\t');
+    if (c.length < 8 || !c[7].trim() || club.test(c[7].trim())) continue;
+    const month = historyMonth(c[4]);
+    if (!month || month < since.slice(0, 7)) continue;
+    // Compétition sur plusieurs jours : une seule page, ses dates réunies
+    const key = `${month}|${c[5].trim()}|${c[6].trim()}`;
+    const m = meets.get(key) ?? { dates: [] as string[], city: c[5].trim(), meet: c[6].trim(), club: clubName(c[7].trim()), placed: false };
+    if (!m.dates.includes(c[4].trim())) m.dates.push(c[4].trim());
+    if (/^\s*\d{1,3}\b/.test(c[8] ?? '')) m.placed = true;
+    meets.set(key, m);
+  }
+  return [...meets]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, m]) => m)
+    .filter((m) => !m.placed)
+    .map(({ dates, city, meet, club }) => ({ date: dates.sort((a, b) => parseInt(a) - parseInt(b)).join(', '), city, meet, club }));
+}
+
 /**
  * Courses nagées pour le club seulement. Sur swimrankings, chaque course est relevée avec le club
  * pour lequel le nageur nageait (8e colonne) : une course nagée pour un autre club (avant son

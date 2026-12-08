@@ -5,7 +5,8 @@
 //                                                        l'application (src/club.ts) demande --nouveau-code
 //   node scripts/roster.mjs verifier CODE                relit le fichier publié avec ce code
 //   node scripts/roster.mjs lire CODE                    affiche la liste des membres (sur votre ordinateur seulement)
-//   node scripts/roster.mjs manquants CODE               membres actifs dont l'historique n'est pas encore publié
+//   node scripts/roster.mjs manquants CODE               membres actifs dont l'historique n'est pas encore publié, et
+//                                                        compétitions d'un autre club sans place relevée (médailles)
 //   node scripts/roster.mjs historique DOSSIER CODE      chiffre l'historique swimrankings (un .txt par nageur)
 //                                                        dans public/data/club-history.json (fusionné avec
 //                                                        l'historique déjà publié : rien n'est perdu) ; seules
@@ -39,11 +40,12 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, otherClubMeetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { CLUB } from '../src/club.ts';
+import { MEDALS_SINCE } from '../src/lib/medals.ts';
 import { announcedTotals, mergeEntries, parseClubEntries } from '../src/lib/clubEntries.ts';
 
 /** Historique déjà publié (vide s'il n'y en a pas). */
@@ -148,6 +150,20 @@ if (cmd === 'code') {
   console.log(`\n${unchecked.length} membres actifs dont le club de chaque course reste à relever (nageurs qui ont pu changer de club)`);
   console.log('groupe;nom;prénom;année;sexe');
   for (const m of unchecked) console.log([m.group ?? '', m.lastName, m.firstName, m.birthYear ?? '', m.gender].join(';'));
+  // Membres actuels nés après 2000 : compétitions nagées pour un autre club sans place relevée (médailles inconnues)
+  const placeless = roster.members
+    .filter((m) => keepsOtherClubs(m))
+    .flatMap((m) => {
+      const a = done.find((x) => sameMember(x, m));
+      return a ? otherClubMeetsWithoutPlace(a.text, CLUB.match, MEDALS_SINCE).map((x) => ({ m, ...x })) : [];
+    });
+  const who = new Set(placeless.map((x) => memberKey(x.m))).size;
+  console.log(
+    `\n${placeless.length} compétitions nagées pour un autre club depuis le ${MEDALS_SINCE} sans place relevée` +
+      (who ? ` (${who} membre${who > 1 ? 's' : ''}) : médailles pas encore comptées` : ''),
+  );
+  console.log('nom;prénom;année;date;ville;compétition;club');
+  for (const x of placeless) console.log([x.m.lastName, x.m.firstName, x.m.birthYear ?? '', x.date, x.city, x.meet, x.club].join(';'));
 } else if (cmd === 'historique') {
   const [dir, argCode] = args;
   const code = argCode ?? process.env.ESN_CODE ?? CLUB.accessKey;

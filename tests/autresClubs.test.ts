@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { CLUB } from '../src/club';
-import { clubName, keepClubRaces, keepsOtherClubs } from '../src/lib/roster';
+import { clubName, historyMonth, keepClubRaces, keepsOtherClubs, otherClubMeetsWithoutPlace } from '../src/lib/roster';
 import { clubHistorySwims } from '../src/lib/swimrankings';
 import { clubRecords } from '../src/lib/clubRecords';
 import { clubMeets } from '../src/lib/stats';
@@ -178,5 +178,40 @@ describe('moment du changement de club', () => {
     expect([...at.keys()].map((s) => s.meetId)).toEqual(['m1', 'm6']);
     // Première course du nouveau club masquée par un filtre : le repère passe à la suivante affichée
     expect([...changeStartingAt(clubChanges(list), [list[5], list[7]], (s) => s.date).keys()].map((s) => s.meetId)).toEqual(['m7']);
+  });
+});
+
+describe('médailles gagnées pour un autre club', () => {
+  it('comptées avec le détail ESN / autre club ; compétitions d’un autre club sans place repérées', async () => {
+    const { countedMedalSwims, otherClubMedals } = await import('../src/lib/medals');
+    const A = 'Club Exemple Natation';
+    const list = [
+      swim('ana', 'm1', '2024-05-12', 7400, { otherClub: A, place: 1 }),
+      swim('ana', 'm1', '2024-05-12', 8400, { otherClub: A, place: 5, distance: 50 }),
+      // Compétition d'un autre club sans aucune place relevée : médailles inconnues
+      swim('ana', 'm2', '2024-06-02', 7300, { otherClub: A }),
+      // Avant le début du compte des médailles : ni comptée ni à relever
+      swim('ana', 'm0', '2016-05-01', 9000, { otherClub: A }),
+      swim('ana', 'm3', '2025-10-11', 7000, { place: 2 }),
+      swim('ana', 'm4', '2025-11-15', 6900, { place: 3 }),
+    ];
+    expect(countedMedalSwims(list, 'ana').map((s) => s.place)).toEqual([1, 2, 3]);
+    expect(otherClubMedals(list, 'ana')).toEqual({ other: 1, pendingMeets: 1 });
+    expect(otherClubMedals(list.filter((s) => !s.otherClub), 'ana')).toEqual({ other: 0, pendingMeets: 0 });
+  });
+
+  it('liste à relever : compétitions d’un autre club depuis le début du compte, sans place, jours réunis', () => {
+    const text = `${HEADER}
+100m Libre\t25m\t1:05.00\t420\t12 oct 2023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation
+50m Libre\t25m\t30.00\t400\t13 oct 2023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation
+100m Dos\t50m\t1:15.00\t410\t3 juil 2024\tAnvers\tOpen d'été\tBEL - Club Exemple Natation\t2\tFinale
+100m Dos\t25m\t1:20.00\t380\t8 mai 2016\tNamur\tMeeting de printemps\tBEL - Club Exemple Natation
+100m Libre\t25m\t1:02.00\t450\t11 oct 2025\tSeraing\tMeeting Janus\tBEL - Ecole Seraing Natation`;
+    expect(historyMonth('3 juil. 2024')).toBe('2024-07');
+    expect(historyMonth('7 fév 2026')).toBe('2026-02');
+    expect(historyMonth('12 Jun 2024')).toBe('2024-06');
+    expect(otherClubMeetsWithoutPlace(text, CLUB.match, '2017-09-01')).toEqual([
+      { date: '12 oct 2023, 13 oct 2023', city: 'Liège', meet: "Meeting d'automne", club: 'Club Exemple Natation' },
+    ]);
   });
 });

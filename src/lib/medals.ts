@@ -63,6 +63,22 @@ export function medalCount(list: MedalSwim[]): MedalCount {
   return c;
 }
 
+/**
+ * Médailles d'un nageur arrivé d'un autre club (membres actuels nés après 2000, historique d'avant l'ESN) : celles
+ * gagnées pour un autre club parmi les comptées, et les compétitions d'un autre club depuis MEDALS_SINCE dont aucune
+ * place n'est encore relevée (leurs médailles manquent au compte).
+ */
+export function otherClubMedals(swims: Swim[], swimmerId: string): { other: number; pendingMeets: number } {
+  const mine = swims.filter((s) => s.swimmerId === swimmerId && s.otherClub && s.context === 'competition' && s.date >= MEDALS_SINCE);
+  if (!mine.length) return { other: 0, pendingMeets: 0 };
+  const meets = new Map<string, boolean>();
+  for (const s of mine.filter(isValidResult)) {
+    const k = s.meetId ?? s.date;
+    meets.set(k, (meets.get(k) ?? false) || s.place != null);
+  }
+  return { other: countedMedalSwims(mine).length, pendingMeets: [...meets.values()].filter((placed) => !placed).length };
+}
+
 /** Première date où le classement d'une course du nageur est connu (undefined : aucun classement). */
 export function placesKnownSince(swims: Swim[], swimmerId: string): string | undefined {
   let first: string | undefined;

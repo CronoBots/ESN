@@ -19,7 +19,7 @@ import { swimrankingsUrl } from '../lib/swimrankings';
 import { deName } from '../lib/text';
 import { gapLabel, LevelGoals, useLevelGoals } from './Levels';
 import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from './Qualifying';
-import { SHOW_MEDAL_COUNTS } from '../lib/medals';
+import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
@@ -138,7 +138,9 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     ...(seasonCount ? [{ label: seasonCount > 1 ? 'Saisons' : 'Saison', value: seasonCount === 1 ? '1re' : String(seasonCount) }] : []),
     { label: summary.meets > 1 ? 'Compétitions' : 'Compétition', value: String(summary.meets) },
   ];
-  const kpis: { key: string; label: string; value: string; unit?: string; sub?: ReactNode; open?: () => void }[] = [];
+  // Arrivé d'un autre club : médailles gagnées pour lui (places relevées) et compétitions dont les places manquent
+  const fromOther = useMemo(() => (medals ? otherClubMedals(mine, id) : null), [medals, mine, id]);
+  const kpis: { key: string; label: string; value: string; unit?: string; sub?: ReactNode; note?: string; open?: () => void }[] = [];
   if (signature)
     kpis.push({
       key: 'best',
@@ -173,6 +175,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             ))}
         </span>
       ),
+      note: fromOther?.other
+        ? `dont ${medals.total - fromOther.other}${NB}avec l’ESN`
+        : fromOther?.pendingMeets
+          ? 'autres clubs à venir'
+          : undefined,
       open: () => navigate(`/swimmer/${id}/history?filtre=medailles`),
     });
   kpis.push({
@@ -283,6 +290,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                       {k.unit && <small>{NB}{k.unit}</small>}
                     </b>
                     {k.sub && <span className="pcard-kpi-sub">{k.sub}</span>}
+                    {k.note && <span className="pcard-kpi-sub">{k.note}</span>}
                   </>
                 );
                 return k.open ? (
