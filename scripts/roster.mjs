@@ -41,7 +41,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, normalizeCode, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, mergePublishedPlaces, normalizeCode, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -178,12 +178,15 @@ if (cmd === 'code') {
   const athletes = [];
   const seen = [];
   for (const f of readdirSync(dir).filter(isSwimmerFile).sort()) {
-    const raw = readFileSync(join(dir, f), 'utf8').trim();
-    const h = historyHeader(raw);
+    const file = readFileSync(join(dir, f), 'utf8').trim();
+    const h = historyHeader(file);
     if (!h) throw new Error(`${f} : en-tête « NOM, Prénom (AAAA) » introuvable`);
     checkTwin(seen, h, f);
     // Comme dans l'application : même année de naissance quand les deux sont connues
     const member = roster.members.find((m) => sameMember(m, h));
+    // Places, tours et passages déjà publiés (relevés ailleurs) repris dans ce fichier : jamais perdus
+    const before = previous.find((a) => sameMember(a, h));
+    const { text: raw, restored } = before ? mergePublishedPlaces(file, before.text) : { text: file, restored: 0 };
     const known = !!member;
     // Courses nagées pour l'ESN (club relevé en 8e colonne) ; membre actuel né après 2000 : aussi celles
     // d'un autre club (ses temps personnels, jamais dans les records du club)
@@ -213,7 +216,7 @@ if (cmd === 'code') {
       console.log(`⚠ ${f} : ${kept} temps${was}, ${poorer} : version publiée gardée (--remplacer pour publier ce fichier)`);
       continue;
     }
-    console.log(`${mark} ${f} : ${kept + other} temps${was}${club}`);
+    console.log(`${mark} ${f} : ${kept + other} temps${was}${club}${restored ? ` (${restored} places reprises de la version publiée)` : ''}`);
     athletes.push({ ...h, text });
   }
   // Nageurs déjà publiés absents du dossier (autre ordinateur, dossier vidé…) : gardés tels quels,
