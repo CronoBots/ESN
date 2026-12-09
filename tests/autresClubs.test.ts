@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { CLUB } from '../src/club';
-import { clubName, historyMonth, keepClubRaces, keepsOtherClubs, meetsWithoutPlace } from '../src/lib/roster';
+import { clubName, historyMonth, keepClubRaces, keepsOtherClubs, meetsWithoutPlace, mergePublishedPlaces } from '../src/lib/roster';
 import { clubHistorySwims } from '../src/lib/swimrankings';
 import { clubRecords } from '../src/lib/clubRecords';
 import { clubMeets } from '../src/lib/stats';
@@ -236,5 +236,21 @@ describe('médailles gagnées pour un autre club', () => {
       { date: '9 oct 2016', city: 'Seraing', meet: 'Meeting Janus', club: 'ESN' },
       { date: '12 oct 2023, 13 oct 2023', city: 'Liège', meet: "Meeting d'automne", club: 'Club Exemple Natation' },
     ]);
+  });
+});
+
+describe('places relevées ailleurs', () => {
+  it('reprises de la version publiée quand un fichier ancien est republié, sans rien remplacer', () => {
+    const published = `${HEADER}
+100m Libre\t25m\t1:05.00\t420\t12\u00a0oct\u00a02023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation\t24\tSéries\t31.20
+100m Libre\t25m\t1:10.00\t400\t11 oct 2025\tSeraing\tMeeting Janus\tBEL - Ecole Seraing Natation\t2`;
+    const local = `${HEADER}
+100m Libre\t25m\t1:05.00\t420\t12 oct 2023\tLiège\tMeeting d'automne\tBEL - Club Exemple Natation
+100m Libre\t25m\t1:10.00\t400\t11 oct 2025\tSeraing\tMeeting Janus\tBEL - Ecole Seraing Natation\t3`;
+    const { text, restored } = mergePublishedPlaces(local, published);
+    expect(restored).toBe(1);
+    expect(text.split('\n')[4].split('\t').slice(8)).toEqual(['24', 'Séries', '31.20']);
+    // Place déjà dans le fichier : gardée telle quelle
+    expect(text.split('\n')[5].split('\t')[8]).toBe('3');
   });
 });

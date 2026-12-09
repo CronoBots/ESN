@@ -209,6 +209,38 @@ export const keepsOtherClubs = (m: { birthYear?: number; former?: boolean }) => 
 /** Nom d'un club tel que relevé sur swimrankings, sans la nation (« BEL - Club Exemple » → « Club Exemple »). */
 export const clubName = (raw: string) => raw.trim().replace(/^[A-Z]{3}\s*-\s*/, '').trim();
 
+/**
+ * Places, tours et passages déjà publiés repris dans un fichier d'historique qui ne les a pas (fichier resté sur un
+ * autre ordinateur, relevé fait ailleurs) : même épreuve, bassin, temps et date ; une colonne remplie n'est jamais
+ * remplacée. Rien ne se perd quand un fichier ancien est republié.
+ */
+export function mergePublishedPlaces(text: string, published: string): { text: string; restored: number } {
+  const key = (c: string[]) => [c[0], c[1], c[2], c[4]].map((x) => (x ?? '').replace(/\s+/g, ' ').trim()).join('|');
+  const known = new Map<string, string[]>();
+  for (const line of published.split(/\r?\n/)) {
+    const c = line.split('\t');
+    if (c.length >= 9 && !/^\s*@@/.test(line) && (c[8] || c[9] || c[10])) known.set(key(c), c);
+  }
+  let restored = 0;
+  const out = text.split(/\r?\n/).map((line) => {
+    const c = line.split('\t');
+    if (c.length < 5 || /^\s*@@/.test(line)) return line;
+    const p = known.get(key(c));
+    if (!p) return line;
+    let changed = false;
+    while (c.length < 11) c.push('');
+    for (const i of [8, 9, 10])
+      if (!c[i] && p[i]) {
+        c[i] = p[i];
+        changed = true;
+      }
+    if (!changed) return line;
+    restored++;
+    return c.join('\t');
+  });
+  return { text: out.join('\n'), restored };
+}
+
 /** Mois d'une date swimrankings (« 18 oct 2026 », « 3 juil. 2026 », « 12 Apr 2026 ») ; 0 si illisible. */
 function monthNumber(word: string): number {
   const w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
