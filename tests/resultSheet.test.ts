@@ -129,6 +129,34 @@ Série 1 de 4
     expect(parseSheetHeader([fed.replace('Liste des séries', 'Liste des résultats Finale directe')]).round).toBe('TIM');
   });
 
+  it('feuilles en anglais, allemand et néerlandais (compétitions au Luxembourg, en Flandre)', () => {
+    // Anglais (Splash Meet Manager réglé en anglais)
+    const en = `Christmas Cup Test
+Luxembourg, 12/12/2026 - 13/12/2026
+Event 7   Boys, 100m Breaststroke   12 years and older
+12.12.2026 - 15:30   Start List
+Heat 2 of 4
+3 DUPONT, Hugo   14   Ecole Seraing Natation   1:25.78`;
+    expect(parseSheetHeader([en])).toMatchObject({ eventNo: 7, distance: 100, stroke: 'BREAST', gender: 'M', date: '2026-12-12', startTime: '15:30' });
+    expect(findSwimmerEntry(en, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2014, gender: 'M' })).toEqual({ heat: 2, lane: 3, entryCs: 8578 });
+    expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Girls, 200m Individual Medley')])).toMatchObject({ distance: 200, stroke: 'IM', gender: 'F' });
+    expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Women, 50m Freestyle Heats')])).toMatchObject({ distance: 50, stroke: 'FREE', gender: 'F', round: 'HEAT' });
+    expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Men, 50m Butterfly Final')])).toMatchObject({ stroke: 'FLY', gender: 'M', round: 'FINAL' });
+    expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Men, 50m Backstroke Timed Final')])).toMatchObject({ stroke: 'BACK', round: 'TIM' });
+    // Allemand : le sexe après la nage
+    const de = `Wettkampf 5 - 200m Lagen Mädchen
+Lauf 1 von 3
+4 DUPONT, Léa   14   Ecole Seraing Natation   3:05.10`;
+    expect(parseSheetHeader([de])).toMatchObject({ eventNo: 5, distance: 200, stroke: 'IM', gender: 'F' });
+    expect(findSwimmerEntry(de, { firstName: 'Léa', lastName: 'Dupont', birthYear: 2014, gender: 'F' })).toEqual({ heat: 1, lane: 4, entryCs: 18510 });
+    expect(parseSheetHeader(['Wettkampf 3 - 100m Rücken Männer'])).toMatchObject({ distance: 100, stroke: 'BACK', gender: 'M' });
+    // Néerlandais
+    expect(parseSheetHeader(['Wedstrijd 2   Heren, 50m Vrije slag'])).toMatchObject({ eventNo: 2, distance: 50, stroke: 'FREE', gender: 'M' });
+    expect(parseSheetHeader(['Wedstrijd 4   Meisjes, 100m Vlinderslag'])).toMatchObject({ distance: 100, stroke: 'FLY', gender: 'F' });
+    // Relais : jamais pris pour une épreuve individuelle
+    expect(parseSheetHeader(['Event 9   Mixed, 4 x 50m Freestyle']).distance).toBeUndefined();
+  });
+
   it('plusieurs classements sur la feuille (par catégorie, puis par âge) et prénom réduit à l’initiale', () => {
     const sheet = `Championnat de district Test
 Bastogne, 17 - 18/10/2026

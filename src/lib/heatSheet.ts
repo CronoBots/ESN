@@ -102,7 +102,7 @@ export function parseStartSheet(text: string): EventSheet {
   const heats: SheetHeat[] = [];
   let cur: SheetHeat | null = null;
   for (const line of text.split('\n')) {
-    const h = /^\s*(?:S[ée]rie|Heat|Reeks)\s+(\d+)(?:\s+(?:de|sur|of|van|\/)\s+(\d+))?/i.exec(line);
+    const h = /^\s*(?:S[ée]rie|Heat|Reeks|Lauf)\s+(\d+)(?:\s+(?:de|sur|of|van|von|\/)\s+(\d+))?/i.exec(line);
     if (h) {
       cur = { heat: Number(h[1]), total: h[2] ? Number(h[2]) : undefined, rows: [] };
       heats.push(cur);
@@ -398,7 +398,7 @@ export function eventSeconds(text: string, distance: number): number {
   let total = 0;
   let slowest: number | null = null;
   for (const line of text.split('\n')) {
-    if (/^\s*(?:S[ée]rie|Heat|Reeks)\s+\d+/i.test(line)) {
+    if (/^\s*(?:S[ée]rie|Heat|Reeks|Lauf)\s+\d+/i.test(line)) {
       if (slowest != null) total += heatSeconds(slowest, distance);
       slowest = 0;
       continue;
