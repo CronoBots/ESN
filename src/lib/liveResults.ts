@@ -146,10 +146,25 @@ export function parseMeetList(html: string): LiveMeet[] {
   return out;
 }
 
-export async function listLiveMeets(nation = CLUB.liveNation): Promise<LiveMeet[]> {
+async function listNationMeets(nation: string): Promise<LiveMeet[]> {
   const res = await fetch(`${LIVE_BASE}/?nation=${encodeURIComponent(nation)}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Liste des compétitions indisponible (${res.status})`);
   return parseMeetList(await res.text());
+}
+
+/**
+ * Compétitions de chaque pays suivi (CLUB.liveNations), sans doublon. Un pays dont la liste ne répond
+ * pas est sauté (les autres sont lus) ; erreur seulement si aucune liste n'a pu être lue.
+ */
+export async function listLiveMeets(nations: readonly string[] = CLUB.liveNations): Promise<LiveMeet[]> {
+  const lists = await Promise.allSettled(nations.map(listNationMeets));
+  const ok = lists.filter((l): l is PromiseFulfilledResult<LiveMeet[]> => l.status === 'fulfilled');
+  if (!ok.length) {
+    const failed = lists.find((l): l is PromiseRejectedResult => l.status === 'rejected');
+    throw failed?.reason instanceof Error ? failed.reason : new Error('Liste des compétitions indisponible');
+  }
+  const seen = new Set<string>();
+  return ok.flatMap((l) => l.value).filter((m) => !seen.has(m.id) && !!seen.add(m.id));
 }
 
 /** État d'une compétition d'après ses dates. */
