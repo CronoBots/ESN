@@ -238,6 +238,32 @@ describe('feuilles PDF : une feuille illisible ne fait pas perdre les résultats
   });
 });
 
+describe('compétition annoncée « Live » avant son premier jour (Lux Christmas Cup)', () => {
+  it('est lue comme compétition à venir : sa page est ouverte pour les listes de départ', async () => {
+    const app = await fresh();
+    app.actions.replaceAll(
+      data([swimmer('a1', 'Alice', 'FICTIF', { member: true })], {
+        enabled: true,
+        processed: {},
+        engine: app.SYNC_ENGINE,
+        nations: app.liveNationsKey(),
+      }),
+    );
+    const d = (n: number) => new Date(Date.now() + n * 86400000).toUTCString().split(' ');
+    const [, d1, mon, year] = d(2);
+    const [, d2] = d(3);
+    site['/?nation=BEL'] = '<tbody></tbody>';
+    site['/?nation=LUX'] =
+      `<tr class="live"><td class="tdStatus"><a href="/7401/"><span class="badge badge-live">Live</span></a></td><td class="tdDate"><a href="/7401/"><span class="dateLong">${+d1} - ${+d2} ${mon} ${year}</span></a></td><td class="tdCourse"><a href="/7401/"><span class="course">50m</span></a></td><td class="tdName"><a href="/7401/"><span class="name">Christmas Cup fictive</span></a></td><td class="tdCity"><a href="/7401/">Luxembourg <span class="nation">LUX</span></a></td></tr>`;
+    await app.syncLive({ force: true });
+    // Page de la compétition lue (listes de départ), pas le fichier de résultats d'une compétition en cours
+    expect(calls).toContain('https://live.swimrankings.net/7401/');
+    expect(calls.some((u) => u.includes('/7401/results.lxf'))).toBe(false);
+    expect(app.withDateStatus({ id: '1', name: 'x', status: 'live', startDate: '2099-01-02' }, '2099-01-01').status).toBe('upcoming');
+    expect(app.withDateStatus({ id: '1', name: 'x', status: 'live', startDate: '2099-01-01' }, '2099-01-01').status).toBe('live');
+  });
+});
+
 describe('fin de recherche : un nageur renommé pendant la recherche reste à rechercher (import-13)', () => {
   it('ne remet pas dans la liste des compétitions traitées un nageur renommé entre-temps', async () => {
     const app = await fresh();

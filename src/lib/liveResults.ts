@@ -188,6 +188,15 @@ export async function listMirroredMeets(today = todayISO()): Promise<LiveMeet[]>
   }
 }
 
+/**
+ * Compétition pas encore commencée d'après ses dates : à venir, même si la liste l'annonce déjà « Live »
+ * (direct ouvert avant le premier jour, listes de départ publiées). Sans cela, elle n'était lue ni comme
+ * compétition en cours (pas encore commencée) ni comme compétition à venir (étiquette « Live »).
+ */
+export function withDateStatus(m: LiveMeet, today: string): LiveMeet {
+  return m.startDate && today < m.startDate && m.status !== 'upcoming' ? { ...m, status: 'upcoming' } : m;
+}
+
 /** Les deux listes ; une compétition copiée qui paraît aussi sur live.swimrankings.net n'est lue qu'une fois. */
 export function mergeMeetLists(live: LiveMeet[], mirrored: LiveMeet[]): LiveMeet[] {
   const same = (a: LiveMeet, b: LiveMeet) => a.startDate === b.startDate && normName(a.name) === normName(b.name);
@@ -763,7 +772,7 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
   if (live instanceof Error && !mirrored.length) throw live;
   // Feuilles copiées lues par cette recherche (les mêmes empreintes, gardées 50 secondes)
   const signature = await mirroredSignature(mirrored);
-  const all = mergeMeetLists(live instanceof Error ? [] : live, mirrored);
+  const all = mergeMeetLists(live instanceof Error ? [] : live, mirrored).map((m) => withDateStatus(m, today));
   const meets = all.filter((m) => m.status !== 'upcoming' && (!m.startDate || m.startDate <= today));
   // Nouvelle version de la recherche : toutes les compétitions sont relues (sans doublon)
   const start: Record<string, string[]> = (cfg.engine ?? 1) < SYNC_ENGINE ? {} : cfg.processed;
