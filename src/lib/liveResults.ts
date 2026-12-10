@@ -146,6 +146,9 @@ export function parseMeetList(html: string): LiveMeet[] {
   return out;
 }
 
+/** Pays lus par la recherche, sous la forme gardée dans les réglages (« BEL,LUX »). */
+export const liveNationsKey = (nations: readonly string[] = CLUB.liveNations) => nations.join(',');
+
 async function listNationMeets(nation: string): Promise<LiveMeet[]> {
   const res = await fetch(`${LIVE_BASE}/?nation=${encodeURIComponent(nation)}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Liste des compétitions indisponible (${res.status})`);
@@ -871,7 +874,7 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
       const newly = ids.filter((x) => unchanged.has(x) && !start[id]?.includes(x));
       if (newly.length) next[id] = [...new Set([...(next[id] ?? []), ...newly])];
     }
-    actions.updateLiveSync({ processed: next, lastCheck: Date.now(), engine: SYNC_ENGINE });
+    actions.updateLiveSync({ processed: next, lastCheck: Date.now(), engine: SYNC_ENGINE, nations: liveNationsKey() });
   });
   syncedSignature = signature;
   if (added.length) {
@@ -887,8 +890,9 @@ export function shouldAutoSyncLive(clubDay = false): boolean {
   const cfg = s.settings.liveSync;
   if (!cfg.enabled || !s.swimmers.length) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  // Application mise à jour avec une nouvelle façon de chercher : tout de suite
+  // Application mise à jour avec une nouvelle façon de chercher, ou un pays de plus à lire : tout de suite
   if ((cfg.engine ?? 1) < SYNC_ENGINE) return true;
+  if ((cfg.nations ?? 'BEL') !== liveNationsKey()) return true;
   // Nageur ajouté (ou renommé) depuis la dernière recherche : tout de suite (seulement ceux que la recherche traite : pas les anciens membres)
   const known = new Set(Object.values(cfg.processed).flat());
   if (searchedSwimmers(s).some((sw) => !known.has(sw.id))) return true;
