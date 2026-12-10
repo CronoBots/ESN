@@ -128,19 +128,43 @@ describe('recherche automatique : les anciens membres ne la relancent pas (store
         processed: { '9001': ['a1'] },
         lastCheck: Date.now(),
         engine: app.SYNC_ENGINE,
+        nations: app.liveNationsKey(),
       }),
     );
     expect(app.shouldAutoSyncLive()).toBe(false);
     // Jour de compétition au calendrier du club : à chaque passage (5 minutes), même si elle n'est pas encore publiée
     expect(app.shouldAutoSyncLive(true)).toBe(false);
     app.actions.replaceAll(
-      data([swimmer('a1', 'Alice', 'FICTIF')], { enabled: true, processed: { '9001': ['a1'] }, lastCheck: Date.now() - 5 * 60 * 1000, engine: app.SYNC_ENGINE }),
+      data([swimmer('a1', 'Alice', 'FICTIF')], {
+        enabled: true,
+        processed: { '9001': ['a1'] },
+        lastCheck: Date.now() - 5 * 60 * 1000,
+        engine: app.SYNC_ENGINE,
+        nations: app.liveNationsKey(),
+      }),
     );
     expect(app.shouldAutoSyncLive()).toBe(false);
     expect(app.shouldAutoSyncLive(true)).toBe(true);
     // Un nouveau nageur actif : recherche tout de suite
     app.actions.addSwimmer({ firstName: 'Chloé', lastName: 'EXEMPLE', gender: 'F', birthYear: 2015, relation: 'followed' });
     expect(app.shouldAutoSyncLive()).toBe(true);
+  });
+
+  it('un pays de plus à lire (Luxembourg) : recherche tout de suite, une seule fois', async () => {
+    const app = await fresh();
+    // Dernière recherche faite par une version qui ne lisait que la Belgique
+    app.actions.replaceAll(
+      data([swimmer('a1', 'Alice', 'FICTIF')], { enabled: true, processed: { '9001': ['a1'] }, lastCheck: Date.now(), engine: app.SYNC_ENGINE }),
+    );
+    expect(app.shouldAutoSyncLive()).toBe(true);
+    site['/?nation=BEL'] = '<tbody></tbody>';
+    site['/?nation=LUX'] = '<tbody></tbody>';
+    await app.syncLive();
+    expect(app.getState().settings.liveSync.nations).toBe(app.liveNationsKey());
+    expect(calls.some((u) => u.includes('nation=LUX'))).toBe(true);
+    // Compétitions déjà lues gardées : pas de recherche complète
+    expect(app.getState().settings.liveSync.processed['9001']).toEqual(['a1']);
+    expect(app.shouldAutoSyncLive()).toBe(false);
   });
 });
 

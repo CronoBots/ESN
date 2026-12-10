@@ -183,6 +183,11 @@ export interface LiveSyncSettings {
   lastCheck?: number;
   /** Version de la recherche (une nouvelle version relance une recherche complète). */
   engine?: number;
+  /**
+   * Pays dont la liste a été lue à la dernière recherche (« BEL,LUX » ; absent : la Belgique seule). Un
+   * pays ajouté relance la recherche tout de suite ; seules les compétitions pas encore lues le sont.
+   */
+  nations?: string;
 }
 
 /** Classement national d'un nageur du club (swimrankings.net) sur une épreuve, une saison. */
