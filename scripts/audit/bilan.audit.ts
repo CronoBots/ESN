@@ -218,7 +218,9 @@ describe('bilan de la récupération', () => {
     // 5. Résultats en direct
     say('## 5. Résultats en direct (live.swimrankings.net)');
     try {
-      const list = parseMeetList(await (await fetch(`https://live.swimrankings.net/?nation=${CLUB.liveNation}`)).text());
+      const list: ReturnType<typeof parseMeetList> = [];
+      for (const nation of CLUB.liveNations)
+        list.push(...parseMeetList(await (await fetch(`https://live.swimrankings.net/?nation=${nation}`)).text()));
       const meets = list.filter((m) => m.status !== 'upcoming');
       const esn = new Map<string, { a: LenexAthlete; meets: Set<string>; results: number }>();
       const noLenex: string[] = [];

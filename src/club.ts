@@ -17,8 +17,12 @@ export const CLUB = {
   match: /seraing|\besn\b/i,
   /** Nageur du club dans une feuille ou un fichier de résultats (pour l'ajouter à la liste). */
   member: /ecole\s+seraing|^esn$/i,
-  /** Pays des compétitions suivies sur live.swimrankings.net. */
-  liveNation: 'BEL',
+  /**
+   * Pays des compétitions suivies sur live.swimrankings.net : le site range chaque compétition sous le
+   * pays de l'organisateur. Belgique, et Luxembourg où le club va souvent (Euromeet, CIJ Meet,
+   * Diddeleng, Ettelbruck, Christmas Cup) : liste courte, lue en entier à chaque recherche.
+   */
+  liveNations: ['BEL', 'LUX'] as readonly string[],
   /** Calendrier complet des compétitions en Belgique (saison en cours), ouvert dans le navigateur. */
   belgianCalendar: 'https://www.swimrankings.net/index.php?page=CalendarList&Nation=BEL&nationId=0&SubPage=CURRENT',
   /**

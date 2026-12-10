@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
 import { lenexTime, parseLenex, unzipFirst } from '../src/lib/lenex';
-import { parseLiveDates, parseMeetList } from '../src/lib/liveResults';
+import { listLiveMeets, parseLiveDates, parseMeetList } from '../src/lib/liveResults';
 
 // LENEX fictif (même structure que les fichiers publiés par Splash Meet Manager)
 const LEF = `<?xml version="1.0" encoding="UTF-8"?>
@@ -245,6 +245,8 @@ describe('LENEX : disqualification ou forfait au temps nul', () => {
 });
 
 describe('liste des compétitions en direct', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('lit les dates', () => {
     expect(parseLiveDates('13 - 15 Nov 2026')).toEqual({ start: '2026-11-13', end: '2026-11-15' });
     expect(parseLiveDates('31 Oct - 1 Nov 2026')).toEqual({ start: '2026-10-31', end: '2026-11-01' });
@@ -259,6 +261,32 @@ describe('liste des compétitions en direct', () => {
       { id: '123', status: 'live', name: "Meeting d'automne", city: 'Liège', course: 'SCM', startDate: '2026-11-13', endDate: '2026-11-15' },
       { id: '99', status: 'finished', name: 'Open de Namur', city: 'Namur', course: 'LCM', startDate: '2026-11-08', endDate: undefined },
     ]);
+  });
+
+  // Ligne fictive du tableau d'un pays
+  const row = (id: string, name: string, city: string, nation: string) =>
+    `<tr class=""><td class="tdStatus"><a href="/${id}/"><span class="badge">Upcoming</span></a></td><td class="tdDate"><a href="/${id}/"><span class="dateLong"> 12 - 13 Dec 2026</span></a></td><td class="tdCourse"><a href="/${id}/"><span class="course">25m</span></a></td><td class="tdName"><a href="/${id}/"><span class="name">${name}</span></a></td><td class="tdCity"><a href="/${id}/">${city} <span class="nation">${nation}</span></a></td></tr>`;
+
+  it('lit la liste de chaque pays suivi (compétitions au Luxembourg comprises), sans doublon', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const nation = new URL(url).searchParams.get('nation') ?? '';
+      asked.push(nation);
+      const html = nation === 'BEL' ? row('1', 'Dernière Chance', '4300 Waremme', 'BEL') : row('2', 'Christmas Cup', 'Luxembourg', 'LUX') + row('1', 'Dernière Chance', '4300 Waremme', 'BEL');
+      return new Response(`<tbody>${html}</tbody>`);
+    });
+    const meets = await listLiveMeets(['BEL', 'LUX']);
+    expect(asked.sort()).toEqual(['BEL', 'LUX']);
+    expect(meets.map((m) => `${m.id} ${m.city} ${m.startDate}`)).toEqual(['1 Waremme 2026-12-12', '2 Luxembourg 2026-12-12']);
+  });
+
+  it("un pays dont la liste ne répond pas n'empêche pas de lire les autres", async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      new URL(url).searchParams.get('nation') === 'LUX' ? new Response(`<tbody>${row('2', 'Christmas Cup', 'Luxembourg', 'LUX')}</tbody>`) : new Response('', { status: 503 }),
+    );
+    expect((await listLiveMeets(['BEL', 'LUX'])).map((m) => m.id)).toEqual(['2']);
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+    await expect(listLiveMeets(['BEL', 'LUX'])).rejects.toThrow('indisponible');
   });
 });
 
