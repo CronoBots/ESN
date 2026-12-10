@@ -119,6 +119,33 @@ describe('deux espaces : Mon espace et Club', () => {
     expect(mine).not.toContain('Autres compétitions du club');
   });
 
+  it('à venir : dans « Mes nageurs », seulement les compétitions du nageur choisi', () => {
+    // m3 : le club y va (Arthur inscrit), pas Lina ; m4 : Lina inscrite ailleurs le même week-end
+    setData({
+      swimmers: [lina, arthur],
+      meets: [meet('m3', '2099-12-12'), meet('m4', '2099-12-12')],
+      swims: [swim('arthur', 'm3', '2099-12-12', { timeCs: undefined }), swim('lina', 'm4', '2099-12-12', { timeCs: undefined })],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const club = html(Meets, {});
+    expect(club).toContain('Meeting m3');
+    expect(club).toContain('Meeting m4');
+    localStorage.setItem('esn-competitions-vue', 'mine');
+    const mine = html(Meets, {});
+    expect(mine).toContain('Meeting m4');
+    expect(mine).not.toContain('Meeting m3');
+    // Rien au programme : la phrase le dit et renvoie à « Tout le club »
+    setData({
+      swimmers: [lina, arthur],
+      meets: [meet('m3', '2099-12-12')],
+      swims: [swim('arthur', 'm3', '2099-12-12', { timeCs: undefined })],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const none = html(Meets, {});
+    expect(none).not.toContain('Meeting m3');
+    expect(none).toContain('Aucune compétition au programme de Lina');
+  });
+
   it('records : vue du club (records et classements de l’ESN)', () => {
     setData({ swimmers: [lina], meets: [meet('m1', '2025-10-11')], swims: [swim('lina', 'm1', '2025-10-11')], settings: { selectedSwimmerId: 'lina' } as AppData['settings'] });
     localStorage.setItem('esn-records-vue', 'club');

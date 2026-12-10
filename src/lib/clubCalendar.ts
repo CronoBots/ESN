@@ -100,6 +100,12 @@ export function isClubCompetitionDay(cal: ClubCalendar | null, today: string): b
 }
 
 /** Compétitions du calendrier pas encore terminées et pas encore publiées, dans l'ordre. */
+/** Compétition annoncée par le calendrier du club pour ce nageur : membre actuel, de l'un des groupes concernés (sans groupe : toutes). */
+export function clubEventFor(ev: ClubEvent, sw: { member?: boolean; former?: boolean; group?: string }): boolean {
+  if (!sw.member || sw.former) return false;
+  return !ev.groups.length || !sw.group || ev.groups.includes(sw.group);
+}
+
 export function upcomingClubEvents(cal: ClubCalendar | null, meets: Meet[], today: string): ClubEvent[] {
   if (!cal) return [];
   return cal.events.filter((e) => (e.end ?? e.start) >= today && !publishedMeet(e, meets));

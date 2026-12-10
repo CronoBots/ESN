@@ -23,7 +23,7 @@ import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCa
 import { MeetOverviewSections, type OverviewSections } from '../components/MeetOverview';
 import { ClubMeetRecap } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
-import { publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
+import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
 import { championshipShort, useQualifying } from '../components/Qualifying';
 
@@ -79,12 +79,19 @@ export function Meets() {
   // membres (souvent déjà dans un autre club) restent sur leur fiche, pas dans ces listes.
   const clubMeetIds = useMemo(() => clubMeets(data.swims, data.swimmers), [data.swims, data.swimmers]);
 
+  // Vue « Mes nageurs » : seulement ce qui concerne le nageur choisi. Une compétition publiée (inscriptions du
+  // club, programme de l'organisateur) où il n'est pas engagé n'est pas la sienne, même si le club y va.
+  const mine = !clubView && swimmer ? swimmer : null;
   const upcoming = data.meets
-    .filter((m) => (m.endDate ?? m.startDate) >= today && clubMeetIds.has(m.id))
+    .filter((m) => (m.endDate ?? m.startDate) >= today && (mine ? (entriesByMeet.get(m.id) ?? 0) > 0 : clubMeetIds.has(m.id)))
     .sort((a, b) => (a.startDate < b.startDate ? -1 : 1));
-  // Calendrier du club : les compétitions annoncées, avant que l'organisateur publie le programme
+  // Calendrier du club : les compétitions annoncées, avant que l'organisateur publie le programme ; pour un
+  // nageur, celles de son groupe (calendrier du club : membres actuels seulement)
   const cal = useClubCalendar();
-  const calEvents = useMemo(() => upcomingClubEvents(cal, data.meets, today), [cal, data.meets, today]);
+  const calEvents = useMemo(
+    () => upcomingClubEvents(cal, data.meets, today).filter((ev) => !mine || clubEventFor(ev, mine)),
+    [cal, data.meets, today, mine],
+  );
   const comingUp: ({ meet: Meet } | { ev: ClubEvent })[] = [...upcoming.map((meet) => ({ meet })), ...calEvents.map((ev) => ({ ev }))].sort((a, b) =>
     ('meet' in a ? a.meet.startDate : a.ev.start) < ('meet' in b ? b.meet.startDate : b.ev.start) ? -1 : 1,
   );
@@ -179,7 +186,9 @@ export function Meets() {
         {comingUp.length === 0 && (
           <Section title="À venir">
             <div className="section-foot" style={{ marginTop: 0 }}>
-              Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.
+              {mine
+                ? `Aucune compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
+                : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
             </div>
             <BelgianCalendarLink />
           </Section>
