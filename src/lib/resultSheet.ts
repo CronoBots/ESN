@@ -58,12 +58,27 @@ export interface SheetSwimmer {
 }
 
 const STROKES: [RegExp, Stroke][] = [
-  [/^(nage\s*libre|libre|crawl|vrije\s*slag|freestyle)/i, 'FREE'],
-  [/^(dos|rugslag|backstroke)/i, 'BACK'],
-  [/^(brasse|schoolslag|breaststroke)/i, 'BREAST'],
-  [/^(papillon|vlinderslag|butterfly)/i, 'FLY'],
-  [/^(4\s*nages|quatre\s*nages|wisselslag|medley)/i, 'IM'],
+  [/^(nage\s*libre|libre|crawl|vrije\s*slag|freestyle|free|freistil|kraul)/i, 'FREE'],
+  [/^(dos|rugslag|backstroke|back|r[üu]cken)/i, 'BACK'],
+  [/^(brasse|schoolslag|breaststroke|breast|brust)/i, 'BREAST'],
+  [/^(papillon|vlinderslag|butterfly|fly|schmetterling|delphin|delfin)/i, 'FLY'],
+  [/^(4\s*nages|quatre\s*nages|wisselslag|individual\s*medley|medley|lagen)/i, 'IM'],
 ];
+
+/*
+ * En-tête d'une épreuve dans les langues de Splash Meet Manager : français (« Epreuve 9 Messieurs, 100m Brasse »),
+ * anglais (« Event 9 Boys, 100m Breaststroke », compétitions au Luxembourg…), néerlandais (« Wedstrijd 9 Heren,
+ * 100m Schoolslag ») et allemand (« Wettkampf 9 - 100m Brust Männer », sexe après la nage).
+ */
+const GENDER_WORDS =
+  'dames|messieurs|filles|gar[çc]ons|mixte|women|men|girls|boys|ladies|mixed|herren|damen|m[äa]nner|frauen|jungen|m[äa]dchen|knaben|weiblich|m[äa]nnlich|heren|jongens|meisjes|gemengd';
+const STROKE_WORDS =
+  'nage\\s*libre|libre|dos|brasse|papillon|4\\s*nages|quatre\\s*nages|freestyle|backstroke|breaststroke|butterfly|individual\\s*medley|medley|free|back|breast|fly|freistil|r[üu]cken|brust|schmetterling|delphin|delfin|lagen|vrije\\s*slag|rugslag|schoolslag|vlinderslag|wisselslag';
+const EVENT_LINE = new RegExp(`(${GENDER_WORDS})?[,.]?\\s*(\\d{2,4})\\s?m\\s+(${STROKE_WORDS})(?![a-zà-ÿ])`, 'i');
+// Sans « lookbehind » : illisible pour Safari avant iOS 16.4, l'application ne s'ouvrirait plus (tests/compat.test.ts)
+const GENDER_ANYWHERE = new RegExp(`(?:^|[^a-zà-ÿ])(${GENDER_WORDS})(?![a-zà-ÿ])`, 'i');
+const genderOf = (w: string): Gender | undefined =>
+  /dames|filles|women|girls|ladies|damen|frauen|m[äa]dchen|weiblich|meisjes/i.test(w) ? 'F' : /mixte|mixed|gemengd/i.test(w) ? undefined : 'M';
 
 const MEET_WORDS =
   /(meeting|championnat|crit[ée]rium|grand\s+prix|coupe|open|challenge|troph[ée]e|interclubs|m[ée]morial|euromeeting|nocturne|comp[ée]tition|journ[ée]e|gala)/i;
@@ -106,12 +121,12 @@ export function parseSheetHeader(texts: string[]): SheetHeader {
       }
     }
     if (h.eventNo == null) {
-      const m = /[ÉE]preuve\s+(\d{1,3})\b/i.exec(l);
+      const m = /(?:[ÉE]preuve|Event|Wettkampf|Wedstrijd)\s+(\d{1,3})\b/i.exec(l);
       if (m) h.eventNo = +m[1];
     }
     if (!h.startTime) {
       // « 14-11-26 - 15:30 », « 20/11/2026 - 8:30 »
-      const m = /\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\s*-\s*(\d{1,2})[:.](\d{2})/.exec(l);
+      const m = /\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\s*-\s*(\d{1,2})[:.](\d{2})/.exec(l);
       if (m) {
         const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
         const d = makeISO(y, +m[2], +m[1]);
@@ -135,15 +150,19 @@ export function parseSheetHeader(texts: string[]): SheetHeader {
       }
     }
     if (!h.distance) {
-      const m = /(dames|messieurs|filles|gar[çc]ons|mixte|women|men)?[,.]?\s*(\d{2,4})\s?m\s+(nage\s*libre|libre|dos|brasse|papillon|4\s*nages|quatre\s*nages)/i.exec(l);
+      const m = EVENT_LINE.exec(l);
       if (m && !/^\d+\s*x/i.test(l.slice(Math.max(0, m.index - 3), m.index + 2))) {
         const stroke = STROKES.find(([re]) => re.test(m[3]))?.[1];
         if (stroke) {
           h.distance = +m[2];
           h.stroke = stroke;
-          if (m[1]) h.gender = /dames|filles|women/i.test(m[1]) ? 'F' : /mixte/i.test(m[1]) ? undefined : 'M';
+          // Sexe avant la distance, sinon ailleurs sur la ligne (allemand : « 100m Brust Männer »)
+          const g = m[1] ?? GENDER_ANYWHERE.exec(l.slice(m.index + m[0].length))?.[1];
+          if (g) h.gender = genderOf(g);
           if (/finale/i.test(l) && !/s[ée]ries/i.test(l)) h.round = 'FINAL';
           else if (/s[ée]ries/i.test(l)) h.round = 'HEAT';
+          else if (/\bheats?\b|\bprelims?\b|vorl[äa]uf|\breeksen\b/i.test(l)) h.round = 'HEAT';
+          else if (/\bfinal\b/i.test(l) && !/timed\s+final/i.test(l)) h.round = 'FINAL';
         }
       }
     }
@@ -417,7 +436,7 @@ export function findSwimmerEntry(text: string, sw: SheetSwimmer, club?: RegExp):
   const rows = text.split('\n');
   for (let idx = 0; idx < rows.length; idx++) {
     const raw = rows[idx];
-    const h = /(?:S[ée]rie|Heat|Reeks)\s+(\d+)\b/i.exec(raw);
+    const h = /(?:S[ée]rie|Heat|Reeks|Lauf)\s+(\d+)\b/i.exec(raw);
     if (h && !/\d{1,2}[.:]\d{2}/.test(raw)) {
       heat = Number(h[1]);
       continue;
