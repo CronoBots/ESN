@@ -18,6 +18,14 @@ export const CLUB = {
   /** Nageur du club dans une feuille ou un fichier de résultats (pour l'ajouter à la liste). */
   member: /ecole\s+seraing|^esn$/i,
   /**
+   * Équipe du district Liège-Namur-Luxembourg (code « DLNL ») : à certaines compétitions (Lux Christmas
+   * Cup), des nageurs du club sont engagés sous ses couleurs et non sous celles de l'ESN. Ses lignes ne
+   * comptent que pour un nageur de la liste du club (même nom, même année) ; jamais pour en ajouter un.
+   */
+  team: /\bdlnl\b|^\s*district\b|\bdistrict\s+l\.?n\.?l\b|li[eè]ge[\s-]+namur[\s-]+lux/i,
+  /** Ligne d'un nageur de la liste du club dans une feuille : le club ou l'équipe du district (nom et année vérifiés à part). */
+  lines: /seraing|\besn\b|\bdlnl\b|\bdistrict\s+l\.?n\.?l\b/i,
+  /**
    * Pays des compétitions suivies sur live.swimrankings.net : le site range chaque compétition sous le
    * pays de l'organisateur. Belgique, et Luxembourg où le club va souvent (Euromeet, CIJ Meet,
    * Diddeleng, Ettelbruck, Christmas Cup) : liste courte, lue en entier à chaque recherche.

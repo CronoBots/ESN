@@ -86,6 +86,10 @@ describe('inscriptions du club : lecture du fichier', () => {
     expect(r.meet).toMatchObject({ name: meet.name, city: 'Testville', course: 'SCM' });
     expect(r.swims[0]).toMatchObject({ eventNo: 2, round: 'TIM', status: 'OK', entryCs: 4317, date: '2026-12-12', startTime: '09:00', records: { club: 4015 } });
     expect(r.swims[0]).not.toHaveProperty('timeCs');
+    expect(r.swims[0]).not.toHaveProperty('heat');
+    // Programme tiré de la liste de départ de l'organisateur : série et couloir (couloir 0 compris)
+    const a = { ...meet.athletes[0], entries: [{ ...meet.athletes[0].entries[0], heat: 5, lane: 0 }] };
+    expect(entriesReport(meet, a).swims[0]).toMatchObject({ heat: 5, lane: 0 });
   });
 
   it('fichier publié : la même compétition est remplacée, les anciennes retirées ; chiffré et relu', async () => {

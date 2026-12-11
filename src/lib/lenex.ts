@@ -115,6 +115,8 @@ export interface LenexAthlete {
   /** Identifiant swimrankings.net du nageur (attribut LENEX « swrid »). */
   swrid?: string;
   club?: string;
+  /** Code du club dans le fichier (« DLNL » : équipe du district). */
+  clubCode?: string;
   swims: LenexSwim[];
 }
 
@@ -319,6 +321,7 @@ export function parseLenex(xml: string): LenexMeet | null {
         license: a.attrs.license,
         swrid: /^\d+$/.test(a.attrs.swrid ?? '') ? a.attrs.swrid : undefined,
         club: clubName,
+        ...(club.attrs.code ? { clubCode: club.attrs.code } : {}),
         swims,
       });
     }

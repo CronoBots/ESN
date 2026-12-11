@@ -6,6 +6,7 @@ import { makeISO, monthFromToken, todayISO } from './dates';
 import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './lenex';
 import { computePbFlags } from './stats';
 import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
+import { forDistrictTeam, swimsAsMember, swimsForClub } from './clubLine';
 import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader } from './resultSheet';
 import {
   estimateHeatStarts,
@@ -78,7 +79,7 @@ export function liveUrl(id: string, file = ''): string {
 }
 
 /** 2 : lecture des feuilles PDF (résultats et listes de départ). */
-export const SYNC_ENGINE = 7; // 3 : fiche swimrankings reliée ; 4 : séries en direct ; 5 : nouveaux nageurs du club ; 6 : noms à une lettre près ; 7 : places ajoutées aux courses déjà connues (historique)
+export const SYNC_ENGINE = 8; // 3 : fiche swimrankings reliée ; 4 : séries en direct ; 5 : nouveaux nageurs du club ; 6 : noms à une lettre près ; 7 : places ajoutées aux courses déjà connues (historique) ; 8 : membres engagés avec l’équipe du district, listes sur deux colonnes
 
 export interface LiveMeet {
   id: string;
@@ -529,10 +530,10 @@ export async function readMeetPdfs(
       let swim: PdfSwim | null = null;
       if (isResult) {
         // Seulement une ligne de l'ESN : rien d'un autre club (nageur parti, homonyme)
-        const r = names.map((n) => findSwimmerResult([text], n, header, CLUB.match)).find((x) => x && (x.timeCs != null || x.status !== 'OK'));
+        const r = names.map((n) => findSwimmerResult([text], n, header, CLUB.lines)).find((x) => x && (x.timeCs != null || x.status !== 'OK'));
         if (r) swim = { ...base, timeCs: r.timeCs, status: r.status, place: r.place, points: r.points, splits: lapsToSplits(r.laps) };
       } else {
-        const e = names.map((n) => findSwimmerEntry(text, n, CLUB.match)).find(Boolean);
+        const e = names.map((n) => findSwimmerEntry(text, n, CLUB.lines)).find(Boolean);
         // Heure de passage : départ estimé de sa série
         const sheet = parseStartSheet(text);
         const heatStart = e?.heat ? estimateHeatStarts({ ...sheet, header: { ...sheet.header, startTime: eventStart } }, header.distance).heats.find((h) => h.heat === e.heat)?.start : undefined;
@@ -683,9 +684,7 @@ function toImport(l: LenexMeet, a: LenexAthlete) {
 }
 
 /** Le nageur nage-t-il pour l'ESN dans cette compétition (club indiqué dans le fichier de résultats) ? */
-export function swimsForClub(a: Pick<LenexAthlete, 'club'>): boolean {
-  return CLUB.match.test((a.club ?? '').trim());
-}
+export { swimsForClub } from './clubLine';
 
 async function mapLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<void>, onDone?: () => void) {
   let next = 0;
@@ -779,7 +778,7 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
   const processed = { ...start };
   const swimmers = searchedSwimmers(state);
   // Nageurs du club : on lit aussi les feuilles PDF (compétitions récentes sans fichier LENEX, programmes à venir)
-  const club = swimmers.some((s) => s.member) ? CLUB.match : undefined;
+  const club = swimmers.some((s) => s.member) ? CLUB.lines : undefined;
   const soon = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
   const recent = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const upcoming = club ? all.filter((m) => m.status === 'upcoming' && m.startDate && m.startDate <= soon) : [];
@@ -813,7 +812,9 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
         return;
       }
       // Compétition en direct avec des nageurs du club : signalée au robot des notifications
-      if (m.status === 'live' && !isMirrored(m.id) && l.athletes.some((a) => CLUB.member.test((a.club ?? '').trim()))) reportLiveMeet(m.id);
+      // (nageurs de l'ESN, ou de la liste du club engagés avec l'équipe du district)
+      const ours = (a: LenexAthlete) => CLUB.member.test((a.club ?? '').trim()) || (forDistrictTeam(a) && swimmers.some((sw) => sameSwimmer(a, sw) && swimsAsMember(a, sw)));
+      if (m.status === 'live' && !isMirrored(m.id) && l.athletes.some(ours)) reportLiveMeet(m.id);
       // Nageurs du club pas encore dans la liste
       if (club)
         for (const a of l.athletes)
@@ -828,7 +829,7 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
         // Seulement s'il nage pour l'ESN dans cette compétition : rien d'un autre club (nageur parti, homonyme)
         const names = swimmerNames(sw);
         const a =
-          names.map((n) => (index.get(nameKeys(n)[0]) ?? []).find((x) => sameSwimmer(x, n) && swimsForClub(x))).find(Boolean) ??
+          names.map((n) => (index.get(nameKeys(n)[0]) ?? []).find((x) => sameSwimmer(x, n) && swimsAsMember(x, n))).find(Boolean) ??
           l.athletes.find((x) => swimsForClub(x) && names.some((n) => closeSwimmer(x, n)));
         if (!a) continue;
         const report = toImport(l, a);

@@ -430,26 +430,45 @@ export interface SheetEntry {
  *   Série 2 de 3
  *       4 DUPONT, Emma            14       Esn                 1:23.45
  */
+/**
+ * Ligne d'une liste sur deux colonnes : « 2 NOM, Prénom   11   CLUB   NT   2 NOM, Prénom   10   CLUB   5:51.61 »
+ * (même couloir dans les deux séries). Colonne vide : « 0   0 NOM… » (à droite seulement), « … 6:14.79   3 »
+ * (à gauche seulement). Rend la moitié qui porte le nom du nageur et sa colonne (0 : gauche, 1 : droite).
+ */
+function columnOf(raw: string, sw: SheetSwimmer): { text: string; col: 0 | 1 } {
+  const right = /^\s*(\d{1,2})\s+(\d{1,2}\s+[^\d\s].*)$/.exec(raw);
+  if (right) return { text: right[2], col: 1 };
+  const two = /^(.*?(?:\bNT\b|\d{1,2}[.:]\d{2}(?:[.,]\d{2})?))\s+(\d{1,2}\s+[^\d\s].*)$/.exec(raw);
+  if (!two) return { text: raw, col: 0 };
+  return nameOnLine(two[2], sw) >= 0 ? { text: two[2], col: 1 } : { text: two[1], col: 0 };
+}
+
 export function findSwimmerEntry(text: string, sw: SheetSwimmer, club?: RegExp): SheetEntry | null {
   const yy = sw.birthYear ? String(sw.birthYear % 100).padStart(2, '0') : null;
   let heat: number | undefined;
+  // Liste sur deux colonnes (« Heat 1 of 2   Heat 2 of 2 » : deux séries côte à côte, Splash « 2col ») : séries de chaque colonne
+  let heats: number[] = [];
   const rows = text.split('\n');
   for (let idx = 0; idx < rows.length; idx++) {
     const raw = rows[idx];
-    const h = /(?:S[ée]rie|Heat|Reeks|Lauf)\s+(\d+)\b/i.exec(raw);
-    if (h && !/\d{1,2}[.:]\d{2}/.test(raw)) {
-      heat = Number(h[1]);
+    const hs = [...raw.matchAll(/(?:S[ée]rie|Heat|Reeks|Lauf)\s+(\d+)\b/gi)];
+    if (hs.length && !/\d{1,2}[.:]\d{2}/.test(raw)) {
+      heats = hs.map((h) => Number(h[1]));
+      heat = heats[0];
       continue;
     }
-    if (nameOnLine(raw, sw) < 0 || !clubOnLine(rows, idx, club)) continue;
-    const line = clean(raw);
+    if (nameOnLine(raw, sw) < 0) continue;
+    // Deux colonnes : la moitié de la ligne qui porte son nom (sa série, son temps, son club, son année)
+    const half = heats.length === 2 ? columnOf(raw, sw) : null;
+    if (half ? club && !club.test(half.text) : !clubOnLine(rows, idx, club)) continue;
+    const line = clean(half?.text ?? raw);
     // Homonyme d'une autre année de naissance : ce n'est pas lui
     if (yy && /\s\d{2}\s/.test(` ${line} `) && !new RegExp(`(^|\\s)${yy}(\\s|$)`).test(line)) continue;
     const lane = /^(\d{1,2})\s/.exec(line)?.[1];
     const times = [...line.matchAll(/(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})(?!\d)/g)];
     const t = times[times.length - 1];
     const entryCs = t ? (Number(t[1] ?? 0) * 60 + Number(t[2])) * 100 + Number(t[3]) : undefined;
-    return { heat, lane: lane ? Number(lane) : undefined, entryCs };
+    return { heat: half ? heats[half.col] : heat, lane: lane ? Number(lane) : undefined, entryCs };
   }
   return null;
 }
