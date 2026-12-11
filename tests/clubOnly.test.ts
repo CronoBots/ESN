@@ -4,6 +4,7 @@ import { CLUB } from '../src/club';
 import { keepClubRaces } from '../src/lib/roster';
 import { findSwimmerEntry, findSwimmerResult } from '../src/lib/resultSheet';
 import { swimsForClub } from '../src/lib/liveResults';
+import { forDistrictTeam, swimsAsMember } from '../src/lib/clubLine';
 import { parseSwimrankings } from '../src/lib/swimrankings';
 
 /*
@@ -84,6 +85,51 @@ Série 3 de 3
     expect(swimsForClub({ club: 'ESN' })).toBe(true);
     expect(swimsForClub({ club: 'Club Exemple Natation' })).toBe(false);
     expect(swimsForClub({})).toBe(false);
+  });
+});
+
+describe('nageurs du club engagés avec l’équipe du district (« DLNL »)', () => {
+  const leo = { firstName: 'Léo', lastName: 'Martin', birthYear: 2014, gender: 'M' as const };
+
+  it('fichier de résultats (LENEX) : ligne de l’équipe du district gardée pour la même année seulement', () => {
+    expect(forDistrictTeam({ club: 'DLNL' })).toBe(true);
+    expect(forDistrictTeam({ club: 'District Liège-Namur-Luxembourg' })).toBe(true);
+    expect(forDistrictTeam({ club: 'Sélection inconnue', clubCode: 'DLNL' })).toBe(true);
+    expect(forDistrictTeam({ club: 'Club Exemple Natation', clubCode: 'CEN' })).toBe(false);
+    expect(swimsAsMember({ club: 'DLNL', birthYear: 2014 }, leo)).toBe(true);
+    // Autre année, année inconnue : un autre nageur de l'équipe (elle réunit plusieurs clubs)
+    expect(swimsAsMember({ club: 'DLNL', birthYear: 2013 }, leo)).toBe(false);
+    expect(swimsAsMember({ club: 'DLNL' }, leo)).toBe(false);
+    expect(swimsAsMember({ club: 'Ecole Seraing Natation' }, leo)).toBe(true);
+    expect(swimsAsMember({ club: 'Club Exemple Natation', birthYear: 2014 }, leo)).toBe(false);
+    // Jamais un nouveau membre de la liste du club
+    expect(CLUB.member.test('DLNL')).toBe(false);
+  });
+
+  // Liste de départ de l'organisateur sur deux colonnes (Splash « StartList_2col ») : deux séries côte à côte
+  const sheet = `Lux Christmas Cup
+Event 2   Men, 400m Freestyle   2016 and older
+12/12/2026   Startlist
+YB   YB
+Heat 1 of 3   Heat 2 of 3
+0   0 LEGRAND, Hugo   11   CEN   NT
+2 PETIT, Tom   11   CEN   NT   2 MARTIN, Léo   13   DLNL   6:28.05
+3 ROUX, Paul   13   CEN   6:01.10   3 BLANC, Noé   14   CEN   6:20.72
+Heat 3 of 3
+2 MARTIN, Léo   14   DLNL   5:17.05
+4 MOREL, Jules   12   DLNL   5:16.53`;
+
+  it('liste sur deux colonnes : sa série, son couloir et son temps, pas ceux du voisin', () => {
+    // Même nom, autre année (série 2) : écarté ; le sien est en série 3
+    expect(findSwimmerEntry(sheet, leo, CLUB.lines)).toMatchObject({ heat: 3, lane: 2, entryCs: 31705 });
+    // Colonne de gauche : son temps et non celui de la colonne de droite
+    expect(findSwimmerEntry(sheet, { firstName: 'Paul', lastName: 'Roux', birthYear: 2013 })).toMatchObject({ heat: 1, lane: 3, entryCs: 36110 });
+    // Colonne de droite : la série de droite
+    expect(findSwimmerEntry(sheet, { firstName: 'Noé', lastName: 'Blanc', birthYear: 2014 })).toMatchObject({ heat: 2, lane: 3, entryCs: 38072 });
+    // Colonne de gauche vide (« 0   0 NOM… ») : à droite
+    expect(findSwimmerEntry(sheet, { firstName: 'Hugo', lastName: 'Legrand', birthYear: 2011 })).toMatchObject({ heat: 2, lane: 0 });
+    // Un autre club n'est pas l'ESN ni l'équipe du district
+    expect(findSwimmerEntry(sheet, { firstName: 'Tom', lastName: 'Petit', birthYear: 2011 }, CLUB.lines)).toBeNull();
   });
 });
 

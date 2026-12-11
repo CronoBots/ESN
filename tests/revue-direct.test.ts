@@ -313,6 +313,23 @@ describe('autres noms de la liste du club : reconnus dans le direct', () => {
     expect(app.getState().swimmers).toHaveLength(2);
   });
 
+  it('fichier de résultats : membre engagé avec l’équipe du district (« DLNL »), même année seulement', async () => {
+    site['/?nation=BEL'] = meetRow;
+    // Équipe du district : Alice (2015, de la liste du club), une homonyme de Chloé née en 2014, une nageuse d'un autre club
+    const dlnl = LEF.replace('<CLUB name="Ecole Seraing Natation" code="ESN">', '<CLUB name="District LNL" code="DLNL">')
+      .replace('birthdate="2015-07-09"', 'birthdate="2014-07-09"')
+      .replace('</ATHLETES></CLUB></CLUBS>', '<ATHLETE firstname="Zoé" lastname="Autre" birthdate="2015-01-01" gender="F"><RESULTS><RESULT eventid="11" swimtime="00:01:30.00" resultid="503" heatid="901" lane="6" /></RESULTS></ATHLETE></ATHLETES></CLUB></CLUBS>');
+    site['/7401/results.lxf'] = () => zip('results.lef', dlnl);
+    const app = await fresh();
+    app.actions.replaceAll(data([swimmer('a1', 'Alice', 'FICTIF', { member: true }), swimmer('c1', 'Chloé', 'EXEMPLE', { member: true })], { enabled: true, processed: {}, engine: 0 }));
+    const r = await app.syncLive({ force: true });
+    expect(app.getState().swims.filter((s) => s.swimmerId === 'a1').map((s) => s.timeCs)).toEqual([8462]);
+    expect(app.getState().swims.filter((s) => s.swimmerId === 'c1')).toHaveLength(0);
+    // Personne de l'équipe du district n'entre dans la liste du club
+    expect(r.newMembers).toEqual([]);
+    expect(app.getState().swimmers).toHaveLength(2);
+  });
+
   it('feuilles PDF : résultat sous l’autre prénom (année de naissance de la fiche)', async () => {
     const meet = { id: '7402', status: 'finished' as const, name: 'Meeting fictif', course: 'SCM' as const, startDate: '2026-01-10', endDate: '2026-01-11' };
     site['/7402/'] = '<a href="ResultList_1.pdf">1</a>';

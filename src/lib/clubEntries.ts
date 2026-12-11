@@ -23,6 +23,9 @@ export interface ClubEntry {
   /** Temps d'engagement (absent : sans temps). */
   entryCs?: number;
   entryCourse?: Course;
+  /** Série et couloir (liste de départ de l'organisateur, quand elle est connue). */
+  heat?: number;
+  lane?: number;
   records?: EntryRecords;
 }
 
@@ -222,6 +225,8 @@ export function entriesReport(meet: ClubEntriesMeet, a: ClubEntriesAthlete) {
       entryCs: e.entryCs,
       date: e.date ?? meet.startDate,
       startTime: e.startTime,
+      ...(e.heat ? { heat: e.heat } : {}),
+      ...(e.lane != null ? { lane: e.lane } : {}),
       ...(e.records ? { records: e.records } : {}),
     })),
   };
