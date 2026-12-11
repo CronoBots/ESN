@@ -431,6 +431,30 @@ export interface SheetEntry {
  *       4 DUPONT, Emma            14       Esn                 1:23.45
  */
 /**
+ * Liste de départ de toute la compétition publiée sur sa page (Splash : « StartList_1col.pdf »,
+ * « StartList_2col.pdf », avant ou à la place des feuilles par épreuve « StartList_N.pdf ») : celle sur une
+ * colonne de préférence, sinon sur deux (les listes sur trois colonnes et plus ne sont pas lues).
+ */
+export function wholeStartList(html: string): string | undefined {
+  const files = [...html.matchAll(/href="([^"/:?#]*start[\s_%20-]*list[^"/:?#]*\.pdf)"/gi)]
+    .map((m) => m[1])
+    .filter((f) => !/^StartList_\d+\.pdf$/i.test(f) && !/[3-9]\s*_?col/i.test(f));
+  return files.find((f) => /1\s*_?col/i.test(f)) ?? files.find((f) => /2\s*_?col/i.test(f)) ?? files[0];
+}
+
+/** Liste de toute la compétition coupée par épreuve (« Event 2 », « Épreuve 2 »… ; en-tête répété en haut de page : même épreuve). */
+export function splitByEvent(text: string): Map<number, string> {
+  const out = new Map<number, string>();
+  let cur = 0;
+  for (const line of text.split('\n')) {
+    const m = /^\s*(?:Event|[ÉE]preuve|Wettkampf|Wedstrijd)\s+(\d{1,3})\b/i.exec(line);
+    if (m) cur = Number(m[1]);
+    if (cur) out.set(cur, `${out.get(cur) ?? ''}${line}\n`);
+  }
+  return out;
+}
+
+/**
  * Ligne d'une liste sur deux colonnes : « 2 NOM, Prénom   11   CLUB   NT   2 NOM, Prénom   10   CLUB   5:51.61 »
  * (même couloir dans les deux séries). Colonne vide : « 0   0 NOM… » (à droite seulement), « … 6:14.79   3 »
  * (à gauche seulement). Rend la moitié qui porte le nom du nageur et sa colonne (0 : gauche, 1 : droite).

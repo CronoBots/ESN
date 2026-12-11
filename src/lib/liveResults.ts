@@ -7,7 +7,7 @@ import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './len
 import { computePbFlags } from './stats';
 import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
 import { forDistrictTeam, swimsAsMember, swimsForClub } from './clubLine';
-import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader } from './resultSheet';
+import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader, splitByEvent, wholeStartList } from './resultSheet';
 import {
   estimateHeatStarts,
   parseMeetProgram,
@@ -400,6 +400,8 @@ export interface MeetDocs {
   schedule?: MeetSession[];
   /** Programme complet (épreuve, catégorie d'âge, tour, heure), si la page le donne. */
   program?: ProgramEvent[];
+  /** Liste de départ de toute la compétition (« StartList_1col.pdf »), lue s'il n'y a pas de feuille par épreuve. */
+  startList?: string;
 }
 
 /** Feuilles publiées sur la page d'une compétition (ResultList_N.pdf, StartList_N.pdf…). */
@@ -409,6 +411,8 @@ export function parseMeetDocs(html: string): MeetDocs {
     (m[2] === 'ResultList' ? docs.results : docs.starts).set(Number(m[3]), m[1]);
   }
   if (/href="EntryStatistics\.pdf"/.test(html)) docs.stats = 'EntryStatistics.pdf';
+  const whole = wholeStartList(html);
+  if (whole) docs.startList = whole;
   const schedule = parseMeetSchedule(html);
   if (schedule.length) docs.schedule = schedule;
   const program = parseMeetProgram(html);
@@ -465,7 +469,7 @@ export async function readMeetPdfs(
   const keep = settledMeet(m);
   const docs = await loadMeetDocs(m.id, fresh);
   if (!docs) return null;
-  if (!docs.results.size && !docs.starts.size) return null;
+  if (!docs.results.size && !docs.starts.size && !docs.startList) return null;
   // Terminé : tous les résultats sont là (ou la compétition date de plus de 3 jours : épreuves annulées, relais…)
   const old = (m.endDate ?? m.startDate ?? '') < new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
   const complete = m.status === 'finished' && docs.results.size > 0 && (docs.results.size >= docs.starts.size || old);
@@ -474,14 +478,25 @@ export async function readMeetPdfs(
   // Aucun nageur du club inscrit : rien à lire (feuille illisible, vide : on lit les épreuves)
   const stats = club && docs.stats ? await pdfText(liveUrl(m.id, docs.stats), fresh, keep, docs.versions?.[docs.stats]) : '';
   if (club && stats && !club.test(stats)) return { found, complete: m.status === 'finished', candidates };
-  const events = [...new Set([...docs.results.keys(), ...docs.starts.keys()])].sort((a, b) => a - b);
-  const course = m.course ?? 'SCM';
   // Une feuille n'a pas pu être lue (réseau, serveur, lecteur PDF) : la compétition n'est pas complète, on réessaiera
   let failed = false;
+  // Pas encore de feuille par épreuve : liste de départ de toute la compétition, coupée par épreuve
+  let whole = new Map<number, string>();
+  if (!docs.starts.size && docs.startList) {
+    const text = await pdfText(liveUrl(m.id, docs.startList), fresh, keep, docs.versions?.[docs.startList]).catch(() => '');
+    if (text) whole = splitByEvent(text);
+    else failed = true;
+  }
+  const events = [...new Set([...docs.results.keys(), ...docs.starts.keys(), ...whole.keys()])].sort((a, b) => a - b);
+  const course = m.course ?? 'SCM';
   const texts = new Map<number, string>();
   await mapLimit(events, 4, async (no) => {
     const isResult = docs.results.has(no);
-    const file = (isResult ? docs.results : docs.starts).get(no)!;
+    const file = (isResult ? docs.results : docs.starts).get(no);
+    if (!file) {
+      texts.set(no, whole.get(no)!);
+      return;
+    }
     const text = await pdfText(liveUrl(m.id, file), fresh && !isResult, keep, docs.versions?.[file]).catch(() => '');
     if (text) texts.set(no, text);
     else failed = true;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader } from '../src/lib/resultSheet';
+import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader, splitByEvent, wholeStartList } from '../src/lib/resultSheet';
 import { parseMeetDocs } from '../src/lib/liveResults';
 
 // Lectures (OCR) d'une même photo, bruitées comme sur une vraie photo — noms fictifs
@@ -204,5 +204,23 @@ Q 1. MARTIN, Lucas   12   Club Exemple   BEL   1:08.98   1:08.96   32.54   36.42
     expect([...docs.results.keys()]).toEqual([1]);
     expect([...docs.starts.keys()]).toEqual([1, 2]);
     expect(docs.stats).toBe('EntryStatistics.pdf');
+  });
+});
+
+describe('liste de départ de toute la compétition (Splash « StartList_1col »)', () => {
+  it('trouve le fichier sur la page : une colonne de préférence, jamais les feuilles par épreuve ni quatre colonnes', () => {
+    expect(wholeStartList('<a href="StartList_4col.pdf"></a><a href="StartList_2col.pdf"></a><a href="StartList_1col.pdf"></a>')).toBe('StartList_1col.pdf');
+    expect(wholeStartList('<a href="StartList_4col.pdf"></a><a href="StartList_2col.pdf"></a>')).toBe('StartList_2col.pdf');
+    expect(wholeStartList('<a href="StartList_4col.pdf"></a>')).toBeUndefined();
+    expect(wholeStartList('<a href="StartList_1.pdf"></a><a href="ResultList_1.pdf"></a>')).toBeUndefined();
+    expect(parseMeetDocs('<a href="StartList_1col.pdf">x</a>').startList).toBe('StartList_1col.pdf');
+  });
+
+  it('coupe la liste par épreuve, en-tête répété en haut de page compris', () => {
+    const parts = splitByEvent('Titre\nEvent 1   Women, 50m Freestyle\nHeat 1 of 2\nEvent 2   Men, 50m Freestyle\nHeat 1 of 1\nEvent 1   Women, 50m Freestyle\nHeat 2 of 2');
+    expect([...parts.keys()]).toEqual([1, 2]);
+    expect(parts.get(1)).toContain('Heat 2 of 2');
+    expect(parts.get(1)).not.toContain('Titre');
+    expect(parseSheetHeader([parts.get(2)!])).toMatchObject({ eventNo: 2, distance: 50, stroke: 'FREE', gender: 'M' });
   });
 });
