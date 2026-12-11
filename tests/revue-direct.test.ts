@@ -264,6 +264,45 @@ describe('compétition annoncée « Live » avant son premier jour (Lux Christma
   });
 });
 
+describe('liste de départ de toute la compétition, sans feuille par épreuve (Lux Christmas Cup)', () => {
+  it('« StartList_1col.pdf » coupée par épreuve : programme d’une nageuse engagée avec l’équipe du district', async () => {
+    const app = await fresh();
+    app.actions.replaceAll(
+      data([swimmer('a1', 'Alice', 'FICTIF', { member: true })], { enabled: true, processed: {}, engine: app.SYNC_ENGINE, nations: app.liveNationsKey() }),
+    );
+    const day = (n: number) => new Date(Date.now() + n * 86400000);
+    const [, d1, mon, year] = day(2).toUTCString().split(' ');
+    const [, d2] = day(3).toUTCString().split(' ');
+    const iso = day(2).toISOString().slice(0, 10);
+    const fr = iso.split('-').reverse().join('/');
+    site['/?nation=BEL'] = '<tbody></tbody>';
+    site['/?nation=LUX'] =
+      `<tr class="live"><td class="tdStatus"><a href="/7501/"><span class="badge badge-live">Live</span></a></td><td class="tdDate"><a href="/7501/"><span class="dateLong">${+d1} - ${+d2} ${mon} ${year}</span></a></td><td class="tdCourse"><a href="/7501/"><span class="course">50m</span></a></td><td class="tdName"><a href="/7501/"><span class="name">Christmas Cup fictive</span></a></td><td class="tdCity"><a href="/7501/">Luxembourg <span class="nation">LUX</span></a></td></tr>`;
+    // Page : programme de l'organisateur et listes de toute la compétition sur 1, 2 et 4 colonnes
+    site['/7501/'] = '<a href="Programme.pdf">Programme</a><a href="StartList_1col.pdf">1</a><a href="StartList_2col.pdf">2</a><a href="StartList_4col.pdf">4</a>';
+    site['/7501/StartList_1col.pdf'] = [
+      'Christmas Cup fictive',
+      'Event 3   Women, 100m Breaststroke   2016 and older',
+      `${fr}   Startlist`,
+      'Heat 1 of 2',
+      '4 AUTRE, Zoé   15   CEN   1:40.00',
+      'Heat 2 of 2',
+      '5 FICTIF, Alice   15   DLNL   1:35.06',
+      'Event 4   Men, 100m Breaststroke   2016 and older',
+      `${fr}   Startlist`,
+      'Heat 1 of 1',
+      '3 FICTIF, Paul   15   DLNL   1:30.00',
+    ].join('\n');
+    await app.syncLive({ force: true });
+    expect(calls).toContain('https://live.swimrankings.net/7501/StartList_1col.pdf');
+    expect(calls.some((u) => /StartList_(2|4)col/.test(u))).toBe(false);
+    const swims = app.getState().swims.filter((s) => s.swimmerId === 'a1');
+    expect(swims).toHaveLength(1);
+    expect(swims[0]).toMatchObject({ eventNo: 3, distance: 100, stroke: 'BREAST', course: 'LCM', heat: 2, lane: 5, entryCs: 9506, date: iso });
+    expect(swims[0].timeCs ?? null).toBeNull();
+  });
+});
+
 describe('fin de recherche : un nageur renommé pendant la recherche reste à rechercher (import-13)', () => {
   it('ne remet pas dans la liste des compétitions traitées un nageur renommé entre-temps', async () => {
     const app = await fresh();

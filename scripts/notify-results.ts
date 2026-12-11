@@ -26,7 +26,7 @@ import { decryptHistory, decryptRoster, keepsOtherClubs, type RosterMember } fro
 import { clubHistorySwims } from '../src/lib/swimrankings';
 import { parseLenex, unzipFirst } from '../src/lib/lenex';
 import { forDistrictTeam, swimsAsMember } from '../src/lib/clubLine';
-import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, type SheetHeader } from '../src/lib/resultSheet';
+import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, splitByEvent, wholeStartList, type SheetHeader } from '../src/lib/resultSheet';
 import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
 import { estimateHeatStarts, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
@@ -204,6 +204,12 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
     const e = await cachedEntry(base + f, pdfText, resultFiles.has(no) ? 360 * MIN : 10 * MIN).catch(() => null);
     if (e) starts.set(no, { text: e.text, h: parseSheetHeader([e.text]) });
     else unreadable.add(no);
+  }
+  // Pas encore de feuille par épreuve : liste de départ de toute la compétition (« StartList_1col.pdf »), coupée par épreuve
+  const whole = startFiles.size ? undefined : wholeStartList(page);
+  if (whole) {
+    const e = await cachedEntry(base + whole, pdfText, 10 * MIN).catch(() => null);
+    for (const [no, text] of splitByEvent(e?.text ?? '')) starts.set(no, { text, h: parseSheetHeader([text]) });
   }
   // Résultats : une feuille publiée est relue au plus toutes les 20 minutes (corrections)
   const finished = new Map<number, { text: string; h: SheetHeader; first: number }>();
