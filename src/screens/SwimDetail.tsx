@@ -216,7 +216,7 @@ export function SwimDetail({ id }: { id: string }) {
             ) : (
               <Row title="Contexte" value="Entraînement" />
             )}
-            {swim.otherClub && <Row title="Club" value={`${swim.otherClub} (avant l’ESN, hors records du club)`} />}
+            {swim.otherClub && <Row title="Club" value={`${swim.otherClub} (temps personnel, hors records du club)`} />}
             <Row title="Bassin" value={courseLabel(swim.course)} />
             {swim.context === 'competition' && <Row title="Tour" value={ROUND_LABEL[swim.round]} />}
             {/* Course pas encore nagée : ni statut ni chronométrage à afficher */}

@@ -268,7 +268,12 @@ describe('liste de départ de toute la compétition, sans feuille par épreuve (
   it('« StartList_1col.pdf » coupée par épreuve : programme d’une nageuse engagée avec l’équipe du district', async () => {
     const app = await fresh();
     app.actions.replaceAll(
-      data([swimmer('a1', 'Alice', 'FICTIF', { member: true })], { enabled: true, processed: {}, engine: app.SYNC_ENGINE, nations: app.liveNationsKey() }),
+      data([swimmer('a1', 'Alice', 'FICTIF', { member: true }), swimmer('i1', 'Inès', 'MODELE', { member: true, birthYear: 2014 })], {
+        enabled: true,
+        processed: {},
+        engine: app.SYNC_ENGINE,
+        nations: app.liveNationsKey(),
+      }),
     );
     const day = (n: number) => new Date(Date.now() + n * 86400000);
     const [, d1, mon, year] = day(2).toUTCString().split(' ');
@@ -292,14 +297,23 @@ describe('liste de départ de toute la compétition, sans feuille par épreuve (
       `${fr}   Startlist`,
       'Heat 1 of 1',
       '3 FICTIF, Paul   15   DLNL   1:30.00',
+      'Event 5   Women, 50m Freestyle   2016 and older',
+      `${fr}   Startlist`,
+      'Heat 1 of 1',
+      '2 FICTIF, Alice   15   FFBN   33.10',
+      '4 MODELE, Inès   14   Club Exemple   34.20',
     ].join('\n');
     await app.syncLive({ force: true });
     expect(calls).toContain('https://live.swimrankings.net/7501/StartList_1col.pdf');
     expect(calls.some((u) => /StartList_(2|4)col/.test(u))).toBe(false);
     const swims = app.getState().swims.filter((s) => s.swimmerId === 'a1');
-    expect(swims).toHaveLength(1);
+    expect(swims).toHaveLength(2);
     expect(swims[0]).toMatchObject({ eventNo: 3, distance: 100, stroke: 'BREAST', course: 'LCM', heat: 2, lane: 5, entryCs: 9506, date: iso });
     expect(swims[0].timeCs ?? null).toBeNull();
+    // Sous la fédération : comme pour le club ; sous un autre club : temps personnel
+    expect(swims[1]).toMatchObject({ eventNo: 5, lane: 2, entryCs: 3310 });
+    expect(swims[1].otherClub).toBeUndefined();
+    expect(app.getState().swims.filter((s) => s.swimmerId === 'i1').map((s) => [s.eventNo, s.otherClub])).toEqual([[5, 'Club Exemple']]);
   });
 });
 
@@ -367,6 +381,36 @@ describe('autres noms de la liste du club : reconnus dans le direct', () => {
     // Personne de l'équipe du district n'entre dans la liste du club
     expect(r.newMembers).toEqual([]);
     expect(app.getState().swimmers).toHaveLength(2);
+  });
+
+  it('fichier de résultats : membre sous une sélection (comme le club) ou un autre club (temps personnel), jamais un ancien membre', async () => {
+    site['/?nation=BEL'] = meetRow;
+    const lef = LEF.replace('<CLUB name="Ecole Seraing Natation" code="ESN">', '<CLUB name="Équipe fictive" code="EQF" type="NATIONALTEAM">').replace(
+      '</CLUBS>',
+      '<CLUB name="Club Exemple Natation" code="CEN"><ATHLETES><ATHLETE firstname="Inès" lastname="Modele" birthdate="2014-02-02" gender="F"><RESULTS><RESULT eventid="11" swimtime="00:01:20.00" resultid="504" heatid="901" lane="7" /></RESULTS></ATHLETE>' +
+        '<ATHLETE firstname="Léa" lastname="Partie" birthdate="2014-03-03" gender="F"><RESULTS><RESULT eventid="11" swimtime="00:01:21.00" resultid="505" heatid="901" lane="8" /></RESULTS></ATHLETE></ATHLETES></CLUB></CLUBS>',
+    );
+    site['/7401/results.lxf'] = () => zip('results.lef', lef);
+    const app = await fresh();
+    app.actions.replaceAll(
+      data(
+        [
+          swimmer('a1', 'Alice', 'FICTIF', { member: true }),
+          swimmer('i1', 'Inès', 'MODELE', { member: true, birthYear: 2014 }),
+          swimmer('l1', 'Léa', 'PARTIE', { member: true, birthYear: 2014, former: true }),
+        ],
+        { enabled: true, processed: {}, engine: 0 },
+      ),
+    );
+    const r = await app.syncLive({ force: true });
+    const of = (id: string) => app.getState().swims.filter((s) => s.swimmerId === id);
+    // Sélection (type « NATIONALTEAM ») : comme pour le club
+    expect(of('a1').map((s) => [s.timeCs, s.otherClub])).toEqual([[8462, undefined]]);
+    // Autre club : temps personnel, marqué hors club
+    expect(of('i1').map((s) => [s.timeCs, s.otherClub])).toEqual([[8000, 'Club Exemple Natation']]);
+    // Ancien membre : rien
+    expect(of('l1')).toHaveLength(0);
+    expect(r.newMembers).toEqual([]);
   });
 
   it('feuilles PDF : résultat sous l’autre prénom (année de naissance de la fiche)', async () => {
