@@ -422,6 +422,8 @@ export interface SheetEntry {
   lane?: number;
   /** Temps d'engagement en centièmes (absent : NT). */
   entryCs?: number;
+  /** Sa ligne (sa moitié de ligne dans une liste sur deux colonnes) : club ou équipe. */
+  line: string;
 }
 
 /**
@@ -492,7 +494,7 @@ export function findSwimmerEntry(text: string, sw: SheetSwimmer, club?: RegExp):
     const times = [...line.matchAll(/(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})(?!\d)/g)];
     const t = times[times.length - 1];
     const entryCs = t ? (Number(t[1] ?? 0) * 60 + Number(t[2])) * 100 + Number(t[3]) : undefined;
-    return { heat: half ? heats[half.col] : heat, lane: lane ? Number(lane) : undefined, entryCs };
+    return { heat: half ? heats[half.col] : heat, lane: lane ? Number(lane) : undefined, entryCs, line };
   }
   return null;
 }

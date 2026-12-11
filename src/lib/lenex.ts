@@ -117,6 +117,8 @@ export interface LenexAthlete {
   club?: string;
   /** Code du club dans le fichier (« DLNL » : équipe du district). */
   clubCode?: string;
+  /** Type du club dans le fichier : « NATIONALTEAM », « REGIONALTEAM » pour une sélection (absent : club). */
+  clubType?: string;
   swims: LenexSwim[];
 }
 
@@ -322,6 +324,7 @@ export function parseLenex(xml: string): LenexMeet | null {
         swrid: /^\d+$/.test(a.attrs.swrid ?? '') ? a.attrs.swrid : undefined,
         club: clubName,
         ...(club.attrs.code ? { clubCode: club.attrs.code } : {}),
+        ...(club.attrs.type ? { clubType: club.attrs.type } : {}),
         swims,
       });
     }

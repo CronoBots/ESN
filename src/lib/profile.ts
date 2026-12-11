@@ -196,7 +196,7 @@ export interface ClubChange {
   firstTo: string;
 }
 
-/** Club d'une course : un autre club (historique d'avant l'ESN), sinon l'ESN (`null`). */
+/** Club d'une course : un autre club (historique d'avant l'ESN, ou course nagée en parallèle), sinon l'ESN (`null`). */
 export const swimClub = (s: Pick<Swim, 'otherClub'>): string | null => s.otherClub ?? null;
 
 /**
@@ -216,7 +216,10 @@ export function clubChanges(mine: Swim[]): ClubChange[] {
     if (!first.has(c)) first.set(c, i);
     last.set(c, i);
   });
-  const parallel = (c: string | null) => [...first.keys()].some((d) => d !== c && first.get(d)! < first.get(c)! && last.get(d)! > last.get(c)!);
+  // Membre actuel : un autre club apparu après ses débuts à l'ESN (sélection, double licence) n'est pas un départ
+  const esnFrom = first.get(null);
+  const parallel = (c: string | null) =>
+    (c !== null && esnFrom != null && first.get(c)! > esnFrom) || [...first.keys()].some((d) => d !== c && first.get(d)! < first.get(c)! && last.get(d)! > last.get(c)!);
   const out: ClubChange[] = [];
   done.forEach((s, i) => {
     const to = swimClub(s);

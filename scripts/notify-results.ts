@@ -25,7 +25,7 @@ import { CLUB } from '../src/club';
 import { decryptHistory, decryptRoster, keepsOtherClubs, type RosterMember } from '../src/lib/roster';
 import { clubHistorySwims } from '../src/lib/swimrankings';
 import { parseLenex, unzipFirst } from '../src/lib/lenex';
-import { forDistrictTeam, swimsAsMember } from '../src/lib/clubLine';
+import { memberLine, memberRow } from '../src/lib/clubLine';
 import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, splitByEvent, wholeStartList, type SheetHeader } from '../src/lib/resultSheet';
 import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
@@ -153,6 +153,11 @@ interface MeetRead {
   url: string;
 }
 
+/** Ligne trouvée sans contrôle du club : gardée si c'est celle du membre sous une autre équipe (son année imprimée). */
+function onTeam<T extends { line: string }>(x: T | null, m: RosterMember): T | null {
+  return x && memberRow(x.line, m) ? x : null;
+}
+
 /** Compétition de live.swimrankings.net : fichier LENEX (résultats et programme), sinon ses feuilles PDF. */
 async function liveMeet(liveId: string, members: RosterMember[]): Promise<MeetRead> {
   const xml = await cached(`https://live.swimrankings.net/${liveId}/results.lxf`, async (buf) => {
@@ -163,11 +168,14 @@ async function liveMeet(liveId: string, members: RosterMember[]): Promise<MeetRe
   const url = `./#/live/${liveId}`;
   if (!l) return { ...(await pdfMeet(`https://live.swimrankings.net/${liveId}/`, `live:${liveId}`, members, '')), url };
   const out: MeetRead = { results: [], entries: [], url };
+  // Noms des membres : tri rapide des centaines de nageurs du fichier
+  const names = new Set(members.flatMap((x) => [normName(x.lastName), normName(x.firstName)]));
   for (const a of l.athletes) {
-    // Nageur de l'ESN, ou de la liste du club engagé avec l'équipe du district (même nom, même année)
+    // Nageur de l'ESN ; sinon membre actuel de la liste du club engagé sous une autre équipe (sélection, autre
+    // club), même nom et même année
     const own = CLUB.member.test((a.club ?? '').trim());
-    if (!own && !forDistrictTeam(a)) continue;
-    const m = own ? (members.find((x) => sameSwimmer(a, x)) ?? members.find((x) => closeSwimmer(a, x))) : members.find((x) => sameSwimmer(a, x) && swimsAsMember(a, x));
+    if (!own && !names.has(normName(a.lastName)) && !names.has(normName(a.firstName))) continue;
+    const m = own ? (members.find((x) => sameSwimmer(a, x)) ?? members.find((x) => closeSwimmer(a, x))) : members.find((x) => sameSwimmer(a, x) && memberLine(a, x));
     if (!own && !m) continue;
     const member = m ?? { lastName: a.lastName, firstName: a.firstName, birthYear: a.birthYear };
     const key = await swimmerKey(member);
@@ -242,7 +250,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
     const flat = normName(text);
     for (const m of members) {
       if ((h.gender && h.gender !== m.gender) || !flat.includes(normName(m.lastName))) continue;
-      const r = findSwimmerResult([text], m, h, CLUB.lines);
+      const r = findSwimmerResult([text], m, h, CLUB.lines) ?? onTeam(findSwimmerResult([text], m, h), m);
       if (!r || (r.status === 'OK' && r.timeCs == null)) continue;
       const start = starts.get(no);
       out.results.push({
@@ -259,7 +267,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
         status: r.status,
         timeCs: r.timeCs,
         place: r.place,
-        entryCs: start ? findSwimmerEntry(start.text, m, CLUB.lines)?.entryCs : undefined,
+        entryCs: start ? (findSwimmerEntry(start.text, m, CLUB.lines) ?? onTeam(findSwimmerEntry(start.text, m), m))?.entryCs : undefined,
       });
     }
   }
@@ -272,7 +280,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
     const heats = eventStart ? estimateHeatStarts({ ...parseStartSheet(text), header: { ...h, startTime: eventStart } }, h.distance).heats : [];
     for (const m of members) {
       if ((h.gender && h.gender !== m.gender) || !flat.includes(normName(m.lastName))) continue;
-      const e = findSwimmerEntry(text, m, CLUB.lines);
+      const e = findSwimmerEntry(text, m, CLUB.lines) ?? onTeam(findSwimmerEntry(text, m), m);
       if (!e) continue;
       out.entries.push({
         meetKey,

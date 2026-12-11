@@ -4,7 +4,7 @@ import { CLUB } from '../src/club';
 import { keepClubRaces } from '../src/lib/roster';
 import { findSwimmerEntry, findSwimmerResult } from '../src/lib/resultSheet';
 import { swimsForClub } from '../src/lib/liveResults';
-import { forDistrictTeam, swimsAsMember } from '../src/lib/clubLine';
+import { forSelection, memberLine, memberRow, rowClub } from '../src/lib/clubLine';
 import { parseSwimrankings } from '../src/lib/swimrankings';
 
 /*
@@ -88,22 +88,41 @@ Série 3 de 3
   });
 });
 
-describe('nageurs du club engagés avec l’équipe du district (« DLNL »)', () => {
+describe('membres du club engagés sous une autre équipe (sélection, autre club)', () => {
   const leo = { firstName: 'Léo', lastName: 'Martin', birthYear: 2014, gender: 'M' as const };
 
-  it('fichier de résultats (LENEX) : ligne de l’équipe du district gardée pour la même année seulement', () => {
-    expect(forDistrictTeam({ club: 'DLNL' })).toBe(true);
-    expect(forDistrictTeam({ club: 'District Liège-Namur-Luxembourg' })).toBe(true);
-    expect(forDistrictTeam({ club: 'Sélection inconnue', clubCode: 'DLNL' })).toBe(true);
-    expect(forDistrictTeam({ club: 'Club Exemple Natation', clubCode: 'CEN' })).toBe(false);
-    expect(swimsAsMember({ club: 'DLNL', birthYear: 2014 }, leo)).toBe(true);
-    // Autre année, année inconnue : un autre nageur de l'équipe (elle réunit plusieurs clubs)
-    expect(swimsAsMember({ club: 'DLNL', birthYear: 2013 }, leo)).toBe(false);
-    expect(swimsAsMember({ club: 'DLNL' }, leo)).toBe(false);
-    expect(swimsAsMember({ club: 'Ecole Seraing Natation' }, leo)).toBe(true);
-    expect(swimsAsMember({ club: 'Club Exemple Natation', birthYear: 2014 }, leo)).toBe(false);
+  it('fichier de résultats (LENEX) : sélection comme le club, autre club en temps personnel, même année seulement', () => {
+    expect(forSelection({ club: 'DLNL' })).toBe(true);
+    expect(forSelection({ club: 'District Liège-Namur-Luxembourg' })).toBe(true);
+    expect(forSelection({ club: 'Sélection inconnue', clubCode: 'XYZ' })).toBe(true);
+    expect(forSelection({ club: 'Fédération Francophone Belge de Natation', clubCode: 'FFBN' })).toBe(true);
+    expect(forSelection({ club: 'Belgium', clubCode: 'BEL' })).toBe(true);
+    expect(forSelection({ club: 'Équipe fictive', clubType: 'NATIONALTEAM' })).toBe(true);
+    expect(forSelection({ club: 'Club Exemple Natation', clubCode: 'CEN' })).toBe(false);
+    expect(memberLine({ club: 'Ecole Seraing Natation' }, leo)).toBe('club');
+    expect(memberLine({ club: 'DLNL', birthYear: 2014 }, leo)).toBe('selection');
+    expect(memberLine({ club: 'Club Exemple Natation', birthYear: 2014 }, leo)).toBe('other');
+    // Autre année, année inconnue : un autre nageur (une équipe réunit plusieurs clubs)
+    expect(memberLine({ club: 'DLNL', birthYear: 2013 }, leo)).toBeNull();
+    expect(memberLine({ club: 'DLNL' }, leo)).toBeNull();
+    // Ancien membre, nageur suivi hors du club : jamais sous une autre équipe
+    expect(memberLine({ club: 'DLNL', birthYear: 2014 }, { ...leo, former: true })).toBeNull();
+    // Membre né avant 2001 (Masters) : autre club pas gardé, comme dans l'historique ; sélection gardée
+    expect(memberLine({ club: 'Club Exemple Natation', birthYear: 1985 }, { birthYear: 1985 })).toBeNull();
+    expect(memberLine({ club: 'Belgium', birthYear: 1985 }, { birthYear: 1985 })).toBe('selection');
     // Jamais un nouveau membre de la liste du club
     expect(CLUB.member.test('DLNL')).toBe(false);
+  });
+
+  it('feuille PDF : équipe et club lus sur la ligne, année imprimée exigée', () => {
+    expect(memberRow('5 MARTIN, Léo   14   DLNL   1:35.06', leo)).toBe('selection');
+    expect(memberRow('5 MARTIN, Léo   14   FFBN   1:35.06', leo)).toBe('selection');
+    expect(memberRow('5 MARTIN, Léo   14   Club Exemple   1:35.06', leo)).toBe('other');
+    expect(memberRow('5 MARTIN, Léo   13   Club Exemple   1:35.06', leo)).toBeNull();
+    expect(memberRow('5 MARTIN, Léo   Club Exemple   1:35.06', leo)).toBeNull();
+    expect(rowClub('5 MARTIN, Léo   14   Club Exemple   1:35.06', 2014)).toBe('Club Exemple');
+    expect(rowClub(' 3. MARTIN, Léo 14 Club Exemple 42.42 210', 2014)).toBe('Club Exemple');
+    expect(rowClub('5 MARTIN, Léo   14   NT', 2014)).toBe('autre club');
   });
 
   // Liste de départ de l'organisateur sur deux colonnes (Splash « StartList_2col ») : deux séries côte à côte

@@ -97,13 +97,13 @@ Série 2 de 3
 Splash Meet Manager   Page 1`;
 
   it('retrouve la série, la ligne et le temps d’engagement', () => {
-    expect(findSwimmerEntry(START, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2014, gender: 'M' })).toEqual({
+    expect(findSwimmerEntry(START, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2014, gender: 'M' })).toMatchObject({
       heat: 2,
       lane: 3,
       entryCs: 8578,
     });
     // Homonyme d'une autre année : seule la bonne ligne compte
-    expect(findSwimmerEntry(START, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2011, gender: 'M' })).toEqual({
+    expect(findSwimmerEntry(START, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2011, gender: 'M' })).toMatchObject({
       heat: 2,
       lane: 4,
       entryCs: undefined,
@@ -122,7 +122,7 @@ AN
 Série 1 de 4
 5 DUPONT, Hugo   12   Esn   2:52.81`;
     expect(parseSheetHeader([fed])).toMatchObject({ eventNo: 75, distance: 200, stroke: 'BREAST', gender: 'M', round: 'TIM', date: '2026-11-22', startTime: '16:20' });
-    expect(findSwimmerEntry(fed, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2012, gender: 'M' })).toEqual({ heat: 1, lane: 5, entryCs: 17281 });
+    expect(findSwimmerEntry(fed, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2012, gender: 'M' })).toMatchObject({ heat: 1, lane: 5, entryCs: 17281 });
     const heats = fed.replace('Epreuve 75', 'Epreuve 1').replace('22/11/2026 - 16:20   Liste des séries', '20/11/2026 - 8:30   Liste des séries Eliminatoires');
     expect(parseSheetHeader([heats])).toMatchObject({ round: 'HEAT', date: '2026-11-20', startTime: '08:30' });
     expect(parseSheetHeader([fed.replace('Liste des séries', 'Liste des résultats Finale')]).round).toBe('FINAL');
@@ -138,7 +138,7 @@ Event 7   Boys, 100m Breaststroke   12 years and older
 Heat 2 of 4
 3 DUPONT, Hugo   14   Ecole Seraing Natation   1:25.78`;
     expect(parseSheetHeader([en])).toMatchObject({ eventNo: 7, distance: 100, stroke: 'BREAST', gender: 'M', date: '2026-12-12', startTime: '15:30' });
-    expect(findSwimmerEntry(en, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2014, gender: 'M' })).toEqual({ heat: 2, lane: 3, entryCs: 8578 });
+    expect(findSwimmerEntry(en, { firstName: 'Hugo', lastName: 'Dupont', birthYear: 2014, gender: 'M' })).toMatchObject({ heat: 2, lane: 3, entryCs: 8578 });
     expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Girls, 200m Individual Medley')])).toMatchObject({ distance: 200, stroke: 'IM', gender: 'F' });
     expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Women, 50m Freestyle Heats')])).toMatchObject({ distance: 50, stroke: 'FREE', gender: 'F', round: 'HEAT' });
     expect(parseSheetHeader([en.replace('Boys, 100m Breaststroke', 'Men, 50m Butterfly Final')])).toMatchObject({ stroke: 'FLY', gender: 'M', round: 'FINAL' });
@@ -148,7 +148,7 @@ Heat 2 of 4
 Lauf 1 von 3
 4 DUPONT, Léa   14   Ecole Seraing Natation   3:05.10`;
     expect(parseSheetHeader([de])).toMatchObject({ eventNo: 5, distance: 200, stroke: 'IM', gender: 'F' });
-    expect(findSwimmerEntry(de, { firstName: 'Léa', lastName: 'Dupont', birthYear: 2014, gender: 'F' })).toEqual({ heat: 1, lane: 4, entryCs: 18510 });
+    expect(findSwimmerEntry(de, { firstName: 'Léa', lastName: 'Dupont', birthYear: 2014, gender: 'F' })).toMatchObject({ heat: 1, lane: 4, entryCs: 18510 });
     expect(parseSheetHeader(['Wettkampf 3 - 100m Rücken Männer'])).toMatchObject({ distance: 100, stroke: 'BACK', gender: 'M' });
     // Néerlandais
     expect(parseSheetHeader(['Wedstrijd 2   Heren, 50m Vrije slag'])).toMatchObject({ eventNo: 2, distance: 50, stroke: 'FREE', gender: 'M' });

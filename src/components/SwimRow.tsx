@@ -19,7 +19,7 @@ export function SwimBadges({ swim, pb }: { swim: Swim; pb?: PbInfo }) {
         </span>
       )}
       {swim.otherClub && (
-        <span className="badge other-club" title={`Nagé pour ${swim.otherClub}, avant l’ESN : temps personnel, hors records du club`}>
+        <span className="badge other-club" title={`Nagé pour ${swim.otherClub} : temps personnel, hors records du club`}>
           Autre club
         </span>
       )}

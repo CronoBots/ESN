@@ -148,6 +148,9 @@ describe('moment du changement de club', () => {
     expect(esnArrival(list)).toMatchObject({ from: 'Club Exemple Natation', firstTo: '2025-10-11' });
     expect(clubChanges(list.map((s) => ({ ...s, otherClub: undefined })))).toEqual([]);
     expect(esnArrival([])).toBeUndefined();
+    // Membre actuel engagé pour un autre club après ses débuts à l'ESN (double licence, trouvé en direct) : pas un départ
+    const later = [...list, swim('ana', 'm9', '2026-12-13', 6900, { otherClub: 'Club Exemple Luxembourg' })];
+    expect(clubChanges(later)).toEqual(clubChanges(list));
   });
 
   it('club en parallèle (licence française entre deux courses du club belge) : pas un changement de club', async () => {

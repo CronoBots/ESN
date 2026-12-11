@@ -375,7 +375,7 @@ export interface ImportReport {
   source?: Swim['source'];
   /** Compétition existante choisie par l'utilisateur. */
   meetId?: string;
-  swims: (ReportSwim & { date?: string; startTime?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords })[];
+  swims: (ReportSwim & { date?: string; startTime?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords; otherClub?: string })[];
 }
 
 /* ------------------------------------------------------------------------ */
@@ -975,6 +975,7 @@ export const actions = {
               course: rs.course,
               date: rs.date ?? planned.date,
               startTime: planned.startTime ?? rs.startTime,
+              ...(rs.otherClub ? { otherClub: rs.otherClub } : {}),
               timing: 'electronic',
               updatedAt: now,
             });
@@ -997,6 +998,7 @@ export const actions = {
             notes: rs.notes,
             entryCs: rs.entryCs,
             ...(rs.records ? { records: rs.records } : {}),
+            ...(rs.otherClub ? { otherClub: rs.otherClub } : {}),
             status: rs.status,
             round: rs.round,
             eventNo: rs.eventNo,
