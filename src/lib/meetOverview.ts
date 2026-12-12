@@ -34,3 +34,42 @@ export function medalTable(overview: MeetOverview): ClubMedals[] {
   return [...by.values()].sort((a, b) => b.total[0] - a.total[0] || b.total[1] - a.total[1] || b.total[2] - a.total[2] || a.club.localeCompare(b.club));
 }
 
+
+export interface ProgramSession {
+  key: string;
+  date?: string;
+  /** Heure de début de la séance. */
+  time?: string;
+  /** Épreuves affichées (toutes, ou celles retenues par le filtre). */
+  events: MeetEvent[];
+  /** Nombre d'épreuves de la séance, filtre ou non. */
+  total: number;
+  /** Première épreuve de la séance : elle commence à l'heure de la séance. */
+  first: MeetEvent;
+}
+
+/**
+ * Séances (réunions) du programme, dans l'ordre : jour et heure de début, comme sur le programme officiel.
+ * `keep` : épreuves à afficher (par exemple celles où nage l'ESN) ; une séance sans épreuve retenue disparaît.
+ */
+export function programSessions(events: MeetEvent[], keep?: (e: MeetEvent) => boolean): ProgramSession[] {
+  const out: ProgramSession[] = [];
+  for (const e of events) {
+    const key = `${e.date ?? ''} ${e.session ?? e.sessionTime ?? ''}`;
+    const last = out[out.length - 1];
+    const s = last && last.key === key ? last : (out[out.length] = { key, date: e.date, time: e.sessionTime ?? e.time, events: [], total: 0, first: e });
+    s.total++;
+    if (!keep || keep(e)) s.events.push(e);
+  }
+  return out.filter((s) => s.events.length > 0);
+}
+
+/**
+ * Heure d'une épreuve du programme : l'heure recalée du jour (`estimated`), sinon celle de l'organisateur. Une
+ * épreuve sans heure propre porte celle de sa séance dans le fichier : affichée pour la première seulement.
+ */
+export function programTime(e: MeetEvent, s: Pick<ProgramSession, 'time' | 'first'>, estimated?: string): string | undefined {
+  if (estimated) return estimated;
+  if (e.time && (e.time !== s.time || e === s.first)) return e.time;
+  return e === s.first ? s.time : undefined;
+}

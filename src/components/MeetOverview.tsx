@@ -6,7 +6,7 @@ import { usePbFlags } from '../store/hooks';
 import { navigate } from '../router';
 import { fetchLiveResults, isMirrored, isSettled, liveUrl, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
 import type { MeetEvent, MeetOverview } from '../lib/lenex';
-import { medalTable, meetEventLabel } from '../lib/meetOverview';
+import { medalTable, meetEventLabel, programSessions, programTime } from '../lib/meetOverview';
 import { ageRanking, eventInProgress, heatsWithTimes, overallRanking, podiumGap, sheetFigures, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
@@ -77,40 +77,76 @@ function useProgram(meet: Meet, wanted: boolean, live: boolean): Program | undef
   return program;
 }
 
+type ProgramScope = 'esn' | 'all';
+const PROGRAM_SCOPE = 'esn-programme-vue';
+
+/** Épreuves affichées au programme : celles où nage l'ESN (par défaut) ou toutes ; choix gardé sur l'appareil. */
+function useProgramScope(): [ProgramScope, (v: ProgramScope) => void] {
+  const [scope, setScope] = useState<ProgramScope>(() => {
+    try {
+      return localStorage.getItem(PROGRAM_SCOPE) === 'all' ? 'all' : 'esn';
+    } catch {
+      return 'esn';
+    }
+  });
+  const save = (v: ProgramScope) => {
+    setScope(v);
+    try {
+      localStorage.setItem(PROGRAM_SCOPE, v);
+    } catch {
+      /* préférence non mémorisée */
+    }
+  };
+  return [scope, save];
+}
+
 const dash = (n: number) => (n ? String(n) : '–');
 
 const OUT: Record<Swim['status'], string> = { OK: '', DSQ: 'disq.', DNS: 'forfait', DNF: 'abandon' };
 
-/** Nageurs de l'ESN d'une épreuve du programme : place (couleur du podium), prénom, temps, PB ; trois au plus. */
-function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; round: Round; names: Map<string, Swimmer>; pbs: Map<string, { isPB: boolean }> }) {
+/**
+ * Nageurs de l'ESN d'une épreuve du programme, un par ligne, tous. Avant la course : série, ligne et heure de
+ * passage estimée de sa série ; après : place (couleur du podium), PB et temps. Colonnes alignées d'un nageur à
+ * l'autre (place à gauche, heure à droite).
+ */
+export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; round: Round; names: Map<string, Swimmer>; pbs: Map<string, { isPB: boolean }> }) {
   const podium = round === 'TIM' || round === 'FINAL';
+  const swum = (s: Swim) => s.timeCs != null || s.status !== 'OK';
+  const placed = swims.some((s) => s.status === 'OK' && s.place != null);
+  // Heure de passage : celle de sa série (liste de départ), recalée sur l'avancement de la compétition
+  const at = (s: Swim) => (!swum(s) && s.heat != null && s.startTime ? s.startTime : undefined);
+  const timed = swims.some((s) => at(s));
   return (
-    <div className="program-esn">
-      {swims.slice(0, 3).map((s) => {
+    <ul className="program-esn">
+      {swims.map((s) => {
         const w = names.get(s.swimmerId);
-        const placed = s.status === 'OK' && s.place != null;
+        const where = [s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(' · ');
+        const place = s.status === 'OK' && s.place != null ? s.place : undefined;
         return (
-          <span key={s.id} className="program-swim">
+          <li key={s.id} className="program-swim">
             {placed && (
-              <span className={`program-place tnum${podium && s.place! <= 3 ? ` place-pill place-${s.place}` : ''}`}>
-                {s.place}
-                {s.place === 1 ? 're' : 'e'}
+              <span className={`program-place tnum${place != null && podium && place <= 3 ? ` place-pill place-${place}` : ''}`}>
+                {place != null ? `${place}${place === 1 ? 're' : 'e'}` : ''}
               </span>
             )}
             <span className="program-who">{w ? `${w.firstName}${w.lastName ? ` ${w.lastName.charAt(0)}.` : ''}` : 'ESN'}</span>
-            {s.status !== 'OK' ? (
-              <span className="program-out">{OUT[s.status]}</span>
-            ) : s.timeCs != null ? (
-              <span className="tnum">{formatTime(s.timeCs)}</span>
-            ) : s.heat ? (
-              <span className="program-out">série {s.heat}</span>
-            ) : null}
-            {pbs.get(s.id)?.isPB && <span className="badge pb">PB</span>}
-          </span>
+            {swum(s) ? (
+              <span className="program-res">
+                {pbs.get(s.id)?.isPB && <span className="badge pb">PB</span>}
+                {s.status !== 'OK' ? <span className="program-out">{OUT[s.status]}</span> : <b className="tnum">{formatTime(s.timeCs!)}</b>}
+              </span>
+            ) : (
+              <span className="program-where">{where || (s.entryCs != null ? `engagement ${formatTime(s.entryCs)}` : '')}</span>
+            )}
+            {timed && (
+              <span className="program-at tnum" aria-label={at(s) ? `vers ${at(s)}` : undefined}>
+                {at(s) ?? ''}
+              </span>
+            )}
+          </li>
         );
       })}
-      {swims.length > 3 && <span className="program-more">+{swims.length - 3}</span>}
-    </div>
+    </ul>
   );
 }
 
@@ -128,25 +164,38 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
   const pbFlags = usePbFlags();
   const names = useMemo(() => new Map(data.swimmers.map((w) => [w.id, w])), [data.swimmers]);
   const meetSwims = useMemo(() => data.swims.filter((s) => s.meetId === meet.id && s.eventNo != null), [data.swims, meet.id]);
-  const swimsOf = (e: MeetEvent) =>
-    e.no == null
-      ? []
-      : meetSwims
-          .filter((s) => s.eventNo === e.no && sameRound(s.round, e.round))
-          .sort((a, b) => (a.place ?? 999) - (b.place ?? 999) || (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity));
-  // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour
+  const allEvents = useMemo(() => overview?.events ?? program?.events ?? [], [overview, program]);
+  // Nageurs de l'ESN de chaque épreuve : classés d'abord (par place, puis temps), puis par heure de passage
+  const esnOf = useMemo(
+    () =>
+      new Map(
+        allEvents.map((e) => [
+          e,
+          e.no == null
+            ? []
+            : meetSwims
+                .filter((s) => s.eventNo === e.no && sameRound(s.round, e.round))
+                .sort(
+                  (a, b) =>
+                    (a.place ?? 999) - (b.place ?? 999) ||
+                    (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity) ||
+                    (a.heat ?? 999) - (b.heat ?? 999) ||
+                    (a.lane ?? 99) - (b.lane ?? 99),
+                ),
+        ]),
+      ),
+    [allEvents, meetSwims],
+  );
+  const esnCount = useMemo(() => allEvents.filter((e) => esnOf.get(e)!.length > 0).length, [allEvents, esnOf]);
+  // Par défaut, les épreuves où nage l'ESN seulement (choix gardé sur l'appareil)
+  const [scope, setScope] = useProgramScope();
+  const onlyEsn = scope === 'esn' && esnCount > 0;
+  // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour, gardée pour se situer
   const current = useMemo(() => (program && live ? eventInProgress(program.events, program.results, todayISO()) : undefined), [program, live]);
-  const sessions = useMemo(() => {
-    const out: { key: string; date?: string; time?: string; events: MeetEvent[] }[] = [];
-    for (const e of overview?.events ?? program?.events ?? []) {
-      // Une séance (réunion) du fichier : son jour et son heure de début, comme sur le programme officiel
-      const key = `${e.date ?? ''} ${e.session ?? e.sessionTime ?? ''}`;
-      const last = out[out.length - 1];
-      if (last && last.key === key) last.events.push(e);
-      else out.push({ key, date: e.date, time: e.sessionTime ?? e.time, events: [e] });
-    }
-    return out;
-  }, [overview, program]);
+  const sessions = useMemo(
+    () => programSessions(allEvents, onlyEsn ? (e) => esnOf.get(e)!.length > 0 || e === current : undefined),
+    [allEvents, onlyEsn, esnOf, current],
+  );
   const ready = !!meet.liveId && (!!overview || !!program);
   const figures = !!meet.liveId && !!overview;
   useEffect(() => {
@@ -237,6 +286,20 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
 
       {sessions.length > 0 && (
         <Section id="meet-program" title={`Programme · ${eventCount} épreuves`}>
+          {/* Épreuves où nage l'ESN, ou tout le programme (inutile si l'ESN nage partout, ou nulle part) */}
+          {esnCount > 0 && esnCount < eventCount && (
+            <div className="program-filter">
+              <Segmented
+                value={onlyEsn ? 'esn' : 'all'}
+                onChange={setScope}
+                ariaLabel="Épreuves affichées"
+                options={[
+                  { id: 'esn', label: `Épreuves ESN (${esnCount})` },
+                  { id: 'all', label: `Toutes (${eventCount})` },
+                ]}
+              />
+            </div>
+          )}
           {sessions.map((s) => (
             <div key={s.key} className="program-session">
               <div className="group-head program-head">
@@ -245,14 +308,18 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
                   {s.time ? ` · ${s.time}` : ''}
                 </span>
                 <span className="program-head-n">
-                  {s.events.length} épreuve{s.events.length > 1 ? 's' : ''}
+                  {onlyEsn ? `${s.events.length} sur ${s.total}` : `${s.total} épreuve${s.total > 1 ? 's' : ''}`}
                 </span>
               </div>
               <div className="list">
                 {s.events.map((e, i) => {
                   const sheet = published(e.no);
-                  const esn = swimsOf(e);
+                  const esn = esnOf.get(e) ?? [];
                   const now = e === current;
+                  // Heure de l'épreuve, recalée le jour même sur l'avancement de la compétition
+                  const when = programTime(e, s, e.no != null ? program?.times?.get(e.no) : undefined);
+                  // Catégorie d'âge ; tour sauf « Finale directe » quand la catégorie est donnée
+                  const sub = [e.category, e.category && e.round === 'TIM' ? '' : ROUND_LABEL[e.round]].filter(Boolean).join(' · ');
                   return (
                     <button
                       key={`${e.no ?? i}-${e.round}`}
@@ -260,28 +327,27 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
                       onClick={() => openMeetEvent(meet, e, live, settled)}
                       disabled={!e.no || (!!program && !sheet)}
                     >
-                      <span className="lane tnum">{e.no ?? '–'}</span>
+                      <span className="program-when">
+                        {when && <b className="tnum">{when}</b>}
+                        {e.no != null && <small className="tnum">n°&nbsp;{e.no}</small>}
+                      </span>
                       <div className="row-body">
                         <div className="row-title">{meetEventLabel(e)}</div>
                         <div className="row-sub">
-                          {/* Catégorie d'âge ; tour sauf « Finale directe » quand la catégorie est donnée ; heure de
-                              l'épreuve seulement si elle diffère du début de la séance (déjà en titre) */}
-                          {[e.category, e.category && e.round === 'TIM' ? '' : ROUND_LABEL[e.round], e.time && e.time !== s.time ? e.time : '']
-                            .filter(Boolean)
-                            .join(' · ')}
+                          {sub}
+                          {/* Épreuve en cours ; classement publié : signalé ; séries seules : la ligne s'ouvre, sans mention */}
+                          {now ? (
+                            <span className={`program-state live${sub ? ' after' : ''}`}>
+                              <span className="live-dot" aria-hidden />
+                              En cours
+                            </span>
+                          ) : (
+                            sheet === 'Résultats' && <span className={`program-state${sub ? ' after' : ''}`}>Résultats</span>
+                          )}
                         </div>
-                        {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
                       </div>
-                      {/* Classement publié : signalé ; épreuve en cours ; séries seules : la ligne s'ouvre, sans mention */}
-                      {now ? (
-                        <span className="program-state live">
-                          <span className="live-dot" aria-hidden />
-                          En cours
-                        </span>
-                      ) : (
-                        sheet === 'Résultats' && <span className="program-state">Résultats</span>
-                      )}
-                      <Icon name="chevronRight" className="chev" />
+                      <Icon name="chevronRight" className="chev program-chev" />
+                      {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
                     </button>
                   );
                 })}
@@ -289,9 +355,7 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
             </div>
           ))}
           <div className="section-foot">
-            {program
-              ? `Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur.`
-              : `Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ses séries et son classement complet.`}
+            {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur de l’ESN : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
           </div>
         </Section>
       )}
