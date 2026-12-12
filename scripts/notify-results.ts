@@ -30,7 +30,7 @@ import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, splitByEvent, wh
 import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
 import { estimateHeatStarts, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
-import { livePlan, pageUpdatedAt, toMinutes, type DayTime, type MeetProgress } from '../src/lib/liveProgress';
+import { lastDoneEvent, livePlan, pageUpdatedAt, toMinutes, type DayTime, type MeetProgress } from '../src/lib/liveProgress';
 import { callMessage, entryLine, isPb, medalOf, resultMessage, resultsMessage, soonMessage, type NotifyEntry } from '../src/lib/notifyText';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 // @ts-expect-error script Node sans types
@@ -232,11 +232,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
     events: s.events.map((e) => (e.time || !starts.get(e.no)?.h.startTime ? e : { ...e, time: starts.get(e.no)!.h.startTime })),
   }));
   // Fin de la dernière épreuve terminée aujourd'hui : première lecture de ses résultats, ou mise à jour de la page si elle est antérieure
-  const lastDone = [...schedule]
-    .reverse()
-    .filter((x) => x.date === today)
-    .map((x) => x.events.filter((e) => resultFiles.has(e.no)).pop()?.no)
-    .find((no) => no != null);
+  const lastDone = lastDoneEvent(schedule, (no) => resultFiles.has(no), today);
   const seen = lastDone != null && finished.get(lastDone) ? brussels(finished.get(lastDone)!.first) : null;
   const updated = pageUpdatedAt(page);
   const doneAt = [seen, updated].filter((x): x is DayTime => x?.date === today).sort((a, b) => a.minutes - b.minutes)[0] ?? null;
@@ -275,13 +271,16 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
   for (const [no, { text, h }] of starts) {
     if (resultFiles.has(no) || !h.distance || !h.stroke) continue;
     const flat = normName(text);
-    const slot = plan?.events.get(h.eventNo ?? no);
-    const eventStart = slot?.time ?? h.startTime;
-    const heats = eventStart ? estimateHeatStarts({ ...parseStartSheet(text), header: { ...h, startTime: eventStart } }, h.distance).heats : [];
+    const eventNo = h.eventNo ?? no;
+    const slot = plan?.events.get(eventNo);
+    // Départ de chaque série d'après l'heure prévue de l'épreuve, puis recalé (retard ou avance, rythme de la session)
+    const plannedStart = plan?.planned.get(eventNo)?.time ?? h.startTime;
+    const heats = plannedStart ? estimateHeatStarts({ ...parseStartSheet(text), header: { ...h, startTime: plannedStart } }, h.distance).heats : [];
     for (const m of members) {
       if ((h.gender && h.gender !== m.gender) || !flat.includes(normName(m.lastName))) continue;
       const e = findSwimmerEntry(text, m, CLUB.lines) ?? onTeam(findSwimmerEntry(text, m), m);
       if (!e) continue;
+      const heatStart = heats.find((x) => x.heat === e.heat)?.start;
       out.entries.push({
         meetKey,
         meetName: name,
@@ -292,7 +291,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
         stroke: h.stroke,
         round: h.round,
         date: h.date ?? slot?.date ?? today,
-        startTime: heats.find((x) => x.heat === e.heat)?.start ?? eventStart,
+        startTime: heatStart ? (plan?.shift(eventNo, heatStart) ?? heatStart) : (slot?.time ?? h.startTime),
         heat: e.heat,
         lane: e.lane,
         entryCs: e.entryCs,
