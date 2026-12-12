@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
-import { Avatar, overlay, Section, Segmented } from './ui';
+import { Avatar, overlay, PbDelta, Section, Segmented } from './ui';
 import { DeskColumns } from './Desk';
 import { Icon } from './Icon';
 import { championshipShort, useQualifying } from './Qualifying';
@@ -9,7 +9,7 @@ import { MEDAL, meetQualifications, meetRecapOf, recapText, type MeetRecap } fro
 import { capitalize } from '../lib/text';
 import { courseLabel, eventLabel } from '../lib/events';
 import { formatLongDay, formatShortWeekday } from '../lib/dates';
-import { formatTime } from '../lib/time';
+import { formatDelta, formatTime } from '../lib/time';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import type { Championship } from '../lib/qualifying';
 import { memoLast } from '../lib/memo';
@@ -57,6 +57,24 @@ async function shareText(text: string) {
 export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerId: string) => void }) {
   const data = useData();
   const pbFlags = usePbFlags();
+  // Sous une médaille : record perso et temps gagné, premier temps, sinon l'écart avec son record
+  const pbLine = (id: string, timeCs: number) => {
+    const pb = pbFlags.get(id);
+    if (!pb) return null;
+    if (pb.isPB)
+      return (
+        <span className="recap-medal-pb">
+          <span className="badge pb">PB</span> <PbDelta deltaCs={pb.deltaCs!} timeCs={timeCs} />
+        </span>
+      );
+    if (pb.isFirst)
+      return (
+        <span className="recap-medal-pb">
+          <span className="badge first">1er temps</span>
+        </span>
+      );
+    return pb.deltaCs != null ? <span className="recap-medal-pb muted tnum">{formatDelta(pb.deltaCs)} sur son record</span> : null;
+  };
   const qualifying = useQualifying();
   const [day, setDay] = useState('all');
   const full = meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords);
@@ -190,6 +208,7 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                       {/* Compétition avec finales : une épreuve sans séries est une finale directe */}
                       {m.round === 'TIM' && r.finals.length > 0 ? <span className="muted"> · finale directe</span> : null}
                       {recordIds.has(m.id) && <span className="recap-record"> · record du club</span>}
+                      {pbLine(m.id, m.timeCs)}
                     </span>
                     <b className="tnum">{formatTime(m.timeCs)}</b>
                   </div>
@@ -203,6 +222,7 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                         <span className="nowrap">
                           {f.place ? `${placeText(f.place)} ` : ''}
                           {eventLabel(f.distance, f.stroke)} <span className="tnum">{formatTime(f.timeCs)}</span>
+                          {pbFlags.get(f.id)?.isPB && <span className="good tnum"> PB {formatDelta(pbFlags.get(f.id)!.deltaCs!)}</span>}
                         </span>
                       </Fragment>
                     ))}

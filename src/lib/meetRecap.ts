@@ -59,6 +59,8 @@ export interface MeetRecap {
    * ses autres finales ; les nageurs médaillés d'abord (le plus d'or, puis d'argent, de bronze).
    */
   board: { swimmer: Swimmer; medals: MedalSwim[]; finals: Valid[] }[];
+  /** Temps gagné sur son record perso (centièmes) par chaque course de la compétition qui le bat. */
+  gains: Map<string, number>;
   /** Jours de course (programme compris), dans l'ordre. */
   days: string[];
 }
@@ -168,6 +170,7 @@ export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[],
     finals,
     records,
     board,
+    gains: new Map(swims.flatMap((x) => (pbFlags.get(x.id)?.isPB ? [[x.id, -(pbFlags.get(x.id)!.deltaCs ?? 0)] as const] : []))),
     days,
   };
 }
@@ -258,8 +261,10 @@ export function recapText(
     lines.push('');
     lines.push('🏅 Podiums et finales');
     for (const { swimmer, medals, finals } of r.board) {
-      const m = medals.map((s) => `${MEDAL[s.place]} ${ev(s)} ${formatTime(s.timeCs)}`);
-      const f = finals.length ? [`finales : ${finals.map((s) => `${s.place ? `${place(s.place)} ` : ''}${ev(s)}`).join(', ')}`] : [];
+      // Record perso battu : le temps gagné
+      const pb = (s: Swim) => (r.gains.has(s.id) ? ` (PB −${formatTime(r.gains.get(s.id)!)})` : '');
+      const m = medals.map((s) => `${MEDAL[s.place]} ${ev(s)} ${formatTime(s.timeCs)}${pb(s)}`);
+      const f = finals.length ? [`finales : ${finals.map((s) => `${s.place ? `${place(s.place)} ` : ''}${ev(s)}${pb(s)}`).join(', ')}`] : [];
       lines.push(`• ${name(swimmer)} : ${[...m, ...f].join(' · ')}`);
     }
   }
