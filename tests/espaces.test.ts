@@ -146,6 +146,40 @@ describe('deux espaces : Mon espace et Club', () => {
     expect(none).toContain('Aucune compétition au programme de Lina');
   });
 
+  it('en cours : la compétition commencée a sa propre section, au-dessus de « À venir »', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2099, 11, 12, 9, 2));
+    try {
+      const m5 = { ...meet('m5', '2099-12-12'), endDate: '2099-12-13' };
+      setData({
+        swimmers: [lina],
+        meets: [m5, meet('m6', '2099-12-20')],
+        swims: [swim('lina', 'm5', '2099-12-12', { timeCs: undefined }), swim('lina', 'm6', '2099-12-20', { timeCs: undefined })],
+        settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+      });
+      localStorage.setItem('esn-competitions-vue', 'mine');
+      const page = html(Meets, {});
+      const at = (t: string) => page.indexOf(t);
+      expect(at('En cours')).toBeGreaterThan(-1);
+      expect(at('En cours')).toBeLessThan(at('Meeting m5'));
+      expect(at('Meeting m5')).toBeLessThan(at('À venir'));
+      expect(at('À venir')).toBeLessThan(at('Meeting m6'));
+      expect(page).toContain('Jour 1 sur 2');
+      // Plus rien après : « aucune autre », la compétition en cours reste affichée
+      setData({
+        swimmers: [lina],
+        meets: [m5],
+        swims: [swim('lina', 'm5', '2099-12-12', { timeCs: undefined })],
+        settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+      });
+      const only = html(Meets, {});
+      expect(only).toContain('Meeting m5');
+      expect(only).toContain('Aucune autre compétition au programme de Lina');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('records : vue du club (records et classements de l’ESN)', () => {
     setData({ swimmers: [lina], meets: [meet('m1', '2025-10-11')], swims: [swim('lina', 'm1', '2025-10-11')], settings: { selectedSwimmerId: 'lina' } as AppData['settings'] });
     localStorage.setItem('esn-records-vue', 'club');

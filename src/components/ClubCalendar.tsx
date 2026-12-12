@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { eventAsMeet, groupsLabel, groupsShort, parseClubCalendar, type ClubCalendar, type ClubEvent } from '../lib/clubCalendar';
 import { courseLabel } from '../lib/events';
-import { formatDate, formatRange, relativeDay, todayISO } from '../lib/dates';
+import { formatDate, formatRange, ongoingBadge, relativeDay, todayISO } from '../lib/dates';
 import { buildMeetCalendar, downloadFile, slug } from '../lib/ics';
 import { capitalize } from '../lib/text';
 import { DateBlock } from './MeetTimeline';
@@ -109,7 +109,7 @@ export function ClubEventRow({ ev, cal }: { ev: ClubEvent; cal: ClubCalendar }) 
         <div className="row-title">{ev.name}</div>
         <div className="row-sub">{where(ev)}</div>
         <div className="tl-badges">
-          <span className="badge first">{ongoing ? 'En cours' : capitalize(relativeDay(ev.start))}</span>
+          <span className="badge first">{ongoing ? ongoingBadge(ev.start, ev.end, today) : capitalize(relativeDay(ev.start))}</span>
           {ev.groups.length > 0 && <GroupsBadge groups={ev.groups} names={cal.groupNames} />}
           <span className="badge muted-badge">Programme à venir</span>
         </div>
