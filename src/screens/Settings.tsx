@@ -11,6 +11,7 @@ import { formatTime } from '../lib/time';
 import { computePbFlags } from '../lib/stats';
 import type { Swim } from '../store/types';
 import { isStandalone, promptInstall } from './Install';
+import { openShareApp } from '../components/Invite';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -174,6 +175,7 @@ export function Settings() {
 
         <Section title="Application">
           <div className="list">
+            <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="QR code à scanner, lien ou affiche à imprimer" chevron onClick={openShareApp} />
             {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
             <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
           </div>

@@ -42,6 +42,7 @@ const { normalizeData } = await import('../src/store/store');
 const { Meets } = await import('../src/screens/Meets');
 const { Records } = await import('../src/screens/Records');
 const { ClubHome } = await import('../src/screens/ClubHome');
+const { Settings } = await import('../src/screens/Settings');
 const { SwimmerProfile, SwimmerHistory } = await import('../src/screens/Swimmer');
 
 const swimmer = (id: string, firstName: string, extra: Partial<Swimmer> = {}) =>
@@ -94,10 +95,24 @@ describe('deux espaces : Mon espace et Club', () => {
     });
     const page = html(ClubHome, {});
     expect(page).toContain('Nageurs de l’ESN');
-    expect(page).toContain('Partager l’application aux parents');
+    // Le partage de l'application est dans Réglages, plus dans l'onglet Club
+    expect(page).not.toContain('Partager l’application aux parents');
     expect(page).not.toContain('Dernières compétitions');
     expect(page).not.toContain('Prochaines compétitions');
     expect(page).not.toContain('Records du club');
+  });
+
+  it('réglages : partager l’application aux parents, dans la section Application', () => {
+    setData({ swimmers: [lina], meets: [], swims: [], settings: { selectedSwimmerId: 'lina' } as AppData['settings'] });
+    vi.stubGlobal('window', {}); // navigateur sans écran « installé »
+    let page: string;
+    try {
+      page = html(Settings, {});
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(page).toContain('Partager l’application aux parents');
+    expect(page.indexOf('>Application<')).toBeLessThan(page.indexOf('Partager l’application aux parents'));
   });
 
   it('compétitions : tout le club par défaut, ou mes nageurs', () => {
