@@ -98,6 +98,11 @@ export interface Swim {
   heat?: number;
   lane?: number;
   place?: number;
+  /**
+   * Catégorie d'âge du classement officiel où la place est donnée (« benjamine », « 11 - 12 ans ») : deux nageurs
+   * peuvent avoir la même place dans des catégories différentes.
+   */
+  ageGroup?: string;
   /** Temps de passage cumulés en centièmes (tous les 50 m ou 25 m). */
   splits?: number[];
   splitEvery?: 25 | 50;

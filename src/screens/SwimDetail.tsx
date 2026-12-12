@@ -237,7 +237,7 @@ export function SwimDetail({ id }: { id: string }) {
                     value={[swim.heat ? `série ${swim.heat}` : null, swim.lane != null ? `ligne ${swim.lane}` : null].filter(Boolean).join('\u00a0· ')}
                   />
                 ) : null}
-                {swim.place && <Row title="Classement" value={`${swim.place}${swim.place === 1 ? 're' : 'e'}`} />}
+                {swim.place && <Row title="Classement" value={`${swim.place}${swim.place === 1 ? 're' : 'e'}${swim.ageGroup ? `\u00a0· ${swim.ageGroup}` : ''}`} />}
                 <Row
                   title="Engagement"
                   value={

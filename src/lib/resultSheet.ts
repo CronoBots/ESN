@@ -342,6 +342,21 @@ function inferPlace(lines: string[], idx: number): number | undefined {
   return n >= 2 ? best : undefined;
 }
 
+/**
+ * Ex æquo : la feuille n'imprime pas de rang sur la ligne du second (« 5. … 1:17.94 » puis « … 1:17.94 ») ;
+ * même temps que la ligne classée juste au-dessus (ou que les ex æquo entre les deux) → même place.
+ */
+function tiedPlace(lines: string[], idx: number, cs: number | undefined): number | undefined {
+  if (cs == null) return undefined;
+  for (let k = idx - 1; k >= 0 && k >= idx - 4; k--) {
+    const times = [...lines[k].matchAll(/(?:^|[^\d:.,])(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})(?![\d.,])/g)].map((m) => (Number(m[1] ?? 0) * 60 + Number(m[2])) * 100 + Number(m[3]));
+    if (!times.includes(cs)) return undefined;
+    const rank = lineRank(lines[k]);
+    if (rank != null) return rank;
+  }
+  return undefined;
+}
+
 /** La ligne d'un nageur (ou la suivante, quand la ligne est coupée) porte-t-elle ce club ? */
 function clubOnLine(lines: string[], idx: number, club: RegExp | undefined): boolean {
   if (!club || club.test(lines[idx])) return true;
@@ -383,7 +398,7 @@ export function findSwimmerResult(texts: string[], sw: SheetSwimmer, header = pa
     }
   }
   if (best && best.place == null && best.status === 'OK' && bestAt) {
-    best.place = inferPlace(bestAt.lines, bestAt.idx);
+    best.place = tiedPlace(bestAt.lines, bestAt.idx, best.timeCs) ?? inferPlace(bestAt.lines, bestAt.idx);
     // Une autre lecture de la même photo peut avoir le rang lisible
     if (best.place == null) {
       for (const t of texts) {
@@ -392,7 +407,7 @@ export function findSwimmerResult(texts: string[], sw: SheetSwimmer, header = pa
         const i = lines.findIndex((l, j) => nameOnLine(l, sw) >= 0 && clubOnLine(lines, j, club) && !otherYear(readLine(l, sw, header)?.line ?? '', yy));
         if (i < 0) continue;
         const r = readLine(lines[i], sw, header);
-        best.place = r?.place ?? inferPlace(lines, i);
+        best.place = r?.place ?? tiedPlace(lines, i, best.timeCs) ?? inferPlace(lines, i);
         if (best.place != null) break;
       }
     }

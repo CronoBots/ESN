@@ -14,6 +14,7 @@ import {
   parseMeetSchedule,
   parseResultSheet,
   parseStartSheet,
+  placeCategory,
   splitName,
   type EventSheet,
   type MeetSession,
@@ -79,7 +80,7 @@ export function liveUrl(id: string, file = ''): string {
 }
 
 /** 2 : lecture des feuilles PDF (résultats et listes de départ). */
-export const SYNC_ENGINE = 9; // 3 : fiche swimrankings reliée ; 4 : séries en direct ; 5 : nouveaux nageurs du club ; 6 : noms à une lettre près ; 7 : places ajoutées aux courses déjà connues (historique) ; 8 : membres engagés avec l’équipe du district, listes sur deux colonnes ; 9 : membres sous toute autre équipe (sélection, autre club)
+export const SYNC_ENGINE = 10; // 3 : fiche swimrankings reliée ; 4 : séries en direct ; 5 : nouveaux nageurs du club ; 6 : noms à une lettre près ; 7 : places ajoutées aux courses déjà connues (historique) ; 8 : membres engagés avec l’équipe du district, listes sur deux colonnes ; 9 : membres sous toute autre équipe (sélection, autre club) ; 10 : catégorie d’âge de chaque place
 
 export interface LiveMeet {
   id: string;
@@ -605,6 +606,10 @@ export async function readMeetPdfs(
     // Heure prévue de l'épreuve (imprimée sur sa feuille, sinon estimée), puis recalée sur l'avancement
     const plannedStart = header.startTime ?? plan?.planned.get(eventNo)?.time;
     const eventStart = plannedStart && plan ? plan.shift(eventNo, plannedStart) : plannedStart;
+    // Catégorie d'âge du classement où la place est donnée (« benjamine », « minime ») : deux nageurs du club
+    // peuvent avoir la même place dans deux catégories. Feuille relue une fois par épreuve, à la demande.
+    let groups: EventSheet['results'] | undefined;
+    const groupOf = (r: SheetResult, birthYear?: number) => (r.place == null ? undefined : placeCategory((groups ??= parseResultSheet(text).results), r, birthYear));
     if (members) candidates.push(...clubRows(text, isResult, header.gender, members));
     for (const sw of swimmers) {
       // Son nom, puis ses autres noms de la liste du club
@@ -629,7 +634,8 @@ export async function readMeetPdfs(
         const ok = (x: SheetResult | null): x is SheetResult => !!x && (x.timeCs != null || x.status !== 'OK');
         const own = names.map((n) => findSwimmerResult([text], n, header, CLUB.lines)).find(ok);
         const r = own ?? names.map((n) => findSwimmerResult([text], n, header)).find((x) => ok(x) && !!team(x.line));
-        if (r) swim = { ...base, timeCs: r.timeCs, status: r.status, place: r.place, points: r.points, splits: lapsToSplits(r.laps), ...(own ? {} : other(r.line)) };
+        const ageGroup = r ? groupOf(r, sw.birthYear) : undefined;
+        if (r) swim = { ...base, timeCs: r.timeCs, status: r.status, place: r.place, ...(ageGroup ? { ageGroup } : {}), points: r.points, splits: lapsToSplits(r.laps), ...(own ? {} : other(r.line)) };
       } else {
         const own = names.map((n) => findSwimmerEntry(text, n, CLUB.lines)).find(Boolean);
         const e = own ?? names.map((n) => findSwimmerEntry(text, n)).find((x) => !!x && !!team(x.line));

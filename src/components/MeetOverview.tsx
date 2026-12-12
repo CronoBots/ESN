@@ -141,9 +141,27 @@ export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; roun
   // Heure de passage : celle de sa série (liste de départ), recalée sur l'avancement de la compétition
   const at = (s: Swim) => (!swum(s) && s.heat != null && s.startTime ? s.startTime : undefined);
   const timed = swims.some((s) => at(s));
+  // Places données par catégorie d'âge (benjamines, minimes…) : deux « 8e » de deux catégories. Dès que les
+  // nageurs sont classés dans plusieurs catégories, un groupe par catégorie, la plus jeune d'abord (comme la
+  // feuille officielle) ; les courses sans catégorie connue à la fin, sans titre
+  const cats = [...new Set(swims.flatMap((s) => (s.ageGroup ? [s.ageGroup] : [])))];
+  const youngest = (c: string) => Math.max(...swims.filter((s) => s.ageGroup === c).map((s) => names.get(s.swimmerId)?.birthYear ?? 0));
+  const groups: [string | undefined, Swim[]][] =
+    cats.length > 1
+      ? [
+          ...cats.sort((a, b) => youngest(b) - youngest(a)).map((c): [string, Swim[]] => [c, swims.filter((s) => s.ageGroup === c)]),
+          [undefined, swims.filter((s) => !s.ageGroup)],
+        ]
+      : [[undefined, swims]];
   return (
     <ul className="program-esn">
-      {swims.map((s) => {
+      {groups.flatMap(([cat, list]) => [
+        cat ? (
+          <li key={`cat-${cat}`} className="program-cat">
+            {capitalize(cat)}
+          </li>
+        ) : null,
+        ...list.map((s) => {
         const w = names.get(s.swimmerId);
         const where = [s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(' · ');
         const place = s.status === 'OK' && s.place != null ? s.place : undefined;
@@ -170,7 +188,8 @@ export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; roun
             )}
           </li>
         );
-      })}
+        }),
+      ])}
     </ul>
   );
 }

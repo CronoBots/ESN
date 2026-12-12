@@ -478,7 +478,7 @@ export function MeetDetail({ id }: { id: string }) {
                     swum ? null : s.heat ? `Série\u00a0${s.heat}` : null,
                     swum ? null : s.lane != null ? `Ligne\u00a0${s.lane}` : null,
                   ].filter(Boolean);
-                  const rank = s.place ? <PlaceLabel place={s.place} round={s.round} /> : null;
+                  const rank = s.place ? <PlaceLabel place={s.place} round={s.round} group={s.ageGroup} /> : null;
                   const targets = entryTargets(s, swimmer, swimsOf(data.swims, swimmer.id), qualifying, today, targetShort).slice(0, 2);
                   return (
                     <button

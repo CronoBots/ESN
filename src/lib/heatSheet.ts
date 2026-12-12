@@ -105,11 +105,11 @@ export function resultLines(text: string): number {
   return n;
 }
 
-/** « Club Exemple 99 1:15.61 » (colonnes collées) → club, temps. */
-function splitTail(part: string): { text: string; time?: number } {
-  const m = /^(.*?)\s+(\d{1,2}:\d{2}[.,]\d{2}|\d{1,2}[.,]\d{2})$/.exec(part);
+/** « Club Exemple 99 1:15.61 », « Club Exemple 3:09.00 239 » (colonnes collées) → club, temps, points. */
+function splitTail(part: string): { text: string; time?: number; points?: number } {
+  const m = /^(.*?)\s+(\d{1,2}:\d{2}[.,]\d{2}|\d{1,2}[.,]\d{2})(?:\s+(\d{1,4}))?$/.exec(part);
   if (!m) return { text: part };
-  return { text: m[1].replace(/\s+\d{1,3}$/, ''), time: timeCs(m[2]) };
+  return { text: m[1].replace(/\s+\d{1,3}$/, ''), time: timeCs(m[2]), ...(m[3] ? { points: Number(m[3]) } : {}) };
 }
 
 /** Feuilles en anglais : sexe et nage en français (« Women, 400m Medley » → « Dames, 400m 4 nages »). */
@@ -288,6 +288,17 @@ const STATUS: [RegExp, SheetRow['status']][] = [
  * en anglais (« QU PL NAME YB CLUB COUNTRY I-TIM S-TIME WA ») : dans ce cas, le temps d'engagement (I-TIM)
  * précède le temps réalisé (S-TIME) et la nationalité suit le club.
  */
+/**
+ * Catégorie d'âge du classement où un nageur a sa place (« benjamine », « 11 - 12 ans ») : la ligne de même place
+ * et même temps (et même année de naissance, si connue). Deux catégories possibles : aucune.
+ */
+export function placeCategory(results: EventSheet['results'], r: { place?: number; timeCs?: number }, birthYear?: number): string | undefined {
+  if (r.place == null || r.timeCs == null) return undefined;
+  const yy = birthYear != null ? String(birthYear % 100).padStart(2, '0') : undefined;
+  const hits = results.filter((g) => g.category && g.rows.some((x) => x.place === r.place && x.timeCs === r.timeCs && (!yy || !x.yy || x.yy === yy)));
+  return hits.length === 1 ? hits[0].category : undefined;
+}
+
 export function parseResultSheet(text: string): EventSheet {
   const header = parseSheetHeader([text]);
   const groups: { category?: string; rows: SheetRow[] }[] = [];
@@ -461,10 +472,19 @@ export function parseResultSheet(text: string): EventSheet {
         time = t;
         continue;
       }
+      // Temps et points dans la même colonne (« 3:04.14 258 », texte lu par pdf.js) : sinon le premier
+      // passage serait pris pour le temps final
+      const glued = time == null && club != null ? /^(\S+)\s+(\d{1,4})$/.exec(part) : null;
+      if (glued && timeCs(glued[1]) != null) {
+        time = timeCs(glued[1]);
+        points = Number(glued[2]);
+        continue;
+      }
       if (time == null && club == null) {
         const s = splitTail(part);
         club = s.text;
         if (s.time != null) time = s.time;
+        if (s.points != null) points = s.points;
         continue;
       }
       if (time != null && points == null && !laps.length && /^\d{1,4}$/.test(part)) {
