@@ -5876,3 +5876,170 @@ button.pcard-tr:active {
   padding: 0 5px;
   line-height: 1.5;
 }
+
+/* ---------------------------------------------------------- Bord de bassin (entraîneur) */
+
+.poolside .pool-chips {
+  margin-top: 12px;
+}
+
+.pool-status {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.pool-status-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pool-status-sub {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.pool-status-sub:empty {
+  display: none;
+}
+
+/* Une épreuve : son heure et son intitulé, puis ses nageurs de l'ESN dans l'ordre des séries */
+.pool-event + .pool-event {
+  border-top: 6px solid var(--bg);
+}
+
+.pool-event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 16px 2px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.pool-at {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.pool-ev {
+  font-weight: 600;
+}
+
+.pool-was {
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.pool-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 12px 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.pool-row + .pool-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 80px;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.pool-row.mine {
+  background: var(--accent-soft);
+}
+
+/* Série et ligne : en gros, c'est ce que l'entraîneur cherche du regard */
+.pool-lane {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  min-height: 46px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* À l'appel : le nageur à envoyer à la chambre d'appel ; dans l'eau : la course en cours */
+.pool-call .pool-lane {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+}
+
+.pool-water .pool-lane {
+  background: var(--danger);
+  color: #fff;
+}
+
+.pool-done .pool-lane {
+  background: none;
+  color: var(--text-3);
+}
+
+.pool-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.pool-name {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-sub {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.pool-right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.pool-time {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.pool-row .chev {
+  flex: none;
+  color: var(--text-3);
+}
+
+.pool-status-next {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}

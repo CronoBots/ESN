@@ -564,6 +564,17 @@ export function MeetDetail({ id }: { id: string }) {
       />
       <main className="page">
         <div className="list">
+          {/* Entraîneur au bord du bassin : l'ordre de passage de tout le club, minute par minute */}
+          {swims.length > 0 && !isPast && (
+            <Row
+              icon="stopwatch"
+              iconBg="var(--brand-green)"
+              title="Bord de bassin"
+              sub={meet.startDate <= today ? 'Ordre de passage de l’ESN : dans l’eau, à l’appel, ensuite' : 'Ordre de passage de l’ESN, à partager aux parents'}
+              chevron
+              onClick={() => navigate(`/meet/${meet.id}/bassin`)}
+            />
+          )}
           {swims.length > 0 && !isPast && (
             <Row
               icon="bell"

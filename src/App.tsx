@@ -6,6 +6,7 @@ import { isSyncing, mirroredChanged, shouldAutoSyncLive, syncLive, type LiveSync
 import { Icon, type IconName } from './components/Icon';
 import { Home } from './screens/Home';
 import { Meets, MeetDetail } from './screens/Meets';
+import { Poolside } from './screens/Poolside';
 import { Records, Rankings } from './screens/Records';
 import { ClubRecords } from './screens/ClubRecords';
 import { ClubWeekendScreen } from './screens/ClubWeekend';
@@ -63,7 +64,7 @@ function Screen({ path }: { path: string[] }) {
     case 'meets':
       return <Meets />;
     case 'meet':
-      return <MeetDetail id={b} key={b} />;
+      return c === 'bassin' ? <Poolside id={b} key={`bassin-${b}`} /> : <MeetDetail id={b} key={b} />;
     case 'live':
       return <LiveRedirect liveId={b} />;
     case 'records':
