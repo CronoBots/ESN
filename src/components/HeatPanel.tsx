@@ -8,6 +8,7 @@ import { normName, swimmerNames } from '../lib/results';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { placeLabel } from '../lib/text';
+import { entryNote } from '../lib/entryTargets';
 
 /** « DUPONT, Hugo » → « Hugo DUPONT » (les feuilles de résultats écrivent « DUPONT Hugo »). */
 export function displayName(name: string): string {
@@ -231,6 +232,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           <div className="tile-sub">{pb ? swimDate(pb) : 'pas encore de temps'}</div>
         </div>
       </div>
+      {/* Engagement plus rapide que le record connu : d'où vient ce temps, et lequel compte */}
+      {!swum && entryNote(entry, pb?.timeCs) && <div className="section-foot heat-note">{entryNote(entry, pb?.timeCs)}</div>}
 
       {sheet.heats.length > 0 && (
         <Section

@@ -1,6 +1,7 @@
 import type { Swim, Swimmer } from '../store/types';
 import { activeChampionships, limitStatus, type Championship, type QualifyingData } from './qualifying';
 import { isValidResult } from './stats';
+import { formatTime } from './time';
 
 /** Temps à viser sur une épreuve du programme : limite d'un championnat, record du club de son âge. */
 export interface EntryTarget {
@@ -54,3 +55,12 @@ export function entryTargets(
 
 /** Écart maximal (relatif au record personnel) d'un temps à viser montré. */
 export const REACH = 0.1;
+
+/**
+ * Engagement plus rapide que le record perso connu : le temps annoncé par le club à l'inscription (course
+ * absente de l'historique ou temps estimé) ne sert qu'à placer les nageurs ; le record perso reste la référence.
+ */
+export function entryNote(entryCs: number | null | undefined, pbCs: number | null | undefined): string | null {
+  if (entryCs == null || pbCs == null || entryCs >= pbCs) return null;
+  return `Engagé en ${formatTime(entryCs)}, plus vite que son record connu : c’est le temps annoncé par le club à l’inscription (course absente de son historique ou temps estimé). Il sert seulement à placer les nageurs dans les séries. La référence reste son record perso : sous ${formatTime(pbCs)}, c’est un PB.`;
+}
