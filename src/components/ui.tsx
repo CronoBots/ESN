@@ -753,10 +753,17 @@ export function BrandLogo({
  * Place dans une épreuve : sur le podium d'une finale (ou d'une finale directe), aux couleurs de la
  * médaille ; sinon en texte simple. Les séries ne donnent pas de médaille.
  */
-export function PlaceLabel({ place, round }: { place: number; round?: Round }) {
+/** Place d'une course, aux couleurs du podium ; `group` : catégorie d'âge du classement (« benjamine »). */
+export function PlaceLabel({ place, round, group }: { place: number; round?: Round; group?: string }) {
   const label = `${place}${place === 1 ? 're' : 'e'}\u00a0place`;
-  if (place > 3 || (round && round !== 'TIM' && round !== 'FINAL')) return <>{label}</>;
-  return <span className={`place-pill place-${place}`}>{label}</span>;
+  const cat = group ? ` · ${group}` : '';
+  if (place > 3 || (round && round !== 'TIM' && round !== 'FINAL')) return <>{label + cat}</>;
+  return (
+    <>
+      <span className={`place-pill place-${place}`}>{label}</span>
+      {cat}
+    </>
+  );
 }
 
 /** Gain sur le record personnel : « −2.45 (−3,0 %) » ; sur un petit écran, le pourcentage passe à la ligne. */

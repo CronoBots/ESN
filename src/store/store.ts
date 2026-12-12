@@ -375,7 +375,7 @@ export interface ImportReport {
   source?: Swim['source'];
   /** Compétition existante choisie par l'utilisateur. */
   meetId?: string;
-  swims: (ReportSwim & { date?: string; startTime?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords; otherClub?: string })[];
+  swims: (ReportSwim & { date?: string; startTime?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords; otherClub?: string; ageGroup?: string })[];
 }
 
 /* ------------------------------------------------------------------------ */
@@ -883,7 +883,8 @@ export const actions = {
             const prev = [...refreshed, ...mine].find(
               (x) =>
                 x.meetId === meet!.id &&
-                x.source === 'live' &&
+                // Épreuve du programme du club complétée par le direct : corrigée de la même façon
+                (x.source === 'live' || x.source === 'club') &&
                 x.eventNo === rs.eventNo &&
                 x.distance === rs.distance &&
                 x.stroke === rs.stroke &&
@@ -896,6 +897,7 @@ export const actions = {
                 prev.timeCs !== rs.timeCs ||
                 prev.status !== rs.status ||
                 (rs.place != null && rs.place !== prev.place) ||
+                (!!rs.ageGroup && rs.ageGroup !== prev.ageGroup) ||
                 (!!rs.round && rs.round !== prev.round) ||
                 (!!rs.splits?.length && !prev.splits?.length);
               if (fixed) {
@@ -903,8 +905,9 @@ export const actions = {
                   ...prev,
                   timeCs: rs.timeCs ?? null,
                   status: rs.status,
-                  // Disqualification, forfait, abandon : plus de place
+                  // Disqualification, forfait, abandon : plus de place (ni de catégorie de classement)
                   place: rs.status === 'OK' ? rs.place ?? prev.place : rs.place,
+                  ageGroup: rs.status === 'OK' ? rs.ageGroup ?? prev.ageGroup : undefined,
                   round: rs.round ?? prev.round,
                   splits: rs.splits?.length ? rs.splits : prev.splits,
                   updatedAt: now,
@@ -925,6 +928,7 @@ export const actions = {
             const round = base.source === 'swimrankings' && rs.round ? rs.round : base.round;
             const more =
               (rs.place != null && base.place == null) ||
+              (!!rs.ageGroup && !base.ageGroup && (base.place == null || base.place === rs.place)) ||
               (!!rs.splits?.length && !base.splits?.length) ||
               round !== base.round ||
               (rs.eventNo != null && base.eventNo == null) ||
@@ -935,6 +939,8 @@ export const actions = {
                 // Disqualification enregistrée sans temps : le temps du fichier LENEX s'y ajoute
                 timeCs: base.timeCs ?? rs.timeCs ?? null,
                 place: base.place ?? rs.place,
+                // Catégorie de la place gardée (celle du fichier seulement si c'est la même place)
+                ageGroup: base.ageGroup ?? (base.place == null || base.place === rs.place ? rs.ageGroup : undefined),
                 splits: base.splits?.length ? base.splits : rs.splits,
                 round,
                 eventNo: base.eventNo ?? rs.eventNo,
@@ -964,6 +970,7 @@ export const actions = {
               timeCs: rs.timeCs ?? null,
               status: rs.status,
               place: rs.place,
+              ...(rs.ageGroup ? { ageGroup: rs.ageGroup } : {}),
               splits: rs.splits,
               round: rs.round,
               eventNo: planned.eventNo ?? rs.eventNo,
@@ -1003,6 +1010,7 @@ export const actions = {
             round: rs.round,
             eventNo: rs.eventNo,
             place: rs.place,
+            ...(rs.ageGroup ? { ageGroup: rs.ageGroup } : {}),
             splits: rs.splits,
             timing: 'electronic',
             source: r.source ?? 'live',

@@ -49,7 +49,7 @@ export function SwimRow({
   const details: ReactNode[] = [swimDate(swim)];
   if (showCourse) details.push(courseLabel(swim.course));
   if (swim.round !== 'TIM' && swim.context === 'competition') details.push(ROUND_LABEL[swim.round]);
-  if (swim.place) details.push(<PlaceLabel place={swim.place} round={swim.round} />);
+  if (swim.place) details.push(<PlaceLabel place={swim.place} round={swim.round} group={swim.ageGroup} />);
   return (
     <button className="row" type="button" onClick={onClick ?? (() => navigate(`/swim/${swim.id}`))}>
       <StrokeTag stroke={swim.stroke} distance={swim.distance} />
