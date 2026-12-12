@@ -72,6 +72,24 @@ export function computePbFlags(swims: Swim[], includeTraining: boolean): Map<str
   return result;
 }
 
+/**
+ * Record connu d'un nageur sur l'épreuve d'une course, avant elle : son meilleur temps nagé plus tôt (même
+ * bassin, distance et nage). La course elle-même et le même tour de la même compétition ne comptent pas :
+ * c'est la référence d'un « PB » sur la feuille de résultats, à la place du temps d'engagement.
+ */
+export function recordBefore(swims: Swim[], swimmerId: string, race: Swim, includeTraining: boolean): number | undefined {
+  const k = swimKey(race);
+  let best: number | undefined;
+  for (const s of swims) {
+    if (s.swimmerId !== swimmerId || s.id === race.id || !countsForRecords(s, includeTraining) || swimKey(s) !== k) continue;
+    // Même tour de la même compétition (ou finale directe, selon la source) : la course elle-même
+    if (race.meetId && s.meetId === race.meetId && (s.round === race.round || s.round === 'TIM' || race.round === 'TIM')) continue;
+    if (chronoCompare(s, race) >= 0) continue;
+    if (best === undefined || s.timeCs < best) best = s.timeCs;
+  }
+  return best;
+}
+
 /** Meilleurs temps par épreuve (clé "SCM:100-FREE"). */
 export function personalBests(swims: Swim[], swimmerId: string, includeTraining: boolean): Map<string, Swim> {
   const map = new Map<string, Swim>();

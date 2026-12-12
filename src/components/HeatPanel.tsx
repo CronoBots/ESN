@@ -3,8 +3,9 @@ import type { Meet, Swim, Swimmer } from '../store/types';
 import { Section, Segmented } from './ui';
 import { isSettled, liveUrl, loadEventSheet } from '../lib/liveResults';
 import { Icon } from './Icon';
-import { overallRanking, podiumGap, splitLine, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
-import { normName, swimmerNames } from '../lib/results';
+import { isSheetPb, overallRanking, podiumGap, sheetPbRef, splitLine, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
+import { rowIsSwimmer, sheetRecords } from '../lib/sheetRecords';
+import { useData } from '../store/store';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { placeLabel } from '../lib/text';
@@ -19,12 +20,7 @@ export function displayName(name: string): string {
 export const fullYear = (yy?: string) => (yy ? (Number(yy) < 40 ? `20${yy}` : `19${yy}`) : undefined);
 
 /** La ligne du nageur suivi : nom, prénom (le sien ou l'un de ses autres noms) et année de naissance. */
-export function isSwimmer(row: SheetRow, sw: Swimmer): boolean {
-  const n = normName(row.name);
-  return swimmerNames(sw).some(
-    (x) => n.includes(normName(x.lastName)) && n.includes(normName(x.firstName)) && !(row.yy && x.birthYear && row.yy !== String(x.birthYear % 100).padStart(2, '0')),
-  );
-}
+export const isSwimmer = rowIsSwimmer;
 
 /** Sous-titre d'une ligne : club (sauf relais, dont l'équipe porte déjà le nom : « CLUB 1 »), année, catégorie. */
 export function rowSub(r: SheetRow, extra?: string | null): string {
@@ -56,8 +52,9 @@ export function overallSub(r: OverallRow, medals: boolean, multi: boolean): Reac
 
 /**
  * Ligne d'une série ou d'un classement, comme la feuille officielle (SplashMe) : place (aux couleurs de la
- * médaille sur un podium, `medals`), nom, club et année, temps et « PB » quand il bat son temps d'engagement
- * (avec le gain), points, passages ; disqualifié : son temps nagé et le motif.
+ * médaille sur un podium, `medals`), nom, club et année, temps et « PB » quand il bat son record connu (nageur
+ * de l'ESN, `recordCs`) ou à défaut son temps d'engagement (avec le gain), points, passages ; disqualifié : son
+ * temps nagé et le motif.
  */
 export function RankRow({
   row,
@@ -66,6 +63,7 @@ export function RankRow({
   sub,
   medals,
   rank,
+  recordCs,
   onOpen,
 }: {
   row: SheetRow;
@@ -75,18 +73,20 @@ export function RankRow({
   medals?: boolean;
   /** Place colorée sur le podium, si ce n'est pas la place de la catégorie (classement toutes catégories). */
   rank?: number;
+  /** Record du nageur avant cette course (historique de l'application) : la référence du PB. */
+  recordCs?: number;
   /** Nageur de l'ESN suivi dans l'app : sa course s'ouvre. */
   onOpen?: () => void;
 }) {
   const swum = row.status === 'OK' && row.timeCs != null;
-  const pb = swum && row.entryCs != null && row.timeCs! < row.entryCs;
+  const pb = isSheetPb(row, recordCs);
   const at = rank ?? row.place;
   const podium = medals && row.status === 'OK' && at != null && at <= 3 ? at : 0;
   const laps = splitLine(row);
   const second = [
     pb ? (
       <span key="g" className="rank-gain">
-        {formatDelta(row.timeCs! - row.entryCs!)}
+        {formatDelta(row.timeCs! - sheetPbRef(row, recordCs)!)}
       </span>
     ) : null,
     row.points != null ? <span key="p">{row.points} pts</span> : null,
@@ -166,6 +166,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   // Classement officiel par catégorie d'âge d'abord (celle du nageur en tête), comme la feuille de résultats
   const [rankView, setRankView] = useState<'overall' | 'category'>('category');
   const overall = useMemo(() => overallRanking(sheet?.results ?? []), [sheet]);
+  // Record de chaque nageur de l'ESN avant cette course : la référence de son « PB » dans les listes
+  const data = useData();
+  const recordOf = useMemo(
+    () => sheetRecords(data.swims, data.swimmers, swim, data.settings.includeTraining, [swimmer]),
+    [data.swims, data.swimmers, data.settings.includeTraining, swim, swimmer],
+  );
 
   const heat = useMemo(() => {
     if (!sheet) return undefined;
@@ -264,7 +270,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
               )}
               <div className="list">
                 {h.rows.map((r, i) => (
-                  <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} />
+                  <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />
                 ))}
               </div>
             </div>
@@ -308,6 +314,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                     sub={overallSub(r, medals, groups.length > 1)}
                     medals={medals}
                     rank={r.overall}
+                    recordCs={recordOf(r)}
                   />
                 ))}
               </div>
@@ -321,7 +328,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 </div>
                 <div className="list">
                   {g.rows.map((r, i) => (
-                    <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} />
+                    <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} recordCs={recordOf(r)} />
                   ))}
                 </div>
               </div>
