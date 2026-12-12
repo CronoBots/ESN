@@ -25,7 +25,8 @@ import { ClubMeetRecap } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
-import { championshipShort, useQualifying } from '../components/Qualifying';
+import { useQualifying } from '../components/Qualifying';
+import type { Championship } from '../lib/qualifying';
 
 
 type Order = 'recent' | 'chrono';
@@ -40,7 +41,8 @@ function readOrder(): Order {
 
 const MEETS_VIEW = 'esn-competitions-vue';
 
-/** Rang d'un jour dans une compétition (1 : premier jour), dates AAAA-MM-JJ. */
+/** Championnat d'un temps à viser : « Belgique 11-14 ans · bassin 50 m » (le bassin, pas une distance). */
+const targetShort = (c: Championship) => `${c.name.replace(/^Championnats de /, '')} · bassin\u00a0${courseLabel(c.course)}`;
 
 export function Meets() {
   const data = useData();
@@ -458,11 +460,11 @@ export function MeetDetail({ id }: { id: string }) {
                     swum ? null : s.lane != null ? `Ligne\u00a0${s.lane}` : null,
                   ].filter(Boolean);
                   const rank = s.place ? <PlaceLabel place={s.place} round={s.round} /> : null;
-                  const targets = entryTargets(s, swimmer, swimsOf(data.swims, swimmer.id), qualifying, today, championshipShort).slice(0, 2);
+                  const targets = entryTargets(s, swimmer, swimsOf(data.swims, swimmer.id), qualifying, today, targetShort).slice(0, 2);
                   return (
                     <button
                       key={s.id}
-                      className={`row${swum ? '' : ' upcoming'}${isNext ? ' is-next' : ''}`}
+                      className={`row${swum ? '' : ' upcoming'}${isNext ? ' is-next' : ''}${targets.length ? ' has-targets' : ''}`}
                       onClick={() => navigate(`/swim/${s.id}`)}
                     >
                       <StrokeTag stroke={s.stroke} distance={s.distance} size={36} outline={!swum} />
@@ -475,18 +477,6 @@ export function MeetDetail({ id }: { id: string }) {
                           {sub.length ? sub.map((x, i) => [i > 0 ? '\u00a0· ' : null, x]) : rank ? null : swimDate(s)}
                         </div>
                         {rank && <div className="row-sub">{rank}</div>}
-                        {targets.length > 0 && (
-                          <div className="row-sub entry-targets">
-                            À viser :{' '}
-                            {targets.map((t, i) => (
-                              <span key={t.kind + t.label} className="nowrap">
-                                {i > 0 ? ' · ' : ''}
-                                <b className="tnum">{formatTime(t.cs)}</b> {t.label}
-                                {t.gapCs != null ? ` (${formatDelta(-t.gapCs)})` : ''}
-                              </span>
-                            ))}
-                          </div>
-                        )}
                       </div>
                       <div className="row-end">
                         <div
@@ -536,6 +526,23 @@ export function MeetDetail({ id }: { id: string }) {
                         </div>
                         <Icon name="chevronRight" className="chev" />
                       </div>
+                      {/* Temps à viser : sous la course, sur toute la largeur, un objectif par ligne (temps, objectif, écart) */}
+                      {targets.length > 0 && (
+                        <div className="row-targets">
+                          <div className="targets-box">
+                            <span className="targets-head">À viser</span>
+                            {targets.map((t) => (
+                              <span key={t.kind + t.label} className="target-line">
+                                <b className="tnum">{formatTime(t.cs)}</b>
+                                <span className="target-label">{capitalize(t.label)}</span>
+                                <span className="target-gap tnum" title="À gagner sur son meilleur temps">
+                                  {t.gapCs != null ? formatDelta(-t.gapCs) : ''}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </button>
                   );
                 })}
