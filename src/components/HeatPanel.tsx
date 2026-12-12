@@ -30,6 +30,9 @@ export function rowSub(r: SheetRow, extra?: string | null): string {
 
 const MEDAL = ['', 'or', 'argent', 'bronze'];
 
+/** Feuille de résultats marquée provisoire par l'organisateur. */
+export const PROVISIONAL_NOTE = 'Résultats provisoires : l’organisateur peut encore les corriger (réclamations, vérification des temps).';
+
 /** Classement publié mais pas lu entièrement (mise en page de la feuille inconnue de l'application). */
 export const UNREADABLE_NOTE =
   'Les résultats de cette épreuve sont publiés, mais l’application n’a pas pu lire toute la feuille de l’organisateur : le classement complet est sur la feuille officielle. Les temps des nageurs de l’ESN sont bien enregistrés.';
@@ -390,6 +393,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
             ))
           )}
           {placeNote && <div className="section-foot">{placeNote}</div>}
+          {sheet.provisional && <div className="section-foot">{PROVISIONAL_NOTE}</div>}
           {computed && <div className="section-foot">{AGE_NOTE}</div>}
         </Section>
       )}

@@ -14,7 +14,7 @@ import { formatTime } from '../lib/time';
 import { capitalize, placeLabel } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
+import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, PROVISIONAL_NOTE, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
 import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
 
 /*
@@ -460,7 +460,8 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
     ];
     return (
       <div className="ev-sheet">
-        <EventHead ev={ev} state={<span className="badge good">Résultats</span>} figures={figures} />
+        <EventHead ev={ev} state={<span className="badge good">{sheet.provisional ? 'Provisoires' : 'Résultats'}</span>} figures={figures} />
+        {sheet.provisional && <div className="section-foot">{PROVISIONAL_NOTE}</div>}
         {esn.length > 0 && (
           <div className="heat-block ev-esn">
             <div className="heat-cat">L’ESN dans cette épreuve</div>

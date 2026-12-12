@@ -59,6 +59,8 @@ export interface EventSheet {
    * classement partiel, qui laisserait croire à une épreuve à un ou deux nageurs.
    */
   unreadable?: boolean;
+  /** Résultats provisoires (« Liste résultats provisoire ») : l'organisateur peut encore les corriger. */
+  provisional?: boolean;
 }
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})$/;
@@ -244,8 +246,17 @@ export function parseResultSheet(text: string): EventSheet {
   let last: SheetRow | undefined;
   let reasonOpen = false;
   // Catégorie déjà vue (suite d'une page à l'autre) : mêmes lignes
-  const toCategory = (category: string) => {
-    cur = groups.find((g) => g.category === category) ?? { category, rows: [] };
+  /** Nom de catégorie sans l'état de la feuille imprimé sur la même ligne (« Minime   Liste résultats provisoire »). */
+  const catName = (name: string) =>
+    name
+      .replace(/(?:liste\s+(?:des\s+)?)?r[ée]sultats?(?:\s+(?:provisoires?|officiel(?:le)?s?|d[ée]finitifs?))?/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const same = (a?: string, b?: string) => !!a && !!b && a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+  const toCategory = (raw: string) => {
+    const category = catName(raw);
+    if (!category) return;
+    cur = groups.find((g) => same(g.category, category)) ?? { category, rows: [] };
     if (!groups.includes(cur)) groups.push(cur);
   };
   /**
@@ -265,7 +276,7 @@ export function parseResultSheet(text: string): EventSheet {
     const cont = c.length === 1 ? /^(?:[ÉE]preuve|Event)\s+\d+\s*,(.*)$/i.exec(c[0]) : null;
     if (cont) {
       const parts = cont[1].split(',').map((x) => x.trim());
-      if (parts.length > 2 && parts[2]) pending = parts.slice(2).join(', ');
+      if (parts.length > 2 && parts[2]) pending = catName(parts.slice(2).join(', ')) || undefined;
       continue;
     }
     if (/^(Rang|Place|Pl\.)\b/i.test(c[0]) || /^\s*(?:QU?\s+)?PL(?:\s*(?:NAME|NOM))?(?![A-Za-z])/i.test(line)) {
@@ -406,7 +417,7 @@ export function parseResultSheet(text: string): EventSheet {
     let prev: SheetRow | undefined;
     for (let i = cur.rows.length - 1; i >= 0 && !prev; i--) if (cur.rows[i].place != null) prev = cur.rows[i];
     const reset = place != null && prev != null && (place < prev.place! || (place === prev.place && time !== prev.timeCs));
-    if (pending && pending !== cur.category) {
+    if (pending && !same(pending, cur.category)) {
       if (reset || cur.category) toCategory(pending);
       else cur.category = pending; // la catégorie en cours, sans nom jusqu'ici
     } else if (reset && !pending) {
@@ -440,7 +451,7 @@ export function parseResultSheet(text: string): EventSheet {
   const expected = relay ? 0 : resultLines(text);
   const read = results.reduce((n, g) => n + g.rows.filter((r) => r.timeCs != null || r.swumCs != null).length, 0);
   if (expected >= 3 && read < expected * 0.6) return { header, title: titleOf(text), heats: [], results: [], unreadable: true };
-  return { header, title: titleOf(text), heats: [], results };
+  return { header, title: titleOf(text), heats: [], results, ...(/r[ée]sultats?\s+provisoires?/i.test(text) ? { provisional: true } : {}) };
 }
 
 /**
