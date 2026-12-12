@@ -41,6 +41,7 @@ vi.mock('../src/lib/ics', async (orig) => ({
 const { normalizeData } = await import('../src/store/store');
 const { Meets, MeetDetail } = await import('../src/screens/Meets');
 const { Poolside } = await import('../src/screens/Poolside');
+const { Relays } = await import('../src/screens/Relays');
 const { Records } = await import('../src/screens/Records');
 const { ClubHome } = await import('../src/screens/ClubHome');
 const { Settings } = await import('../src/screens/Settings');
@@ -210,6 +211,9 @@ describe('deux espaces : Mon espace et Club', () => {
           swim('arthur', 'm7', '2099-12-12', { ...planned, eventNo: 12, startTime: '10:40' }),
           swim('zoe', 'm7', '2099-12-12', { eventNo: 2, startTime: '09:10', timeCs: 4500 }),
           swim('lina', 'm7', '2099-12-13', { ...planned, eventNo: 30, startTime: '09:30' }),
+          // Séries nagées, finale publiée le soir
+          swim('zoe', 'm7', '2099-12-12', { eventNo: 4, round: 'HEAT', startTime: '09:20', timeCs: 6900, place: 5 }),
+          swim('zoe', 'm7', '2099-12-12', { eventNo: 104, round: 'FINAL', startTime: '17:05', timeCs: undefined, heat: 1, lane: 3 }),
         ],
         settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
       });
@@ -218,17 +222,38 @@ describe('deux espaces : Mon espace et Club', () => {
       const page = html(Poolside, { id: 'm7' });
       const at = (t: string) => page.indexOf(t);
       expect(at('À l’appel · 1')).toBeGreaterThan(-1);
-      expect(at('À l’appel · 1')).toBeLessThan(at('Ensuite · 1'));
-      expect(at('Ensuite · 1')).toBeLessThan(at('Terminé · 1'));
+      expect(at('À l’appel · 1')).toBeLessThan(at('Ensuite · 2'));
+      expect(at('Ensuite · 2')).toBeLessThan(at('Terminé · 2'));
       expect(page).toContain('S3');
       expect(page).toContain('L4');
       expect(page).toContain('45.00');
+      expect(page).toContain('Qualifiée : finale · ≈ 17:05 · S1 · L3');
       // Deux jours : le choix du jour ; aujourd'hui par défaut (la course de dimanche n'est pas listée)
       expect(page).toContain('dim. 13/12');
       expect(page).not.toContain('Ép. 30');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('relais : meilleures équipes d’après les records perso en 50 m (bassin de la compétition)', () => {
+    const girls = ['lina', 'zoe', 'lea', 'ines', 'lou'].map((id, i) => swimmer(id, id.charAt(0).toUpperCase() + id.slice(1), { gender: 'F', color: i }));
+    setData({
+      swimmers: girls,
+      meets: [meet('m8', '2099-12-12')],
+      swims: [
+        ...girls.map((g, i) => swim(g.id, 'old', '2099-05-30', { distance: 50, stroke: 'FREE', timeCs: 3100 + i * 100 })),
+        // Bassin de 50 m : pas pris pour un relais en 25 m
+        swim('lou', 'old', '2099-05-30', { distance: 50, stroke: 'FREE', course: 'LCM', timeCs: 2900 }),
+        ...girls.map((g) => swim(g.id, 'm8', '2099-12-12', { timeCs: undefined })),
+      ],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const page = html(Relays, { id: 'm8' });
+    expect(page).toContain('Équipe A');
+    expect(page).not.toContain('Équipe B'); // 5 nageuses : une seule équipe complète
+    expect(page).toContain('2:10.00'); // 31.00 + 32.00 + 33.00 + 34.00
+    expect(page).not.toContain('Lou EXEMPLE');
   });
 
   it('records : vue du club (records et classements de l’ESN)', () => {
