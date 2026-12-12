@@ -4907,10 +4907,58 @@ button.meet-nav-btn:active {
   font-size: 14px;
 }
 
-/* Programme : temps à viser (limite d'un championnat, record du club de son âge) */
-.row-sub.entry-targets {
+/* Programme : temps à viser (limite d'un championnat, record du club de son âge), sur toute la largeur de la
+   ligne, alignés sur le titre ; une étiquette par objectif, qui passe à la ligne au besoin */
+.row.has-targets {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.row-targets {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-left: 48px;
+}
+
+.targets-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--fill);
   color: var(--text-2);
-  white-space: normal;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.targets-head {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.target-line {
+  display: contents;
+}
+
+.target-line b {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.target-label {
+  overflow-wrap: break-word;
+}
+
+.target-gap {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: right;
 }
 
 /* Guide d'autorisation des notifications : intertitres */
