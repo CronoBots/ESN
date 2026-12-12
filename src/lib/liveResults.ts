@@ -687,6 +687,7 @@ async function readEventSheet(liveId: string, eventNo: number, live: boolean, se
     heats: start?.heats ?? [],
     results: result?.results ?? [],
     ...(result?.unreadable ? { unreadable: true } : {}),
+    ...(result?.provisional ? { provisional: true } : {}),
     ...(file ? { source: liveUrl(liveId, file) } : {}),
   };
   return header.distance ? estimateHeatStarts(sheet, header.distance) : sheet;

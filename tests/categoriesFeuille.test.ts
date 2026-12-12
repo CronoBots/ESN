@@ -64,3 +64,37 @@ describe('catégories d’une feuille de résultats sans ligne de catégorie lis
     ]);
   });
 });
+
+describe('ligne de catégorie suivie de l’état de la feuille', () => {
+  it('« Minime   Liste résultats provisoire » puis « Minime » en haut de page : une seule liste', () => {
+    const t = [
+      'Epreuve 7   Filles, 400m Libre',
+      'Rang   Nom   AN   Club   Temps',
+      'Benjamine   Liste résultats provisoire',
+      '1.   FICTIF, Zoé   14   CLUBA   5:10.81',
+      '2.   EXEMPLE, Ana   15   CLUBA   5:39.69',
+      'Minime   Liste résultats provisoire',
+      '1.   DURAND, Léa   12   CLUBB   4:57.52',
+      '2.   BERNARD, Mia   12   CLUBC   5:03.09',
+      'Splash Meet Manager, 11.0   Page 1',
+      'Epreuve 7, Filles, 400m Libre, Minime',
+      'Rang   Nom   AN   Club   Temps',
+      '3.   THOMAS, Eva   13   CLUBA   5:07.82',
+      'Cadette   Liste résultats provisoire',
+      '1.   RICHARD, Rose   10   CLUBA   5:22.30',
+    ].join('\n');
+    expect(cats(t)).toEqual([
+      ['Benjamine', [1, 2]],
+      ['Minime', [1, 2, 3]],
+      ['Cadette', [1]],
+    ]);
+  });
+});
+
+describe('résultats provisoires', () => {
+  it('repérés sur la feuille', () => {
+    const t = ['Epreuve 7   Filles, 400m Libre', 'Rang   Nom   AN   Club   Temps', 'Minime   Liste résultats provisoire', '1.   DURAND, Léa   12   CLUBB   4:57.52'].join('\n');
+    expect(parseResultSheet(t).provisional).toBe(true);
+    expect(parseResultSheet(t.replace(' provisoire', '')).provisional).toBeUndefined();
+  });
+});
