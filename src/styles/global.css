@@ -4848,12 +4848,17 @@ button.meet-nav-btn:active {
   min-width: 0;
   flex: 1;
 }
+/* Nom de la compétition en entier (souvent long) : sur plusieurs lignes si besoin */
 .live-banner-title {
+  display: -webkit-box;
+  overflow: hidden;
   font-weight: 700;
   font-size: 15px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  text-wrap: pretty;
 }
 .live-banner-sub {
   font-size: 13px;
@@ -5262,14 +5267,14 @@ button.pcard-kpi:active {
   font-weight: 600;
 }
 
+/* Petit texte sous un chiffre (« pas encore cette saison ») : passe à la ligne sur les écrans étroits */
 .pcard-kpi-sub {
   margin-top: 4px;
-  overflow: hidden;
   color: var(--text-2);
   font-size: 12.5px;
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  text-wrap: balance;
   max-width: 100%;
 }
 

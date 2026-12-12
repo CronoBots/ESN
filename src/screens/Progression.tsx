@@ -7,7 +7,7 @@ import { navigate } from '../router';
 import { COURSES, STROKES, distancesFor, eventLabel, STROKE_BY_ID, courseLabel } from '../lib/events';
 import { achievements, chronoCompare, countsForRecords, eventStats, type Achievement } from '../lib/stats';
 import { formatDate, seasonLabel, seasonOf, todayISO, fromISO } from '../lib/dates';
-import { formatDelta, formatTime } from '../lib/time';
+import { formatDelta, formatTime, formatNumber } from '../lib/time';
 import type { Course, Swim } from '../store/types';
 import { SwimmerChips } from '../components/SwimmerChips';
 import { findResultsNow } from './autoResults';
@@ -159,7 +159,7 @@ export function Progression() {
                       </div>
                       <div className="row-end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                         <span className="time-big good">{formatDelta(-e.stats.yearGainCs!)}</span>
-                        <span className="small muted">−{e.pct.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %</span>
+                        <span className="small muted">−{formatNumber(e.pct, 1)} %</span>
                       </div>
                     </button>
                   ))}

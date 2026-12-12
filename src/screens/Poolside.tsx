@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useData } from '../store/store';
-import { usePbFlags } from '../store/hooks';
+import { swimsOf, usePbFlags } from '../store/hooks';
 import { NavBar, PbDelta, PlaceLabel, Row, Section, Segmented, Empty, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
@@ -184,15 +184,21 @@ export function Poolside({ id }: { id: string }) {
   };
   const plan = poolsidePlan(meetSwims.filter(keep), { day, today, nowMin, program });
 
-  // Record personnel avant chaque course à venir (même bassin, même épreuve)
+  // Record personnel avant chaque course de la compétition (même bassin, même épreuve) : calculé une fois par
+  // mise à jour des données (pas à chaque tic de l'horloge), sur les seules courses du nageur
   const include = data.settings.includeTraining;
-  const bestBefore = (s: Swim) => {
-    let best: number | null = null;
-    for (const x of data.swims)
-      if (x.swimmerId === s.swimmerId && x.id !== s.id && x.course === s.course && x.distance === s.distance && x.stroke === s.stroke && x.date <= s.date && countsForRecords(x, include) && (best == null || x.timeCs! < best))
-        best = x.timeCs!;
-    return best;
-  };
+  const bests = useMemo(() => {
+    const out = new Map<string, number | null>();
+    for (const s of meetSwims) {
+      let best: number | null = null;
+      for (const x of swimsOf(data.swims, s.swimmerId))
+        if (x.id !== s.id && x.course === s.course && x.distance === s.distance && x.stroke === s.stroke && x.date <= s.date && countsForRecords(x, include) && (best == null || x.timeCs! < best))
+          best = x.timeCs!;
+      out.set(s.id, best);
+    }
+    return out;
+  }, [data.swims, meetSwims, include]);
+  const bestBefore = (s: Swim) => bests.get(s.id) ?? null;
 
   if (!meet) {
     return (
@@ -231,7 +237,13 @@ export function Poolside({ id }: { id: string }) {
     if (!upNext) return null;
     const time = upNext.at ?? upNext.planned;
     const left = time ? toMin(time) - nowMin : null;
-    return `Prochain départ : ${where(upNext)}${time ? ` · ≈ ${time}` : ''}${left != null && left > 0 ? ` (dans ${left} min)` : ''}`;
+    const wait = left == null || left <= 0 ? null : left < 60 ? `${left} min` : `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, '0')}`;
+    return `Prochain départ : ${where(upNext)}${time ? ` · ≈ ${time}` : ''}${wait ? ` (dans ${wait})` : ''}`;
+  })();
+  /** Nageurs dans l'eau, sans doublon ; au-delà de 4, « et N autres » (la liste détaillée suit). */
+  const waterLine = (() => {
+    const names = [...new Set(inWater.map(where))];
+    return names.length <= 4 ? names.join(', ') : `${names.slice(0, 3).join(', ')} et ${names.length - 3} autres`;
   })();
 
   const share = async () => {
@@ -390,7 +402,7 @@ export function Poolside({ id }: { id: string }) {
                 {current
                   ? `Épreuve en cours : n° ${current.no} · ${eventLabel(current.distance, current.stroke ?? 'FREE')}`
                   : inWater.length
-                    ? `Dans l’eau : ${inWater.map(where).join(', ')}`
+                    ? `Dans l’eau : ${waterLine}`
                     : allDone
                       ? 'Toutes les courses de la journée sont terminées'
                       : (nextLine ?? 'Compétition en cours')}

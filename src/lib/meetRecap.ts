@@ -1,4 +1,6 @@
 import type { Meet, Swim, Swimmer } from '../store/types';
+import { memoLast } from './memo';
+import { compareFr } from './text';
 import type { OfficialRecordsList } from './officialRecordsList';
 import { isValidResult, type PbInfo } from './stats';
 import { medalSwims, type MedalSwim } from './medals';
@@ -70,7 +72,7 @@ export interface Qualification {
 }
 
 const isSwum = (s: Swim) => s.status === 'DSQ' || s.status === 'DNF' || (s.status === 'OK' && s.timeCs != null);
-const byName = (a: Swimmer, b: Swimmer) => a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr');
+const byName = (a: Swimmer, b: Swimmer) => compareFr(a.lastName, b.lastName) || compareFr(a.firstName, b.firstName);
 
 /**
  * Récap d'une compétition. `allSwims` : toutes les courses connues (records du club) ; `day` : un seul
@@ -169,6 +171,9 @@ export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[],
     days,
   };
 }
+
+/** `meetRecap` gardé pour les mêmes données (bandeau en direct, récap de la page, d'un écran à l'autre). */
+export const meetRecapOf = memoLast(meetRecap, 8);
 
 /**
  * Temps limites atteints à cette compétition : la course devient le meilleur temps du nageur pour un

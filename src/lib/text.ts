@@ -17,6 +17,14 @@ export function placeLabel(place: number): string {
 }
 
 /** « samedi 14 novembre » → « Samedi 14 novembre » */
+/**
+ * Ordre alphabétique français (accents compris), comme `localeCompare(…, 'fr')` mais avec un comparateur créé
+ * une seule fois : bien plus rapide pour trier les centaines de nageurs du club.
+ */
+export const compareFr = new Intl.Collator('fr').compare;
+/** Idem, sans tenir compte des accents ni des majuscules (« Élise » = « elise »). */
+export const compareFrBase = new Intl.Collator('fr', { sensitivity: 'base' }).compare;
+
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**

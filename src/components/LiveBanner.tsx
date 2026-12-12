@@ -3,7 +3,7 @@ import { useData } from '../store/store';
 import { usePbFlags } from '../store/hooks';
 import { Icon } from './Icon';
 import { navigate } from '../router';
-import { liveClubMeets, meetRecap } from '../lib/meetRecap';
+import { liveClubMeets, meetRecapOf } from '../lib/meetRecap';
 import { todayISO } from '../lib/dates';
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -16,7 +16,7 @@ export function LiveBanner() {
   const live = useMemo(() => {
     return liveClubMeets(data.meets, data.swims, data.swimmers, today).map((meet) => ({
       meet,
-      r: meetRecap(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords),
+      r: meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords),
     }));
   }, [data.meets, data.swims, data.swimmers, data.officialRecords, pbFlags, today]);
   if (!live.length) return null;

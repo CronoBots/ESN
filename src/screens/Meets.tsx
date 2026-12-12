@@ -25,6 +25,7 @@ import { ClubMeetRecap } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
+import { memoLast } from '../lib/memo';
 import { useQualifying } from '../components/Qualifying';
 import type { Championship } from '../lib/qualifying';
 
@@ -40,6 +41,9 @@ function readOrder(): Order {
 }
 
 const MEETS_VIEW = 'esn-competitions-vue';
+
+/** Bilan de chaque compétition du club, gardé d'une ouverture de l'onglet à l'autre (mêmes données). */
+const summariesOf = memoLast(meetSummaries);
 
 /** Championnat d'un temps à viser : « Belgique 11-14 ans · bassin 50 m » (le bassin, pas une distance). */
 const targetShort = (c: Championship) => `${c.name.replace(/^Championnats de /, '')} · bassin\u00a0${courseLabel(c.course)}`;
@@ -294,7 +298,7 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
   const data = useData();
   const pbFlags = usePbFlags();
   const today = todayISO();
-  const summaries = useMemo(() => meetSummaries(data.swims, data.swimmers, pbFlags), [data.swims, data.swimmers, pbFlags]);
+  const summaries = summariesOf(data.swims, data.swimmers, pbFlags);
   const past = useMemo(
     () =>
       data.meets
@@ -373,6 +377,8 @@ export function MeetDetail({ id }: { id: string }) {
   const [overview, setOverview] = useState<OverviewSections>(null);
   // Temps à viser sur le programme : limites des championnats, records du club (inscriptions du club)
   const qualifying = useQualifying();
+  // Grosse compétition (des dizaines de nageurs) : le haut de la page tout de suite, les autres nageurs juste après
+  const full = useProgressive(id);
 
   if (!meet) {
     return (
@@ -387,10 +393,12 @@ export function MeetDetail({ id }: { id: string }) {
 
   const today = todayISO();
   const isPast = (meet.endDate ?? meet.startDate) < today;
+  const swimsBySwimmer = new Map<string, Swim[]>();
+  for (const s of swims) swimsBySwimmer.set(s.swimmerId, [...(swimsBySwimmer.get(s.swimmerId) ?? []), s]);
   const bySwimmer = swimmers
     .map((sw) => ({
       swimmer: sw,
-      swims: swims.filter((s) => s.swimmerId === sw.id),
+      swims: swimsBySwimmer.get(sw.id) ?? [],
     }))
     .filter((g) => g.swims.length)
     // Le nageur choisi en premier, puis les nageurs suivis, puis les autres (ordre de sortSwimmers)
@@ -403,9 +411,13 @@ export function MeetDetail({ id }: { id: string }) {
   const mine = mineGroups.flatMap((g) => g.swims);
 
   /** Aller à une partie de la page (défilement doux seulement sur une courte distance). */
-  const jumpTo = (target: string) => {
+  const jumpTo = (target: string, retry = true) => {
     const el = document.getElementById(target);
-    if (!el) return;
+    // Nageur pas encore affiché (page qui se complète juste après l'ouverture) : un instant plus tard
+    if (!el) {
+      if (retry) setTimeout(() => jumpTo(target, false), 400);
+      return;
+    }
     const far = Math.abs(el.getBoundingClientRect().top) > 2 * window.innerHeight;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ behavior: far || reduce ? 'auto' : 'smooth', block: 'start' });
@@ -684,7 +696,7 @@ export function MeetDetail({ id }: { id: string }) {
         {otherGroups.length > 0 && (
           <>
             {mineGroups.length > 0 && <div className="group-title">Les autres nageurs de l’ESN · {otherGroups.length}</div>}
-            {otherGroups.map(renderGroup)}
+            {firstGroups(otherGroups, (g) => g.swims.length, full).map(renderGroup)}
           </>
         )}
 

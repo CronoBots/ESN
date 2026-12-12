@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { compareFrBase } from '../lib/text';
 import { firstGroups, useProgressive } from '../components/progressive';
 import { actions, batch, getState, ROSTER_PARSER, useData } from '../store/store';
 import { fullName, isActiveMember, isFormerMember } from '../store/hooks';
@@ -394,7 +395,7 @@ export function FollowButton({ swimmer }: { swimmer: Swimmer }) {
 /** Par année de naissance, puis par nom. */
 const byYearName = (a: Swimmer, b: Swimmer) =>
   (a.birthYear ?? 9999) - (b.birthYear ?? 9999) ||
-  `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr', { sensitivity: 'base' });
+  compareFrBase(`${a.lastName} ${a.firstName}`, `${b.lastName} ${b.firstName}`);
 
 export function matches(sw: Swimmer, q: string) {
   if (!q) return true;

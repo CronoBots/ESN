@@ -1,15 +1,31 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, overlay, Section, Segmented } from './ui';
 import { Icon } from './Icon';
 import { championshipShort, useQualifying } from './Qualifying';
-import { MEDAL, meetQualifications, meetRecap, recapText, type MeetRecap } from '../lib/meetRecap';
+import { MEDAL, meetQualifications, meetRecapOf, recapText, type MeetRecap } from '../lib/meetRecap';
 import { capitalize } from '../lib/text';
 import { courseLabel, eventLabel } from '../lib/events';
 import { formatLongDay, formatShortWeekday } from '../lib/dates';
 import { formatTime } from '../lib/time';
-import type { Meet } from '../store/types';
+import type { Meet, Swim, Swimmer } from '../store/types';
+import type { Championship } from '../lib/qualifying';
+import { memoLast } from '../lib/memo';
+
+// Récaps et temps limites d'une compétition gardés d'une ouverture de la page à l'autre (mêmes données)
+const qualsOf = memoLast(
+  (meetId: string, day: string, swims: Swim[], swimmers: Swimmer[], championships: Championship[]) =>
+    meetQualifications(
+      swims.filter((s) => s.meetId === meetId && (day === 'all' || s.date === day)),
+      swims,
+      swimmers,
+      championships,
+    ),
+  6,
+);
+
+const NO_QUALS: ReturnType<typeof meetQualifications> = [];
 
 const placeText = (p: number) => `${p}${p === 1 ? 're' : 'e'}`;
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -42,17 +58,10 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
   const pbFlags = usePbFlags();
   const qualifying = useQualifying();
   const [day, setDay] = useState('all');
-  const full = useMemo(() => meetRecap(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords), [meet.id, data.swims, data.swimmers, pbFlags, data.officialRecords]);
+  const full = meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords);
   const shownDay = day !== 'all' && full.days.includes(day) ? day : 'all';
-  const r: MeetRecap = useMemo(
-    () => (shownDay === 'all' ? full : meetRecap(meet.id, data.swims, data.swimmers, pbFlags, shownDay, data.officialRecords)),
-    [full, shownDay, meet.id, data.swims, data.swimmers, data.officialRecords, pbFlags],
-  );
-  const quals = useMemo(() => {
-    if (!qualifying) return [];
-    const swims = data.swims.filter((s) => s.meetId === meet.id && (shownDay === 'all' || s.date === shownDay));
-    return meetQualifications(swims, data.swims, data.swimmers, qualifying.championships);
-  }, [qualifying, data.swims, data.swimmers, meet.id, shownDay]);
+  const r: MeetRecap = shownDay === 'all' ? full : meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, shownDay, data.officialRecords);
+  const quals = qualifying ? qualsOf(meet.id, shownDay, data.swims, data.swimmers, qualifying.championships) : NO_QUALS;
 
   /** Médailles d'un nageur en emojis, de l'or au bronze (« 🥇🥇🥈🥉 »). */
   const medalsOf = (id: string) =>
