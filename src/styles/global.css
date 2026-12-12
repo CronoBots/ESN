@@ -4300,6 +4300,10 @@ button.meet-nav-btn:active {
   margin-top: 18px;
 }
 
+.heat-note {
+  margin-top: 10px;
+}
+
 .heat-row {
   min-height: 52px;
 }
