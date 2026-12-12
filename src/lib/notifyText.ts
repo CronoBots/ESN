@@ -1,4 +1,4 @@
-import { eventLabel } from './events';
+import { eventLabel, STROKE_BY_ID } from './events';
 import { formatTime } from './time';
 import { formatShortWeekday } from './dates';
 import type { MeetProgress } from './liveProgress';
@@ -142,6 +142,30 @@ export function soonMessage(name: string, e: NotifyEntry, progress?: MeetProgres
       : null,
   ];
   return { title: name, body: lines.filter(Boolean).join('\n') };
+}
+
+/**
+ * Plusieurs nageurs suivis bientôt dans l'eau en même temps (téléphone d'un entraîneur, d'une famille) :
+ * un seul rappel « à l'appel », une ligne courte par nageur dans l'ordre de passage (« 10:42 · Lina E. ·
+ * S3 L4 · 50 BR »), le retard en titre s'il compte.
+ */
+export function callMessage(list: { name: string; e: NotifyEntry }[], progress?: MeetProgress): Message {
+  const key = (e: NotifyEntry) => `${e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')} ${String(e.heat ?? 0).padStart(3, '0')}`;
+  const sorted = [...list].sort((a, b) => key(a.e).localeCompare(key(b.e)));
+  const shown = sorted.length > 4 ? sorted.slice(0, 3) : sorted;
+  const lines = shown.map(({ name, e }) =>
+    [
+      e.startTime ?? null,
+      name,
+      e.heat ? `S${e.heat}${e.lane != null ? ` L${e.lane}` : ''}` : null,
+      `${e.distance} ${STROKE_BY_ID[e.stroke].short}${e.round === 'FINAL' ? ' finale' : ''}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  if (sorted.length > shown.length) lines.push(`+ ${sorted.length - shown.length} autres nageurs`);
+  const late = progress && progress.date === sorted[0].e.date && progress.delayMin >= 5 ? ` · ${progress.delayMin} min de retard` : '';
+  return { title: `À l’appel : ${sorted.length} nageurs${late}`, body: lines.join('\n') };
 }
 
 /** Programme publié : une ligne par épreuve (jour, heure estimée, série, couloir). */

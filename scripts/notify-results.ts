@@ -31,7 +31,7 @@ import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
 import { estimateHeatStarts, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
 import { livePlan, pageUpdatedAt, toMinutes, type DayTime, type MeetProgress } from '../src/lib/liveProgress';
-import { entryLine, isPb, medalOf, resultMessage, resultsMessage, soonMessage, type NotifyEntry } from '../src/lib/notifyText';
+import { callMessage, entryLine, isPb, medalOf, resultMessage, resultsMessage, soonMessage, type NotifyEntry } from '../src/lib/notifyText';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 // @ts-expect-error script Node sans types
 import { activeEvents, eventKey, withLinks } from './mirror-live.mjs';
@@ -341,6 +341,8 @@ interface Message {
   body: string;
   tag: string;
   url: string;
+  /** Rappel juste avant une course : regroupé avec les autres du même envoi pour un même téléphone. */
+  call?: { name: string; entry: Entry };
 }
 
 async function main() {
@@ -450,7 +452,16 @@ async function main() {
     }
   }
   // Rappels juste avant une course (type « programme »)
-  for (const e of soon) messages.push({ swimmer: e.key, kind: 'entries', pb: false, ...soonMessage(name(e.member), e, meetOf.get(e.meetKey)?.progress), tag: raceTag(e), url: urlOf(e.meetKey) });
+  for (const e of soon)
+    messages.push({
+      swimmer: e.key,
+      kind: 'entries',
+      pb: false,
+      ...soonMessage(name(e.member), e, meetOf.get(e.meetKey)?.progress),
+      tag: raceTag(e),
+      url: urlOf(e.meetKey),
+      call: { name: `${e.member.firstName} ${e.member.lastName.charAt(0).toUpperCase()}.`, entry: e },
+    });
   // Programme, par nageur et par compétition
   const byMeet = new Map<string, Entry[]>();
   for (const e of newEntries) byMeet.set(`${e.key}|${e.meetKey}`, [...(byMeet.get(`${e.key}|${e.meetKey}`) ?? []), e]);
@@ -470,20 +481,50 @@ async function main() {
       url: urlOf(list[0].meetKey),
     });
   }
+  /**
+   * Messages d'un téléphone : ses nageurs, ses types de notification. Plusieurs rappels « bientôt dans l'eau »
+   * d'une même compétition dans le même envoi (entraîneur qui suit son groupe, fratrie) : un seul message
+   * « À l'appel », qui ouvre le bord de bassin.
+   */
+  const messagesFor = (swimmers: string[], kinds: Set<Kind>): Message[] => {
+    const resultKind: Kind | null = kinds.has('results') ? 'results' : kinds.has('pb') ? 'pb' : null;
+    const mine = messages.filter((m) => swimmers.includes(m.swimmer) && (m.kind === 'entries' ? kinds.has('entries') : m.kind === resultKind));
+    const calls = new Map<string, Message[]>();
+    for (const m of mine) if (m.call) calls.set(m.call.entry.meetKey, [...(calls.get(m.call.entry.meetKey) ?? []), m]);
+    const grouped = [...calls.values()].filter((list) => list.length > 1);
+    if (!grouped.length) return mine;
+    const merged = new Set(grouped.flat());
+    return [
+      ...mine.filter((m) => !merged.has(m)),
+      ...grouped.map((list) => {
+        const first = list[0].call!.entry;
+        return {
+          swimmer: list[0].swimmer,
+          kind: 'entries' as Kind,
+          pb: false,
+          ...callMessage(
+            list.map((m) => ({ name: m.call!.name, e: m.call!.entry })),
+            meetOf.get(first.meetKey)?.progress,
+          ),
+          tag: `appel-${first.meetKey}-${list.map((m) => m.tag).join('+')}`.slice(0, 120),
+          url: `${urlOf(first.meetKey)}${urlOf(first.meetKey).includes('/live/') ? '/bassin' : ''}`,
+        };
+      }),
+    ];
+  };
+
   if (DRY) {
-    for (const m of messages) console.log(`[essai · ${m.kind}] ${m.title}\n        ${m.body.replace(/\n/g, '\n        ')}\n        → ${m.url}`);
+    // Essai : comme un téléphone qui suit tous les nageurs concernés
+    const all = messagesFor([...new Set(messages.map((m) => m.swimmer))], new Set<Kind>(['results', 'entries']));
+    for (const m of all) console.log(`[essai · ${m.kind}] ${m.title}\n        ${m.body.replace(/\n/g, '\n        ')}\n        → ${m.url}`);
     return;
   }
 
   webpush.setVapidDetails('https://cronobots.github.io/ESN/', VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY ?? '');
   let sent = 0;
   for (const s of subs) {
-    const kinds = new Set<Kind>(s.kinds ?? ['results', 'entries']);
     // « Records perso seulement » : la version filtrée des résultats ; sinon tous les résultats
-    const resultKind: Kind | null = kinds.has('results') ? 'results' : kinds.has('pb') ? 'pb' : null;
-    for (const msg of messages) {
-      if (!s.swimmers.includes(msg.swimmer)) continue;
-      if (msg.kind === 'entries' ? !kinds.has('entries') : msg.kind !== resultKind) continue;
+    for (const msg of messagesFor(s.swimmers, new Set<Kind>(s.kinds ?? ['results', 'entries']))) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

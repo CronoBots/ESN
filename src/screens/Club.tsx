@@ -496,6 +496,23 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
       else n.add(id);
       return n;
     });
+  // Entraîneur : tout son groupe d'un geste (nageurs actifs du groupe), pour le bord de bassin et le rappel « À l'appel »
+  const groupMembers = (id: string) => data.swimmers.filter((sw) => sw.member && !sw.former && sw.group === id).map((sw) => sw.id);
+  const activeIds = data.swimmers.filter((sw) => sw.member && !sw.former).map((sw) => sw.id);
+  const wholeGroups = [
+    ...(activeIds.length > 1 ? [{ g: { id: 'actifs', name: 'Tous les actifs' }, ids: activeIds }] : []),
+    ...groups.map((g) => ({ g, ids: groupMembers(g.id) })).filter((x) => x.ids.length > 0),
+  ];
+  const toggleGroup = (ids: string[]) =>
+    setSel((s) => {
+      const n = new Set(s);
+      const all = ids.every((id) => n.has(id));
+      for (const id of ids) {
+        if (all) n.delete(id);
+        else n.add(id);
+      }
+      return n;
+    });
   const done = () => {
     actions.setFollowed([...sel]);
     close();
@@ -511,6 +528,22 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
         <p className="sheet-hint">
           Touchez le cœur des nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats s’affichent sur l’accueil.
         </p>
+      )}
+      {!q && wholeGroups.length > 0 && (
+        <Section title="Entraîneur">
+          <div className="chips" role="group" aria-label="Suivre tout un groupe">
+            {wholeGroups.map(({ g, ids }) => {
+              const on = ids.every((id) => sel.has(id));
+              return (
+                <button key={g.id} type="button" className={`chip${on ? ' active' : ''}`} aria-pressed={on} onClick={() => toggleGroup(ids)}>
+                  <Icon name={on ? 'heartFill' : 'heart'} style={{ width: 13, height: 13 }} /> {g.id === 'actifs' ? g.name : groupName(groups, g.id)}
+                  <span className="count">{ids.length}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="section-foot">Tous les nageurs d’un geste : le bord de bassin les met en évidence, et un seul rappel « À l’appel » regroupe ceux qui partent ensemble.</div>
+        </Section>
       )}
       {sections.length === 0 && <Empty icon="person" title="Aucun nageur trouvé" />}
       {sections.map((sec) => (
