@@ -1,4 +1,4 @@
-import type { Swim, Swimmer } from '../store/types';
+import type { Round, Swim, Swimmer } from '../store/types';
 import { CLUB } from '../club';
 import type { SheetRow } from './heatSheet';
 import { normName, swimmerNames } from './results';
@@ -34,5 +34,39 @@ export function sheetRecords(
     const rec = sw ? recordBefore(swims, sw.id, race, includeTraining) : undefined;
     memo.set(key, rec);
     return rec;
+  };
+}
+
+/** Course d'un nageur de l'application dans une épreuve, avec le nageur. */
+export interface Tracked {
+  swim: Swim;
+  swimmer: Swimmer;
+}
+
+/** Même tour, ou l'un des deux en finale directe (programme et course lus à des sources différentes). */
+export const sameRound = (a: Round, b: Round) => a === b || a === 'TIM' || b === 'TIM';
+
+/** Courses des nageurs de l'application dans une épreuve d'une compétition (même tour). */
+export function eventSwims(swims: Swim[], swimmers: Swimmer[], meetId: string | undefined, eventNo: number | undefined, round: Round): Tracked[] {
+  if (!meetId || eventNo == null) return [];
+  const out: Tracked[] = [];
+  for (const s of swims) {
+    if (s.meetId !== meetId || s.eventNo !== eventNo || !sameRound(s.round, round)) continue;
+    const swimmer = swimmers.find((w) => w.id === s.swimmerId);
+    if (swimmer) out.push({ swim: s, swimmer });
+  }
+  return out;
+}
+
+/**
+ * Résultat d'une ligne de série d'après la course connue de l'application (nageur de l'ESN déjà classé) :
+ * la série affiche son temps même quand le classement de l'organisateur n'est pas (encore) lisible.
+ */
+export function knownResult(tracked: Tracked[]): (row: SheetRow) => SheetRow | undefined {
+  return (row) => {
+    const t = tracked.find((x) => (x.swim.timeCs != null || x.swim.status !== 'OK') && rowIsSwimmer(row, x.swimmer));
+    if (!t) return undefined;
+    const ok = t.swim.status === 'OK';
+    return { ...row, status: t.swim.status, timeCs: ok ? (t.swim.timeCs ?? undefined) : undefined, ...(!ok && t.swim.timeCs != null ? { swumCs: t.swim.timeCs } : {}) };
   };
 }

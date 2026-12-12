@@ -54,6 +54,11 @@ export interface EventSheet {
   results: { category?: string; born?: number; rows: SheetRow[] }[];
   /** Adresse de la feuille officielle (PDF) ou de la page de la compétition. */
   source?: string;
+  /**
+   * Classement publié, mais la feuille n'a pas pu être lue entièrement (mise en page inconnue) : pas de
+   * classement partiel, qui laisserait croire à une épreuve à un ou deux nageurs.
+   */
+  unreadable?: boolean;
 }
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2})[.,](\d{2})$/;
@@ -80,6 +85,19 @@ const cols = (line: string) =>
     .split(/\s{3,}/)
     .map((c) => c.trim())
     .filter(Boolean);
+
+/** Sigle de club écrit comme un mot par l'organisateur (« Esn », « Enw ») : en majuscules. */
+export const clubCase = (club: string | undefined) => (club && /^\p{Lu}\p{Ll}{1,3}$/u.test(club) ? club.toUpperCase() : club);
+
+/**
+ * Lignes de nageur classé dans le texte d'une feuille de résultats (« NOM, Prénom » et un temps) : pour
+ * vérifier que la lecture n'en a pas laissé de côté.
+ */
+export function resultLines(text: string): number {
+  let n = 0;
+  for (const line of text.split('\n')) if (/\p{Lu}[\p{Lu}'’ -]+,\s*\p{L}/u.test(line) && /\d[.,]\d{2}\b/.test(line)) n++;
+  return n;
+}
 
 /** « Club Exemple 99 1:15.61 » (colonnes collées) → club, temps. */
 function splitTail(part: string): { text: string; time?: number } {
@@ -133,7 +151,7 @@ export function parseStartSheet(text: string): EventSheet {
       club = t.text;
       entryCs = t.time;
     }
-    cur.rows.push({ lane, status: 'OK', name, yy: rest[yi], club: club || undefined, entryCs });
+    cur.rows.push({ lane, status: 'OK', name, yy: rest[yi], club: clubCase(club) || undefined, entryCs });
   }
   return { header, title: titleOf(text), heats: heats.filter((x) => x.rows.length), results: [] };
 }
@@ -343,7 +361,7 @@ export function parseResultSheet(text: string): EventSheet {
       status,
       name: rest.slice(0, yi).join(' '),
       yy: rest[yi] || undefined,
-      club,
+      club: clubCase(club),
       timeCs: status === 'OK' ? time : undefined,
       points,
       ...(entryCs != null ? { entryCs } : {}),
@@ -355,7 +373,35 @@ export function parseResultSheet(text: string): EventSheet {
     last = row;
     reasonOpen = false;
   }
-  return { header, title: titleOf(text), heats: [], results: groups.filter((g) => g.rows.length) };
+  const results = groups.filter((g) => g.rows.length);
+  // Moins de 6 lignes lues sur 10 (mise en page inconnue) : classement illisible plutôt que partiel
+  const expected = relay ? 0 : resultLines(text);
+  const read = results.reduce((n, g) => n + g.rows.filter((r) => r.timeCs != null || r.swumCs != null).length, 0);
+  if (expected >= 3 && read < expected * 0.6) return { header, title: titleOf(text), heats: [], results: [], unreadable: true };
+  return { header, title: titleOf(text), heats: [], results };
+}
+
+/**
+ * Feuilles PDF (liste des séries et classement à part) : le temps réalisé de chaque nageur reporté sur sa
+ * ligne de série, d'après le classement ou, pour les nageurs de l'ESN, leur course connue (`known`).
+ */
+export function heatsWithTimes(heats: SheetHeat[], results: EventSheet['results'], known: (r: SheetRow) => SheetRow | undefined): SheetHeat[] {
+  const key = (r: SheetRow) => `${r.name.normalize('NFD').replace(/[^\p{L}]/gu, '').toLowerCase()}|${r.yy ?? ''}`;
+  const done = new Map<string, SheetRow>();
+  for (const g of results) for (const r of g.rows) if (r.timeCs != null || r.status !== 'OK') done.set(key(r), r);
+  let changed = false;
+  const out = heats.map((h) => {
+    const rows = h.rows.map((r) => {
+      if (r.timeCs != null || r.status !== 'OK') return r;
+      const d = done.get(key(r)) ?? known(r);
+      if (!d) return r;
+      changed = true;
+      const { place: _p, lane: _l, ...rest } = d;
+      return { ...r, ...rest, lane: r.lane, entryCs: r.entryCs ?? d.entryCs, club: r.club ?? d.club, name: r.name, yy: r.yy ?? d.yy };
+    });
+    return { ...h, rows };
+  });
+  return changed ? out : heats;
 }
 
 /** Durée typique d'une série quand aucun temps d'engagement n'est connu (centièmes). */
