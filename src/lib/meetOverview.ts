@@ -40,9 +40,11 @@ export interface ProgramSession {
   date?: string;
   /** Heure de début de la séance. */
   time?: string;
-  /** Épreuves affichées (toutes, ou celles retenues par le filtre). */
+  /** Épreuves affichées : celles retenues par le filtre (`keep`), dans la partie du programme montrée (`show`). */
   events: MeetEvent[];
-  /** Nombre d'épreuves de la séance, filtre ou non. */
+  /** Nombre d'épreuves de la séance retenues par le filtre (toutes, sans filtre). */
+  kept: number;
+  /** Nombre d'épreuves de la séance. */
   total: number;
   /** Première épreuve de la séance : elle commence à l'heure de la séance. */
   first: MeetEvent;
@@ -50,18 +52,53 @@ export interface ProgramSession {
 
 /**
  * Séances (réunions) du programme, dans l'ordre : jour et heure de début, comme sur le programme officiel.
- * `keep` : épreuves à afficher (par exemple celles où nage l'ESN) ; une séance sans épreuve retenue disparaît.
+ * `keep` : épreuves retenues (par exemple celles où nage l'ESN) ; `show` : partie du programme affichée (autour
+ * de l'épreuve en cours). Une séance sans épreuve affichée disparaît.
  */
-export function programSessions(events: MeetEvent[], keep?: (e: MeetEvent) => boolean): ProgramSession[] {
+export function programSessions(events: MeetEvent[], keep?: (e: MeetEvent) => boolean, show?: (e: MeetEvent) => boolean): ProgramSession[] {
   const out: ProgramSession[] = [];
   for (const e of events) {
     const key = `${e.date ?? ''} ${e.session ?? e.sessionTime ?? ''}`;
     const last = out[out.length - 1];
-    const s = last && last.key === key ? last : (out[out.length] = { key, date: e.date, time: e.sessionTime ?? e.time, events: [], total: 0, first: e });
+    const s = last && last.key === key ? last : (out[out.length] = { key, date: e.date, time: e.sessionTime ?? e.time, events: [], kept: 0, total: 0, first: e });
     s.total++;
-    if (!keep || keep(e)) s.events.push(e);
+    if (keep && !keep(e)) continue;
+    s.kept++;
+    if (!show || show(e)) s.events.push(e);
   }
   return out.filter((s) => s.events.length > 0);
+}
+
+/**
+ * Épreuve où se situer dans le programme (index dans `events`) : celle en cours, sinon celle qui suit la dernière
+ * épreuve nagée (`done` : classement publié, ou jour passé). Tout est nagé : la dernière pendant la compétition,
+ * le début du programme une fois la compétition terminée.
+ */
+export function programFocus(events: MeetEvent[], opts: { current?: MeetEvent; done: (e: MeetEvent) => boolean; live: boolean }): number {
+  const now = opts.current ? events.indexOf(opts.current) : -1;
+  if (now >= 0) return now;
+  let last = -1;
+  events.forEach((e, i) => {
+    if (opts.done(e)) last = i;
+  });
+  if (last + 1 < events.length) return last + 1;
+  return opts.live ? Math.max(0, events.length - 1) : 0;
+}
+
+/** Programme montré d'abord : les `before` épreuves juste avant l'épreuve où se situer, elle, puis les `after` suivantes. */
+export const PROGRAM_BEFORE = 2;
+export const PROGRAM_AFTER = 3;
+
+/**
+ * Partie du programme affichée, [from, to[ : autour de l'épreuve où se situer (`focus`), toujours le même nombre
+ * d'épreuves (au début du programme : les premières) ; `earlier` épreuves précédentes en plus ; `rest` : jusqu'au bout.
+ */
+export function programWindow(length: number, focus: number, opts: { earlier?: number; rest?: boolean } = {}): { from: number; to: number } {
+  const base = Math.max(0, focus - PROGRAM_BEFORE);
+  return {
+    from: Math.max(0, base - (opts.earlier ?? 0)),
+    to: opts.rest ? length : Math.min(length, base + PROGRAM_BEFORE + 1 + PROGRAM_AFTER),
+  };
 }
 
 /**
