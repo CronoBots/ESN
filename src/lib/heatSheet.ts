@@ -561,13 +561,26 @@ export function scheduleEvents(sessions: MeetSession[], sheets: Map<number, stri
   return out;
 }
 
-/** Chiffres d'un classement : classés, PB (temps d'engagement battu), disqualifiés, forfaits et abandons. */
-export function sheetFigures(groups: { rows: SheetRow[] }[]) {
+/**
+ * PB sur une feuille de résultats : sous le record connu du nageur avant la course (nageurs de l'ESN, dont
+ * l'historique est dans l'application), sinon sous son temps d'engagement, comme l'imprime l'organisateur.
+ */
+export function sheetPbRef(r: SheetRow, recordCs?: number): number | undefined {
+  return recordCs ?? r.entryCs;
+}
+
+export function isSheetPb(r: SheetRow, recordCs?: number): boolean {
+  const ref = sheetPbRef(r, recordCs);
+  return r.status === 'OK' && r.timeCs != null && ref != null && r.timeCs < ref;
+}
+
+/** Chiffres d'un classement : classés, PB (record connu, sinon temps d'engagement, battu), disqualifiés, forfaits et abandons. */
+export function sheetFigures(groups: { rows: SheetRow[] }[], recordOf?: (r: SheetRow) => number | undefined) {
   const rows = groups.flatMap((g) => g.rows);
   const ranked = rows.filter((r) => r.status === 'OK' && r.timeCs != null);
   return {
     ranked: ranked.length,
-    pb: ranked.filter((r) => r.entryCs != null && r.timeCs! < r.entryCs).length,
+    pb: ranked.filter((r) => isSheetPb(r, recordOf?.(r))).length,
     dsq: rows.filter((r) => r.status === 'DSQ').length,
     out: rows.filter((r) => r.status === 'DNS' || r.status === 'DNF').length,
   };

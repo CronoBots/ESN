@@ -15,6 +15,7 @@ import { capitalize } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
 import { fullYear, isSwimmer, overallSub, RankRow, rowSub } from './HeatPanel';
+import { sheetRecords } from '../lib/sheetRecords';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -379,6 +380,18 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
         .filter((t): t is { swim: Swim; swimmer: Swimmer } => !!t.swimmer),
     [data.swims, data.swimmers, meet.id, ev.no, ev.round],
   );
+  // Record de chaque nageur de l'ESN avant cette épreuve : la référence de son « PB »
+  const recordOf = useMemo(
+    () =>
+      sheetRecords(
+        data.swims,
+        data.swimmers,
+        tracked[0]?.swim,
+        data.settings.includeTraining,
+        tracked.map((t) => t.swimmer),
+      ),
+    [data.swims, data.swimmers, data.settings.includeTraining, tracked],
+  );
   const opener = (r: SheetRow) => {
     const t = tracked.find((x) => isSwimmer(r, x.swimmer));
     return t
@@ -422,7 +435,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
   );
 
   if (groups.length) {
-    const f = sheetFigures(groups);
+    const f = sheetFigures(groups, recordOf);
     const esn = groups.flatMap((g) => g.rows.filter(mine).map((row) => ({ row, group: g })));
     const figures: [number, string][] = [
       [f.ranked, relay ? (f.ranked > 1 ? 'équipes' : 'équipe') : f.ranked > 1 ? 'classés' : 'classé'],
@@ -445,6 +458,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                   lead={row.place ?? '–'}
                   sub={[relay ? null : fullYear(row.yy), groups.length > 1 ? group.category : null, podiumGap(group.rows, row)].filter(Boolean).join(' · ')}
                   medals={medals}
+                  recordCs={recordOf(row)}
                   onOpen={opener(row)}
                 />
               ))}
@@ -480,6 +494,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                   sub={overallSub(r, medals, groups.length > 1)}
                   medals={medals}
                   rank={r.overall}
+                  recordCs={recordOf(r)}
                   onOpen={mine(r) ? opener(r) : undefined}
                 />
               ))}
@@ -494,7 +509,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
               </div>
               <div className="list">
                 {g.rows.map((r, i) => (
-                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} onOpen={mine(r) ? opener(r) : undefined} />
+                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals} recordCs={recordOf(r)} onOpen={mine(r) ? opener(r) : undefined} />
                 ))}
               </div>
             </div>
@@ -503,7 +518,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
         {foot(
           relay
             ? 'Places et médailles par catégorie d’âge, comme sur la feuille officielle.'
-            : 'Places et médailles par catégorie d’âge, comme sur la feuille officielle. PB : temps meilleur que le temps d’engagement (le record annoncé par le club), avec le temps gagné en vert.',
+            : 'Places et médailles par catégorie d’âge, comme sur la feuille officielle. PB : temps meilleur que le record du nageur (pour l’ESN, son meilleur temps connu avant la course ; pour les autres clubs, le temps d’engagement), avec le temps gagné en vert.',
         )}
       </div>
     );
