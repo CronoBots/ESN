@@ -6043,3 +6043,24 @@ button.pcard-tr:active {
   font-size: 15px;
   font-weight: 600;
 }
+
+.pool-final {
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------- Relais */
+
+.relay-total {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.relay-leg {
+  flex: none;
+  width: 18px;
+  color: var(--text-3);
+  font-weight: 700;
+  text-align: center;
+}

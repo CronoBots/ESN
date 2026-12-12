@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useData } from '../store/store';
 import { usePbFlags } from '../store/hooks';
-import { NavBar, PbDelta, PlaceLabel, Section, Segmented, Empty, overlay } from '../components/ui';
+import { NavBar, PbDelta, PlaceLabel, Row, Section, Segmented, Empty, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { groupName } from './Club';
@@ -249,8 +249,17 @@ export function Poolside({ id }: { id: string }) {
     }
   };
 
+  /** Séries nagées : sa finale (ou demi-finale), dès que la liste de départ de la finale la contient. */
+  const finalOf = (s: Swim) =>
+    s.round === 'HEAT' || s.round === 'SEMI'
+      ? meetSwims.find(
+          (x) => x.swimmerId === s.swimmerId && x.distance === s.distance && x.stroke === s.stroke && (s.round === 'HEAT' ? x.round === 'FINAL' || x.round === 'SEMI' : x.round === 'FINAL'),
+        )
+      : undefined;
+
   const row = (it: PoolItem) => {
     const s = it.swim;
+    const fin = isSwum(s) ? finalOf(s) : undefined;
     const w = byId.get(s.swimmerId);
     const swum = isSwum(s);
     const pb = pbFlags.get(s.id);
@@ -278,7 +287,17 @@ export function Poolside({ id }: { id: string }) {
                   .filter(Boolean)
                   .reduce<ReactNode[]>((acc, x, i) => (i ? [...acc, ' · ', x] : [x]), [])
               )
-            ) : it.pending ? (
+            ) : null}
+            {fin && (
+              <div className="pool-final">
+                Qualifié{w?.gender === 'F' ? 'e' : ''} : {fin.round === 'SEMI' ? 'demi-finale' : 'finale'}
+                {[fin.date !== s.date ? formatShortWeekday(fin.date) : null, fin.startTime ? `≈ ${fin.startTime}` : null, fin.heat ? `S${fin.heat}` : null, fin.lane != null ? `L${fin.lane}` : null]
+                  .filter(Boolean)
+                  .map((x) => ` · ${x}`)
+                  .join('')}
+              </div>
+            )}
+            {swum ? null : it.pending ? (
               'Résultats publiés, lecture en cours…'
             ) : (
               [s.entryCs ? `eng. ${formatTime(s.entryCs)}` : 'sans temps', best != null ? `PB ${formatTime(best)}` : null].filter(Boolean).join(' · ')
@@ -407,6 +426,10 @@ export function Poolside({ id }: { id: string }) {
             );
           })
         )}
+
+        <div className="list" style={{ marginTop: 16 }}>
+          <Row icon="users" iconBg="var(--brand-blue)" title="Relais" sub="Meilleures équipes de l’ESN d’après les records perso" chevron onClick={() => navigate(`/meet/${meet.id}/relais`)} />
+        </div>
 
         <div className="section-foot" style={{ marginTop: 16 }}>
           Heures estimées d’après les listes de départ de l’organisateur, recalées sur l’épreuve en cours. « À l’appel » : série dans moins de 25
