@@ -121,6 +121,54 @@ describe('page de la compétition : sessions et ordre des épreuves', () => {
     // Les sessions (heures estimées) ne gardent que la première ligne de l'épreuve
     expect(parseMeetSchedule(page).map((x) => x.events.map((e) => e.no))).toEqual([[5]]);
   });
+
+  it('dates de session à tirets et année sur deux chiffres (« 12-12-26 ») : sessions et programme lus', () => {
+    const page = [
+      // Tableau « Autres épreuves » sans date, avant les sessions : pas compté
+      '<tr><td class="title1" colspan="7">Autres épreuves</td><td></td></tr>',
+      row(['100.', 'Tous', '50m Libre', 'Finale directe', '6 - 7 ans', 'Séries', 'Résultats', '9:00']),
+      session('1 - session1 samedi AM - 12-12-26 - 9:00'),
+      row(['100.', 'Tous', '50m Libre', 'Finale directe', '6 - 7 ans', 'Séries', 'Résultats', '9:00']),
+      row(['1.', 'Tous', '200m Dos', 'Finale directe', '8 - 10 ans', 'Séries', 'Résultats', '9:02']),
+      session('4 - session 4 dimanche AM - 13-12-26 - 9:00'),
+      row(['40.', 'Filles', '100m Brasse', 'Finale directe', '11 ans et plus', 'Séries', '.........', '9:00']),
+    ].join('');
+    expect(parseMeetSchedule(page)).toEqual([
+      { date: '2026-12-12', start: '09:00', events: [{ no: 100, distance: 50, time: '09:00' }, { no: 1, distance: 200, time: '09:02' }] },
+      { date: '2026-12-13', start: '09:00', events: [{ no: 40, distance: 100, time: '09:00' }] },
+    ]);
+    expect(parseMeetProgram(page).map((e) => [e.no, e.gender, e.distance, e.stroke, e.category, e.date, e.time, e.session])).toEqual([
+      [100, 'X', 50, 'FREE', '6 - 7 ans', '2026-12-12', '09:00', 1],
+      [1, 'X', 200, 'BACK', '8 - 10 ans', '2026-12-12', '09:02', 1],
+      [40, 'F', 100, 'BREAST', '11 ans et plus', '2026-12-13', '09:00', 2],
+    ]);
+  });
+
+  it('page en anglais : nage, sexe et catégorie d’âge lus, intitulés en français', () => {
+    const page = [
+      session('1 - Saturday AM - 12/12/2026 - 8:30'),
+      row(['1.', 'Women', '400m Medley', 'Timed Final', '2016 and older', 'Startlist', 'Results', '8:30']),
+      row(['2.', 'Men', '100m Breaststroke', 'Timed Final', 'Open', 'Startlist', '.........', '8:46']),
+      row(['3.', 'Men', '50m Butterfly', 'Heats', 'Open', 'Startlist', '.........', '9:10']),
+      row(['16.', 'Mixed', '4 x 100m Medley', 'Timed Final', 'Open', 'Startlist', '.........', '17:53']),
+      session('2 - Saturday PM - 12/12/2026 - 14:00'),
+      row(['3.', 'Men', '50m Butterfly', 'Final', 'Open', 'Startlist', '.........', '14:00']),
+      row(['7.', 'Women', '200m Backstroke', 'Timed Final', '2014 and younger', 'Startlist', '.........', '14:10']),
+      row(['8.', 'Men', '50m Freestyle', 'Timed Final', 'Open', 'Startlist', '.........', '14:30']),
+    ].join('');
+    const p = parseMeetProgram(page);
+    expect(p.map((e) => [e.no, e.gender, e.who, e.relay, e.distance, e.stroke, e.round, e.category])).toEqual([
+      [1, 'F', undefined, 1, 400, 'IM', 'TIM', 'Nés en 2016 et avant'],
+      [2, 'M', undefined, 1, 100, 'BREAST', 'TIM', 'Open'],
+      [3, 'M', undefined, 1, 50, 'FLY', 'HEAT', 'Open'],
+      [16, 'X', undefined, 4, 100, 'IM', 'TIM', 'Open'],
+      [3, 'M', undefined, 1, 50, 'FLY', 'FINAL', 'Open'],
+      [7, 'F', undefined, 1, 200, 'BACK', 'TIM', 'Nés en 2014 et après'],
+      [8, 'M', undefined, 1, 50, 'FREE', 'TIM', 'Open'],
+    ]);
+    expect(meetEventLabel(p[0]).replace(/\u00a0/g, ' ')).toBe('Dames, 400 m 4 nages');
+    expect(meetEventLabel(p[1]).replace(/\u00a0/g, ' ')).toBe('Messieurs, 100 m Brasse');
+  });
 });
 
 describe('liste des séries sans heure', () => {

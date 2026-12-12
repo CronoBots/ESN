@@ -1,3 +1,4 @@
+import { makeISO } from './dates';
 import { eventSeconds, scheduleEvents, type MeetSession } from './heatSheet';
 
 /*
@@ -14,11 +15,15 @@ export interface DayTime {
   minutes: number;
 }
 
-/** « Dernière actualisation 05/12/2026 11:02 » (page de la compétition, heure belge) → jour et minute. */
+/**
+ * « Dernière actualisation 05/12/2026 11:02 », « Dernière actualisation 12-12-26 17:10 » ou « Last updated
+ * 12/12/2026 17:37 » (page de la compétition, heure belge) → jour et minute.
+ */
 export function pageUpdatedAt(html: string): DayTime | null {
-  const m = /Derni[èe]re actualisation\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/i.exec(html);
+  const m = /(?:Derni[èe]re actualisation|Last updated)\s*:?\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)\s+(\d{1,2}):(\d{2})/i.exec(html);
   if (!m || +m[4] > 23 || +m[5] > 59) return null;
-  return { date: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, minutes: +m[4] * 60 + +m[5] };
+  const date = makeISO(+m[3], +m[2], +m[1]);
+  return date ? { date, minutes: +m[4] * 60 + +m[5] } : null;
 }
 
 export const toMinutes = (hhmm: string) => {
