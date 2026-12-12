@@ -20,7 +20,7 @@ import { firstGroups, useProgressive } from '../components/progressive';
 import { findResultsNow } from './autoResults';
 import { capitalize, deName } from '../lib/text';
 import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
-import { MeetOverviewSections, type OverviewSections } from '../components/MeetOverview';
+import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
 import { ClubMeetRecap } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
@@ -379,8 +379,8 @@ export function MeetDetail({ id }: { id: string }) {
     ? selected
     : swimmers.find((w) => (w.favorite || w.relation === 'child') && swims.some((s) => s.swimmerId === w.id));
   const timeline = useTimeline(focus);
-  // Sections de la vue d'ensemble officielle (médailles, programme), pour les raccourcis en haut de page
-  const [overview, setOverview] = useState<OverviewSections>(null);
+  // Lecture en direct (programme, chiffres, médailles), partagée par les parties de la page
+  const liveInfo = useMeetLive(meet);
   // Temps à viser sur le programme : limites des championnats, records du club (inscriptions du club)
   const qualifying = useQualifying();
   // Grosse compétition (des dizaines de nageurs) : le haut de la page tout de suite, les autres nageurs juste après
@@ -399,6 +399,7 @@ export function MeetDetail({ id }: { id: string }) {
 
   const today = todayISO();
   const isPast = (meet.endDate ?? meet.startDate) < today;
+  const overview = liveSections(meet, liveInfo);
   const swimsBySwimmer = new Map<string, Swim[]>();
   for (const s of swims) swimsBySwimmer.set(s.swimmerId, [...(swimsBySwimmer.get(s.swimmerId) ?? []), s]);
   const bySwimmer = swimmers
@@ -616,17 +617,21 @@ export function MeetDetail({ id }: { id: string }) {
           )}
         </div>
 
+        {/* Compétition en cours ou à venir : le programme d'abord, centré sur l'épreuve en cours (derniers résultats,
+            suite), puis le récap du club et les courses de chaque nageur. Terminée : le récap d'abord. */}
+        {!isPast && <MeetProgram meet={meet} info={liveInfo} />}
+
         {/* Récap du club : chiffres de tous les nageurs de l'ESN, records, limites, finales, puis une ligne par nageur */}
         <ClubMeetRecap meet={meet} onJump={(id) => jumpTo(`meet-sw-${id}`)} />
 
         {/* Page longue (tous les nageurs de l'ESN, puis la compétition) : raccourcis vers chaque partie */}
-        {(bySwimmer.length > 2 || overview) && (
+        {(bySwimmer.length > 2 || overview.figures || overview.program) && (
           <nav className="chips jump-chips" aria-label="Aller à">
             {[
               bySwimmer.length > 0 ? ['meet-swimmers', `Nageurs · ${bySwimmer.length}`] : null,
-              overview?.figures ? ['meet-figures', 'En chiffres'] : null,
-              overview?.medals ? ['meet-medals', 'Médailles'] : null,
-              overview?.program ? ['meet-program', 'Programme'] : null,
+              overview.figures ? ['meet-figures', 'En chiffres'] : null,
+              overview.medals ? ['meet-medals', 'Médailles'] : null,
+              overview.program ? ['meet-program', 'Programme'] : null,
               ['meet-infos', 'Infos'],
             ]
               .filter((x): x is string[] => !!x)
@@ -651,6 +656,8 @@ export function MeetDetail({ id }: { id: string }) {
             />
           </div>
         )}
+
+        {isPast && <MeetProgram meet={meet} info={liveInfo} />}
 
         <div id="meet-swimmers" className="anchor" />
         <DeskColumns items={mineGroups} weight={(g) => g.swims.length + 2} render={renderGroup} />
@@ -708,8 +715,8 @@ export function MeetDetail({ id }: { id: string }) {
         )}
 
 
-        {/* Vue d'ensemble publiée en direct : chiffres, médailles par club, programme */}
-        <MeetOverviewSections meet={meet} onSections={setOverview} />
+        {/* Vue d'ensemble publiée en direct : chiffres, médailles par club */}
+        <MeetOverviewSections meet={meet} info={liveInfo} />
 
         <Section title="Infos" id="meet-infos">
           <div className="list">
