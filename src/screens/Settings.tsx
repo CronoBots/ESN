@@ -14,6 +14,7 @@ import { isStandalone, promptInstall } from './Install';
 import { openShareApp } from '../components/Invite';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
+import { byPointer } from '../components/Desk';
 import {
   androidBrowser,
   androidChromeNote,
@@ -131,7 +132,7 @@ export function Settings() {
             <Row icon="heart" title="Choisir les nageurs suivis" accent onClick={() => openFollow()} />
           </div>
           <div className="section-foot">
-            Les nageurs suivis s’affichent sur l’accueil et dans les sélecteurs. Dans la liste du club, touchez le cœur d’un nageur pour le
+            Les nageurs suivis s’affichent sur l’accueil et dans les sélecteurs. Dans la liste du club, {byPointer('cliquez sur', 'touchez')} le cœur d’un nageur pour le
             suivre.
           </div>
         </Section>

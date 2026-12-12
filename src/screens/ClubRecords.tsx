@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, hasClubMembers, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
+import { DeskColumns, useWide } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { COURSES, STROKES, courseLabel, distancesFor, eventLabel } from '../lib/events';
@@ -23,6 +24,7 @@ type View = 'list' | Course;
  * anciens) sur chaque épreuve, par bassin, filles ou garçons, tous âges ou à un âge donné.
  */
 export function ClubRecords() {
+  const wide = useWide();
   const data = useData();
   const official = data.officialRecords;
   // Nageur suivi ou ajouté à la main seulement (pas un nageur du club pris par défaut quand on n'en suit aucun)
@@ -77,8 +79,9 @@ export function ClubRecords() {
         title="Records du club"
         subtitle={shown === 'list' ? `Liste officielle du club au ${asOf}, et records battus depuis` : 'Meilleurs temps relevés des nageurs de l’ESN, actuels et anciens'}
         back="/records"
+        wide={wide}
       />
-      <main className="page">
+      <main className={`page${wide ? ' wide' : ''}`}>
         <div className="stack" style={{ gap: 8 }}>
           <Segmented
             value={shown}
@@ -125,12 +128,15 @@ export function ClubRecords() {
             <Empty icon="trophy" title="Pas encore de record" text="Aucun temps dans cette sélection." />
           </div>
         ) : (
-          STROKES.map((st) => {
-            const rows = distancesFor(st.id, course)
-              .map((d) => ({ d, rec: records.get(recordKey(d, st.id)) }))
-              .filter((r) => r.rec);
-            if (!rows.length) return null;
-            return (
+          <DeskColumns
+            items={STROKES.map((st) => ({
+              st,
+              rows: distancesFor(st.id, course)
+                .map((d) => ({ d, rec: records.get(recordKey(d, st.id)) }))
+                .filter((r) => r.rec),
+            })).filter((g) => g.rows.length > 0)}
+            weight={(g) => g.rows.length * 1.4 + 1.5}
+            render={({ st, rows }) => (
               <Section
                 key={st.id}
                 title={
@@ -170,8 +176,8 @@ export function ClubRecords() {
                   })}
                 </div>
               </Section>
-            );
-          })
+            )}
+          />
         )}
         {shown !== 'list' && bandId !== 'all' && (
           <div className="callout" style={{ marginTop: 16 }}>
@@ -210,10 +216,13 @@ function OfficialList({ standings }: { standings: OfficialStanding[] }) {
     );
   return (
     <>
-      {STROKES.map((st) => {
-        const rows = standings.filter((r) => r.stroke === st.id);
-        if (!rows.length) return null;
-        return (
+      <DeskColumns
+        items={STROKES.map((st) => ({
+          st,
+          rows: standings.filter((r) => r.stroke === st.id),
+        })).filter((g) => g.rows.length > 0)}
+        weight={(g) => g.rows.length * 1.4 + 1.5}
+        render={({ st, rows }) => (
           <Section
             key={st.id}
             title={
@@ -229,8 +238,8 @@ function OfficialList({ standings }: { standings: OfficialStanding[] }) {
               ))}
             </div>
           </Section>
-        );
-      })}
+        )}
+      />
     </>
   );
 }

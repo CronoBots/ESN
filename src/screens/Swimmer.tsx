@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, swimsOf, usePbFlags } from '../store/hooks';
 import { Empty, NavBar, Section } from '../components/ui';
+import { useWide } from '../components/Desk';
 import { SwimRow } from '../components/SwimRow';
 import { firstGroups, useProgressive } from '../components/progressive';
 import { formatDate, seasonLabel, seasonOf } from '../lib/dates';
@@ -43,6 +44,7 @@ export function SwimmerProfile({ id }: { id: string }) {
 /* ======================================================================== */
 
 export function SwimmerHistory({ id }: { id: string }) {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const swimmer = data.swimmers.find((s) => s.id === id);
@@ -115,8 +117,8 @@ export function SwimmerHistory({ id }: { id: string }) {
 
   return (
     <>
-      <NavBar title="Historique" subtitle={fullName(swimmer)} back={`/swimmer/${id}`} />
-      <main className="page">
+      <NavBar title="Historique" subtitle={fullName(swimmer)} back={`/swimmer/${id}`} wide={wide} />
+      <main className={`page${wide ? ' wide' : ''}`}>
         <div className="chips">
           <button className={`chip${stroke === 'ALL' ? ' active' : ''}`} onClick={() => setStroke('ALL')}>
             Toutes
@@ -167,7 +169,7 @@ export function SwimmerHistory({ id }: { id: string }) {
         ) : (
           shown.map(([season, swims]) => (
             <Section key={season} title={seasonLabel(season)} action={<span className="muted small">{swims.length} courses</span>}>
-              <div className="list swim-list">
+              <div className="list swim-list desk-rows">
                 {swims.map((s) => (
                   <Fragment key={s.id}>
                     <SwimRow swim={s} pb={pbFlags.get(s.id)} meet={s.meetId ? meetsById.get(s.meetId) : undefined} />

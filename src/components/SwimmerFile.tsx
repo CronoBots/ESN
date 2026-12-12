@@ -21,6 +21,7 @@ import { gapLabel, LevelGoals, useLevelGoals } from './Levels';
 import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from './Qualifying';
 import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
+import { useWide } from './Desk';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
 import type { Swimmer } from '../store/types';
@@ -39,6 +40,7 @@ const NB = '\u00a0';
  */
 
 export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: Swimmer; home?: boolean; afterHero?: ReactNode; children?: ReactNode }) {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const id = swimmer.id;
@@ -236,6 +238,82 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       open: openFor('/levels'),
     });
 
+  const perfsSection = topPerfs.length > 0 && (
+    <section className="pcard-section" aria-label="Meilleures performances">
+      <h3 className="pcard-title">Meilleures performances</h3>
+      <div className="pcard-table" role="table">
+        <div className="pcard-tr pcard-th" role="row">
+          <span role="columnheader">Épreuve</span>
+          <span role="columnheader">Temps</span>
+          <span role="columnheader">Pts</span>
+          <span role="columnheader">Rang BE</span>
+        </div>
+        {topPerfs.map(({ swim: sw, points, rank }) => (
+          <button
+            key={sw.id}
+            className="pcard-tr"
+            role="row"
+            onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
+            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique` : ''}`}
+          >
+            <span className="pcard-ev" role="cell">
+              <StrokeDot stroke={sw.stroke} />
+              <span>
+                {eventLabel(sw.distance, sw.stroke)}
+                <small>
+                  {courseLabel(sw.course)} · {sw.date.slice(0, 4)}
+                </small>
+              </span>
+            </span>
+            <b className="tnum" role="cell">{formatTime(sw.timeCs!)}</b>
+            <span className="tnum" role="cell">{points}</span>
+            <span className="tnum" role="cell">
+              {rank ? (
+                <>
+                  {rankLabel(rank.rank)}
+                  {rank.of ? <small>/{rank.of}</small> : null}
+                </>
+              ) : (
+                <span className="muted">–</span>
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+      {bests.length > topPerfs.length && (
+        <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
+          Tous les meilleurs temps · {bests.length}{NB}épreuves
+          <Icon name="chevronRight" className="chev" />
+        </button>
+      )}
+    </section>
+  );
+  const strokesSection = strengths.length > 0 && (
+    <section className="pcard-section" aria-label="Profil par nage">
+      <h3 className="pcard-title">Profil par nage</h3>
+      <div className="pcard-strokes">
+        {strengths.map((st) => (
+          <div key={st.stroke} className={`pcard-stroke${st.points == null ? ' none' : ''}`}>
+            <span className="pcard-stroke-name">
+              <StrokeDot stroke={st.stroke} />
+              {STROKE_BY_ID[st.stroke].label}
+            </span>
+            <span className="pcard-stroke-bar" aria-hidden="true">
+              <i style={{ width: `${Math.round(st.ratio * 100)}%`, background: `var(${STROKE_BY_ID[st.stroke].colorVar})` }} />
+            </span>
+            <span className="pcard-stroke-pts tnum">{st.points != null ? st.points : '–'}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const trendSection = trend && (
+    <section className="pcard-section" aria-label="Progression">
+      <h3 className="pcard-title">Progression</h3>
+      <HeroTrend trend={trend} />
+    </section>
+  );
+
   return (
     <>
       <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
@@ -327,82 +405,21 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </section>
         )}
 
-        {topPerfs.length > 0 && (
-          <section className="pcard-section" aria-label="Meilleures performances">
-            <h3 className="pcard-title">Meilleures performances</h3>
-            <div className="pcard-table" role="table">
-              <div className="pcard-tr pcard-th" role="row">
-                <span role="columnheader">Épreuve</span>
-                <span role="columnheader">Temps</span>
-                <span role="columnheader">Pts</span>
-                <span role="columnheader">Rang BE</span>
-              </div>
-              {topPerfs.map(({ swim: sw, points, rank }) => (
-                <button
-                  key={sw.id}
-                  className="pcard-tr"
-                  role="row"
-                  onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
-                  aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique` : ''}`}
-                >
-                  <span className="pcard-ev" role="cell">
-                    <StrokeDot stroke={sw.stroke} />
-                    <span>
-                      {eventLabel(sw.distance, sw.stroke)}
-                      <small>
-                        {courseLabel(sw.course)} · {sw.date.slice(0, 4)}
-                      </small>
-                    </span>
-                  </span>
-                  <b className="tnum" role="cell">{formatTime(sw.timeCs!)}</b>
-                  <span className="tnum" role="cell">{points}</span>
-                  <span className="tnum" role="cell">
-                    {rank ? (
-                      <>
-                        {rankLabel(rank.rank)}
-                        {rank.of ? <small>/{rank.of}</small> : null}
-                      </>
-                    ) : (
-                      <span className="muted">–</span>
-                    )}
-                  </span>
-                </button>
-              ))}
+        {/* Ordinateur : meilleures performances à gauche, profil par nage et progression à droite */}
+        {wide && perfsSection && (strokesSection || trendSection) ? (
+          <div className="pcard-duo">
+            {perfsSection}
+            <div className="pcard-side">
+              {strokesSection}
+              {trendSection}
             </div>
-            {bests.length > topPerfs.length && (
-              <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
-                Tous les meilleurs temps · {bests.length}{NB}épreuves
-                <Icon name="chevronRight" className="chev" />
-              </button>
-            )}
-          </section>
-        )}
-
-        {strengths.length > 0 && (
-          <section className="pcard-section" aria-label="Profil par nage">
-            <h3 className="pcard-title">Profil par nage</h3>
-            <div className="pcard-strokes">
-              {strengths.map((st) => (
-                <div key={st.stroke} className={`pcard-stroke${st.points == null ? ' none' : ''}`}>
-                  <span className="pcard-stroke-name">
-                    <StrokeDot stroke={st.stroke} />
-                    {STROKE_BY_ID[st.stroke].label}
-                  </span>
-                  <span className="pcard-stroke-bar" aria-hidden="true">
-                    <i style={{ width: `${Math.round(st.ratio * 100)}%`, background: `var(${STROKE_BY_ID[st.stroke].colorVar})` }} />
-                  </span>
-                  <span className="pcard-stroke-pts tnum">{st.points != null ? st.points : '–'}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {trend && (
-          <section className="pcard-section" aria-label="Progression">
-            <h3 className="pcard-title">Progression</h3>
-            <HeroTrend trend={trend} />
-          </section>
+          </div>
+        ) : (
+          <>
+            {perfsSection}
+            {strokesSection}
+            {trendSection}
+          </>
         )}
 
       </article>

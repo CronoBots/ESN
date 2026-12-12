@@ -337,6 +337,9 @@ export function SheetLayout({
 
 /** Au-delà, le titre ne tient pas dans la barre du haut : il reste aussi en grand dans la page. */
 
+/** Nom de l'application (titre de la fenêtre). */
+const APP_NAME = 'ESN Compétition';
+
 export function NavBar({
   title,
   subtitle,
@@ -362,6 +365,10 @@ export function NavBar({
 }) {
   // Titre en grand dans la page ; sans titre en grand (fiches), il s'affiche dans la ligne des boutons
   const bigTitle = large;
+  // Titre de la fenêtre (barre de titre de l'application installée, barre des tâches, Alt+Tab, historique)
+  useEffect(() => {
+    document.title = title && title !== APP_NAME ? `${title} · ${APP_NAME}` : APP_NAME;
+  }, [title]);
   return (
     <>
       <header className={`navbar${bigTitle ? '' : ' no-large'}${wide ? ' wide' : ''}${bigTitle && !back && !left && !right ? ' bare' : ''}`}>

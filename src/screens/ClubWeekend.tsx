@@ -5,6 +5,7 @@ import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SwimRow } from '../components/SwimRow';
+import { DeskColumns, useWide } from '../components/Desk';
 import { navigate } from '../router';
 import { lastClubWeekend, type ClubWeekend } from '../lib/clubWeekend';
 import { addDays, formatRange, todayISO } from '../lib/dates';
@@ -130,6 +131,7 @@ export function ClubWeekendCard() {
 
 /** Écran « Résultats du club » : toutes les courses des nageurs de l'ESN du dernier week-end. */
 export function ClubWeekendScreen() {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const w = useClubWeekend();
@@ -164,11 +166,15 @@ export function ClubWeekendScreen() {
 
   return (
     <>
-      <NavBar title="Résultats du club" subtitle={meetsLine(w)} back="/" />
-      <main className="page">
+      <NavBar title="Résultats du club" subtitle={meetsLine(w)} back="/" wide={wide} />
+      <main className={`page${wide ? ' wide' : ''}`}>
         <WeekendTiles w={w} />
         <RecordLines w={w} />
-        {bySwimmer.map(({ swimmer, swims }) => {
+        {/* Ordinateur : les nageurs sur deux colonnes */}
+        <DeskColumns
+          items={bySwimmer}
+          weight={(g) => g.swims.length + 2}
+          render={({ swimmer, swims }) => {
           const pbs = swims.filter((s) => pbFlags.get(s.id)?.isPB).length;
           const own = [...new Set(swims.map((s) => s.meetId))];
           const single = w.meets.length > 1 && own.length === 1 && own[0] ? meetsById.get(own[0]) : undefined;
@@ -194,7 +200,8 @@ export function ClubWeekendScreen() {
               </div>
             </Section>
           );
-        })}
+          }}
+        />
         <div className="section-foot" style={{ marginTop: 18 }}>
           Résultats officiels publiés par les organisateurs, pour les nageurs actuels du club.
         </div>

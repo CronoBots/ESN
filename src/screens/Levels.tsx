@@ -12,6 +12,7 @@ import { formatTime } from '../lib/time';
 import { navigate } from '../router';
 import type { Course, Stroke } from '../store/types';
 import { SwimmerChips } from '../components/SwimmerChips';
+import { byPointer } from '../components/Desk';
 
 interface Row {
   distance: number;
@@ -182,7 +183,7 @@ export function LevelsScreen() {
         </div>
         <div className="section-foot">
           Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au record de chaque
-          épreuve. Requin : bassin de 50&nbsp;m, dès 13 ans. Touchez une épreuve pour sa courbe.{' '}
+          épreuve. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
           <a href={FFBN_GRID_URL} target="_blank" rel="noreferrer">
             Voir la grille
           </a>
