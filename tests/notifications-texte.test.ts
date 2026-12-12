@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as txt from '../src/lib/notifyText';
 import type { Message, NotifyEntry, NotifyResult } from '../src/lib/notifyText';
-import { livePlan, pageUpdatedAt, hhmm, toMinutes } from '../src/lib/liveProgress';
+import { lastDoneEvent, livePlan, paceRate, pageUpdatedAt, hhmm, toMinutes } from '../src/lib/liveProgress';
 import type { MeetSession } from '../src/lib/heatSheet';
 
 /*
@@ -135,6 +135,64 @@ describe('horaire recalé sur l’avancement réel', () => {
   it('session terminée : pas d’épreuve suivante', () => {
     const p = livePlan(sessions, sheets, () => true, none, { date: '2026-12-05', minutes: toMinutes('09:14') });
     expect(p.progress).toEqual({ date: '2026-12-05', lastDone: 3, delayMin: 2 });
+  });
+});
+
+describe('horaire recalé sur le rythme réel de la session', () => {
+  // Session fictive de 12 épreuves de 10 minutes (4 séries à 1:45.00 + 45 s), de 9:00 à 11:00
+  const sheet = Array.from({ length: 4 }, (_, i) => `Série ${i + 1} de 4\n3 A, B   14   CLUBA   1:45.00`).join('\n');
+  const nos = Array.from({ length: 12 }, (_, i) => i + 1);
+  const sessions: MeetSession[] = [
+    { date: '2026-12-05', start: '09:00', events: nos.map((no) => ({ no, distance: 100 })) },
+    { date: '2026-12-05', start: '14:00', events: [{ no: 13, distance: 100 }] },
+  ];
+  const sheets = new Map([...nos, 13].map((no) => [no, sheet]));
+  const none = () => false;
+  const upTo = (n: number) => (no: number) => no <= n;
+  const at = (minutes: string) => ({ date: '2026-12-05', minutes: toMinutes(minutes) });
+
+  it('rythme : durée réelle sur durée estimée, pris en compte peu à peu et borné', () => {
+    // 1 heure prévue, 1 h 12 réelle : 20 % plus lent, pris aux deux tiers (pleinement après 1 h 30)
+    expect(paceRate(540, 600, 612)).toBe(1.133);
+    expect(paceRate(540, 630, 648)).toBe(1.2);
+    expect(paceRate(540, 600, 594)).toBe(0.933);
+    // Moins de 15 minutes de programme : un retard au départ, pas un rythme
+    expect(paceRate(540, 550, 560)).toBe(1);
+    // Borné : de 20 % plus rapide à 20 % plus lent
+    expect(paceRate(540, 630, 720)).toBe(1.2);
+    expect(paceRate(540, 630, 580)).toBe(0.8);
+  });
+
+  it('session plus lente que prévu : le retard grandit pour les épreuves lointaines', () => {
+    // 6 épreuves finies à 10:12 au lieu de 10:00
+    const p = livePlan(sessions, sheets, upTo(6), none, at('10:12'));
+    expect(p.progress).toEqual({ date: '2026-12-05', lastDone: 6, next: 7, delayMin: 12 });
+    expect([6, 7, 8, 12].map((no) => p.events.get(no)?.time)).toEqual(['09:50', '10:12', '10:23', '11:09']);
+    // Heures prévues gardées à côté ; session suivante inchangée
+    expect(p.planned.get(12)?.time).toBe('10:50');
+    expect(p.events.get(13)?.time).toBe('14:00');
+    // Départ d'une série de l'épreuve 9 prévu à 10:25 → 10:40 ; une épreuve terminée ou d'une autre session ne bouge pas
+    expect(p.shift(9, '10:25')).toBe('10:40');
+    expect(p.shift(3, '09:25')).toBe('09:25');
+    expect(p.shift(13, '14:05')).toBe('14:05');
+  });
+
+  it('session plus rapide que prévu : l’avance grandit aussi', () => {
+    const p = livePlan(sessions, sheets, upTo(6), none, at('09:54'));
+    expect(p.progress?.delayMin).toBe(-6);
+    expect([7, 12].map((no) => p.events.get(no)?.time)).toEqual(['09:54', '10:41']);
+  });
+
+  it('début de session : l’écart seul, reporté tel quel', () => {
+    const p = livePlan(sessions, sheets, upTo(1), none, at('09:14'));
+    expect([2, 12].map((no) => p.events.get(no)?.time)).toEqual(['09:14', '10:54']);
+  });
+
+  it('dernière épreuve terminée du jour : dans la dernière session qui a des résultats', () => {
+    expect(lastDoneEvent(sessions, upTo(6), '2026-12-05')).toBe(6);
+    expect(lastDoneEvent(sessions, (no) => no <= 13, '2026-12-05')).toBe(13);
+    expect(lastDoneEvent(sessions, upTo(6), '2026-12-06')).toBeUndefined();
+    expect(lastDoneEvent(sessions, none, '2026-12-05')).toBeUndefined();
   });
 });
 

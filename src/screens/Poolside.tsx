@@ -413,7 +413,7 @@ export function Poolside({ id }: { id: string }) {
             </div>
             {nextLine && (current || inWater.length > 0) && <div className="pool-status-next">{nextLine}</div>}
             <div className="pool-status-sub">
-              {[plan.delayMin >= 5 ? `Retard ≈ ${plan.delayMin} min` : null, status, awake ? 'Écran maintenu allumé' : null].filter(Boolean).join(' · ')}
+              {[plan.delayMin >= 5 ? `Retard ≈ ${plan.delayMin} min` : plan.delayMin <= -5 ? `Avance ≈ ${-plan.delayMin} min` : null, status, awake ? 'Écran maintenu allumé' : null].filter(Boolean).join(' · ')}
             </div>
           </div>
         )}

@@ -2,7 +2,7 @@ import { CLUB } from '../club';
 import { reportLiveMeet } from './push';
 import { actions, batch, getState } from '../store/store';
 import type { Round, Swim, Swimmer } from '../store/types';
-import { makeISO, monthFromToken, todayISO } from './dates';
+import { makeISO, monthFromToken, toISO, todayISO } from './dates';
 import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './lenex';
 import { computePbFlags } from './stats';
 import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
@@ -14,7 +14,6 @@ import {
   parseMeetSchedule,
   parseResultSheet,
   parseStartSheet,
-  scheduleEvents,
   splitName,
   type EventSheet,
   type MeetSession,
@@ -49,6 +48,7 @@ function clubRows(text: string, isResult: boolean, gender: Swimmer['gender'] | u
   return out;
 }
 import { isValidEvent } from './events';
+import { lastDoneEvent, livePlan, pageUpdatedAt, type DayTime, type MeetProgress } from './liveProgress';
 import type { ImportReport } from '../store/store';
 
 export { sameSwimmer };
@@ -324,11 +324,67 @@ function meetDocs(id: string, fresh: boolean): ReturnType<typeof loadMeetDocs> {
  * Programme d'une compétition sans fichier LENEX, d'après sa page : les épreuves, et celles dont le classement
  * (`results`) ou les séries (`starts`) sont publiés en PDF. null : page illisible ou sans programme.
  */
-export async function loadMeetProgram(id: string, fresh: boolean): Promise<{ events: ProgramEvent[]; results: Set<number>; starts: Set<number> } | null> {
+export async function loadMeetProgram(
+  id: string,
+  fresh: boolean,
+): Promise<{ events: ProgramEvent[]; results: Set<number>; starts: Set<number>; times?: Map<number, string>; progress?: MeetProgress } | null> {
   const docs = await meetDocs(id, fresh);
   if (!docs?.program?.length) return null;
-  return { events: docs.program, results: new Set(docs.results.keys()), starts: new Set(docs.starts.keys()) };
+  const plan = docs.schedule ? meetPlan(id) : undefined;
+  return { events: docs.program, results: new Set(docs.results.keys()), starts: new Set(docs.starts.keys()), ...plan };
 }
+
+/*
+ * Horaire recalé de chaque compétition en direct, calculé à chaque lecture des feuilles (heure estimée de chaque
+ * épreuve, avancement de la session) et gardé pour la journée : le bord de bassin compare l'heure à celle des
+ * courses, recalées par la même lecture.
+ */
+const PLAN_KEY = 'esn-horaire-';
+const planMemo = new Map<string, { date: string; times: Map<number, string>; progress?: MeetProgress }>();
+
+function keepPlan(id: string, date: string, times: Map<number, string>, progress?: MeetProgress) {
+  planMemo.set(id, { date, times, ...(progress ? { progress } : {}) });
+  try {
+    localStorage.setItem(PLAN_KEY + id, JSON.stringify({ date, times: [...times], progress }));
+  } catch {
+    /* horaire non gardé : recalculé à la prochaine lecture */
+  }
+}
+
+/** Horaire recalé du jour d'une compétition (heure estimée de chaque épreuve, avancement), s'il est connu. */
+function meetPlan(id: string): { times: Map<number, string>; progress?: MeetProgress } | undefined {
+  const today = todayISO();
+  let p = planMemo.get(id);
+  if (!p) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PLAN_KEY + id) ?? 'null') as { date: string; times: [number, string][]; progress?: MeetProgress } | null;
+      if (raw?.date && Array.isArray(raw.times)) p = { date: raw.date, times: new Map(raw.times), ...(raw.progress ? { progress: raw.progress } : {}) };
+    } catch {
+      /* rien de gardé */
+    }
+  }
+  if (!p || p.date !== today) return undefined;
+  return { times: p.times, ...(p.progress?.date === today ? { progress: p.progress } : {}) };
+}
+
+/**
+ * Première lecture par l'application de chaque classement publié (heure locale) : celui de la dernière épreuve
+ * terminée situe la fin de l'épreuve, à quelques minutes près. Ceux déjà publiés à la première lecture n'ont pas
+ * d'heure (publiés plus tôt, on ne sait quand).
+ */
+const seenMemo = new Map<string, Map<number, number | null>>();
+function resultSeen(id: string, results: Iterable<number>): Map<number, number | null> {
+  let seen = seenMemo.get(id);
+  const first = !seen;
+  if (!seen) seenMemo.set(id, (seen = new Map()));
+  for (const no of results) if (!seen.has(no)) seen.set(no, first ? null : Date.now());
+  return seen;
+}
+
+const dayTime = (ms: number): DayTime => {
+  const d = new Date(ms);
+  return { date: toISO(d), minutes: d.getHours() * 60 + d.getMinutes() };
+};
 
 /** Fichier LENEX d'une copie de livetiming : seulement s'il est publié, relu à chaque nouvelle version. */
 function fetchMirroredLenex(id: string): Promise<LenexMeet | null> {
@@ -402,6 +458,8 @@ export interface MeetDocs {
   program?: ProgramEvent[];
   /** Liste de départ de toute la compétition (« StartList_1col.pdf »), lue s'il n'y a pas de feuille par épreuve. */
   startList?: string;
+  /** « Dernière actualisation » de la page (heure belge) : publication des derniers résultats, au plus tard. */
+  updated?: DayTime;
 }
 
 /** Feuilles publiées sur la page d'une compétition (ResultList_N.pdf, StartList_N.pdf…). */
@@ -417,6 +475,8 @@ export function parseMeetDocs(html: string): MeetDocs {
   if (schedule.length) docs.schedule = schedule;
   const program = parseMeetProgram(html);
   if (program.length) docs.program = program;
+  const updated = pageUpdatedAt(html);
+  if (updated) docs.updated = updated;
   return docs;
 }
 
@@ -518,7 +578,16 @@ export async function readMeetPdfs(
     });
   }
   const unknown = (no: number) => !starts.has(no) && (docs.starts.has(no) || docs.results.has(no));
-  const planned = docs.schedule ? scheduleEvents(docs.schedule, starts, unknown) : null;
+  // Recalé sur la fin de la dernière épreuve terminée aujourd'hui : première lecture de son classement par
+  // l'application, ou mise à jour de la page si elle est antérieure (comme le robot des notifications)
+  const today = todayISO();
+  const done = (no: number) => docs.results.has(no);
+  const seen = resultSeen(m.id, docs.results.keys());
+  const lastDone = fresh && docs.schedule ? lastDoneEvent(docs.schedule, done, today) : undefined;
+  const seenAt = lastDone != null ? seen.get(lastDone) : null;
+  const doneAt = [seenAt != null ? dayTime(seenAt) : null, docs.updated].filter((x): x is DayTime => x?.date === today).sort((a, b) => a.minutes - b.minutes)[0] ?? null;
+  const plan = docs.schedule ? livePlan(docs.schedule, starts, done, unknown, doneAt) : null;
+  if (plan && fresh) keepPlan(m.id, today, new Map([...plan.events].flatMap(([no, e]) => (e.time && e.date === today ? [[no, e.time] as const] : []))), plan.progress);
   for (const no of events) {
     const text = texts.get(no);
     if (!text) continue;
@@ -526,8 +595,11 @@ export async function readMeetPdfs(
     const flat = normName(text);
     const header = parseSheetHeader([text]);
     if (!header.distance || !header.stroke || !isValidEvent(header.distance, header.stroke, course)) continue;
-    const slot = planned?.get(header.eventNo ?? no);
-    const eventStart = header.startTime ?? slot?.time;
+    const eventNo = header.eventNo ?? no;
+    const slot = plan?.events.get(eventNo);
+    // Heure prévue de l'épreuve (imprimée sur sa feuille, sinon estimée), puis recalée sur l'avancement
+    const plannedStart = header.startTime ?? plan?.planned.get(eventNo)?.time;
+    const eventStart = plannedStart && plan ? plan.shift(eventNo, plannedStart) : plannedStart;
     if (members) candidates.push(...clubRows(text, isResult, header.gender, members));
     for (const sw of swimmers) {
       // Son nom, puis ses autres noms de la liste du club
@@ -535,7 +607,7 @@ export async function readMeetPdfs(
       // Tri rapide (nom ou prénom sur la feuille) ; la lecture de la ligne tolère une lettre d'écart dans le nom
       if (!names.some((n) => flat.includes(normName(n.lastName)) || flat.includes(normName(n.firstName))) || (header.gender && header.gender !== sw.gender)) continue;
       const base = {
-        eventNo: header.eventNo ?? no,
+        eventNo,
         distance: header.distance,
         stroke: header.stroke,
         course,
@@ -558,7 +630,8 @@ export async function readMeetPdfs(
         const e = own ?? names.map((n) => findSwimmerEntry(text, n)).find((x) => !!x && !!team(x.line));
         // Heure de passage : départ estimé de sa série
         const sheet = parseStartSheet(text);
-        const heatStart = e?.heat ? estimateHeatStarts({ ...sheet, header: { ...sheet.header, startTime: eventStart } }, header.distance).heats.find((h) => h.heat === e.heat)?.start : undefined;
+        const heatPlanned = e?.heat ? estimateHeatStarts({ ...sheet, header: { ...sheet.header, startTime: plannedStart } }, header.distance).heats.find((h) => h.heat === e.heat)?.start : undefined;
+        const heatStart = heatPlanned && plan ? plan.shift(eventNo, heatPlanned) : heatPlanned;
         if (e) swim = { ...base, startTime: heatStart ?? base.startTime, status: 'OK', entryCs: e.entryCs, heat: e.heat, lane: e.lane, ...(own ? {} : other(e.line)) };
       }
       if (swim) found.set(sw.id, [...(found.get(sw.id) ?? []), swim]);

@@ -247,6 +247,47 @@ describe('programme des championnats : jour et heure de passage de chaque course
     ]);
   });
 
+  it('jour même : heure de passage recalée sur la fin de la dernière épreuve terminée', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Épreuve 1 (8:30 → 8:34 prévus) classée ; page actualisée à 8:41 : 7 minutes de retard
+      vi.setSystemTime(new Date(2026, 11, 5, 8, 45));
+      const results = (nos: number[], updated: string) =>
+        nos.reduce((page, no) => page.replace(`<a href="StartList_${no}.pdf" target="_blank">Séries</a>`, `<a href="StartList_${no}.pdf" target="_blank">Séries</a> <a href="ResultList_${no}.pdf">Résultats</a>`), PAGE) +
+        `<div id="lastupdate">Dernière actualisation 05/12/2026 ${updated}</div>`;
+      site['/7301/'] = results([1], '8:41');
+      site['/7301/ResultList_1.pdf'] = 'Epreuve 1   Garçons, 100m Libre   11 - 12 ans\n05/12/2026   Liste des résultats\n1. MOREAU, Tom   14   CLUBC   1:04.10';
+      const app = await fresh();
+      const live = { ...meet, status: 'live' as const };
+      const r = (await app.readMeetPdfs(live, [alice], /seraing|\besn\b/i))!;
+      // Série 2 de l'épreuve 2 prévue à 8:36 → 8:43 ; dimanche inchangé
+      expect(r.found.get('a1')!.map((s) => [s.eventNo, s.startTime])).toEqual([
+        [2, '08:43'],
+        [32, '14:00'],
+        [33, '15:10'],
+      ]);
+      const p = (await app.loadMeetProgram('7301', true))!;
+      expect(p.progress).toEqual({ date: '2026-12-05', lastDone: 1, next: 2, delayMin: 7 });
+      expect([1, 2, 31].map((no) => p.times?.get(no))).toEqual(['08:30', '08:41', '08:45']);
+
+      // 8:52 : l'application voit paraître le classement de l'épreuve 2 (fin prévue 8:38) ; à 9:01, la page a
+      // été actualisée à 9:00 par une autre feuille : la première lecture, plus tôt, fait foi (14 minutes de retard)
+      vi.setSystemTime(new Date(2026, 11, 5, 8, 52));
+      site['/7301/'] = results([1, 2], '8:51');
+      site['/7301/ResultList_2.pdf'] = 'Epreuve 2   Filles, 100m Libre   11 - 12 ans\n05/12/2026   Liste des résultats\n1. FICTIF, Alice   14   ESN   1:10.20';
+      await app.readMeetPdfs(live, [alice], /seraing|\besn\b/i);
+      vi.setSystemTime(new Date(2026, 11, 5, 9, 1));
+      site['/7301/'] = results([1, 2], '9:00');
+      await app.readMeetPdfs(live, [alice], /seraing|\besn\b/i);
+      vi.setSystemTime(new Date(2026, 11, 5, 9, 3));
+      const p2 = (await app.loadMeetProgram('7301', true))!;
+      expect(p2.progress).toEqual({ date: '2026-12-05', lastDone: 2, next: 31, delayMin: 14 });
+      expect(p2.times?.get(31)).toBe('08:52');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('programme déjà importé (tout le samedi, sans heure) : jour et heure corrigés', async () => {
     const app = await fresh();
     app.actions.replaceAll({

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { byEvent, poolsidePlan } from '../src/lib/poolside';
+import { hhmm, toMinutes } from '../src/lib/liveProgress';
 import { poolsideText } from '../src/lib/poolsideText';
 import type { ProgramEvent } from '../src/lib/heatSheet';
 import type { Swim, Swimmer } from '../src/store/types';
@@ -67,6 +68,31 @@ describe('bord de bassin : ordre de passage du club', () => {
     const ten = plan.items.find((i) => i.swim.eventNo === 10)!;
     expect(ten).toMatchObject({ planned: '10:20', at: '10:30', state: 'call' });
     expect(plan.items.find((i) => i.swim.eventNo === 12)).toMatchObject({ at: '10:50', state: 'next' });
+  });
+
+  it('heures recalées par la lecture des feuilles : écart repris, encore repoussé si l’épreuve en cours s’éternise', () => {
+    // Lecture des feuilles : épreuve 4 finie avec 12 minutes de retard, heures des courses et des épreuves déjà recalées
+    const shifted = new Map(events.map((e) => [e.no, hhmm(toMinutes(e.time!) + 12)]));
+    const recal = { events: events.map(({ time: _t, ...e }) => e), results: new Set([2, 4]), times: shifted, progress: { date: DAY, lastDone: 4, next: 6, delayMin: 12 } };
+    const late = swims.map((x) => ({ ...x, startTime: hhmm(toMinutes(x.startTime!) + 12) }));
+    const plan = poolsidePlan(late, { day: DAY, today: DAY, nowMin: at(9, 50), program: recal });
+    expect(plan.delayMin).toBe(12);
+    // Pas de double compte : l'heure des courses reste celle de la lecture
+    expect(plan.items.find((i) => i.swim.eventNo === 8)).toMatchObject({ planned: '10:12', at: '10:12', state: 'call' });
+    // 10:15 : l'épreuve 6 n'est toujours pas classée alors que la 8 était attendue à 10:07 → 8 minutes de plus
+    const later = poolsidePlan(late, { day: DAY, today: DAY, nowMin: at(10, 15), program: recal });
+    expect(later.delayMin).toBe(20);
+    expect(later.items.find((i) => i.swim.eventNo === 8)).toMatchObject({ planned: '10:12', at: '10:20' });
+  });
+
+  it('avance : l’épreuve en cours a commencé avant son heure estimée', () => {
+    const estimated = { events: events.map(({ time: _t, ...e }) => e), results: new Set([2, 4]), times: new Map(events.map((e) => [e.no, e.time!])) };
+    // 9:28 : épreuve 4 classée, la 6 (estimée à 9:35) a donc commencé : 7 minutes d'avance
+    const plan = poolsidePlan(swims, { day: DAY, today: DAY, nowMin: at(9, 28), program: estimated });
+    expect(plan.delayMin).toBe(-7);
+    expect(plan.items.find((i) => i.swim.eventNo === 8)).toMatchObject({ planned: '10:00', at: '09:53' });
+    // Heure donnée par l'organisateur (peut suivre une pause) : pas d'avance supposée
+    expect(poolsidePlan(swims, { day: DAY, today: DAY, nowMin: at(9, 28), program }).delayMin).toBe(0);
   });
 
   it('avant la compétition (veille) : tout au programme, sans état en direct', () => {
