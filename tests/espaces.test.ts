@@ -39,7 +39,8 @@ vi.mock('../src/lib/ics', async (orig) => ({
 }));
 
 const { normalizeData } = await import('../src/store/store');
-const { Meets } = await import('../src/screens/Meets');
+const { Meets, MeetDetail } = await import('../src/screens/Meets');
+const { Poolside } = await import('../src/screens/Poolside');
 const { Records } = await import('../src/screens/Records');
 const { ClubHome } = await import('../src/screens/ClubHome');
 const { Settings } = await import('../src/screens/Settings');
@@ -190,6 +191,41 @@ describe('deux espaces : Mon espace et Club', () => {
       const only = html(Meets, {});
       expect(only).toContain('Meeting m5');
       expect(only).toContain('Aucune autre compétition au programme de Lina');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bord de bassin : ordre de passage du club, à l’appel puis ensuite, courses terminées', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2099, 11, 12, 9, 50));
+    try {
+      const m = { ...meet('m7', '2099-12-12'), endDate: '2099-12-13' };
+      const planned = { timeCs: undefined, heat: 3, lane: 4 };
+      setData({
+        swimmers: [lina, arthur, zoe],
+        meets: [m],
+        swims: [
+          swim('lina', 'm7', '2099-12-12', { ...planned, eventNo: 8, startTime: '10:00' }),
+          swim('arthur', 'm7', '2099-12-12', { ...planned, eventNo: 12, startTime: '10:40' }),
+          swim('zoe', 'm7', '2099-12-12', { eventNo: 2, startTime: '09:10', timeCs: 4500 }),
+          swim('lina', 'm7', '2099-12-13', { ...planned, eventNo: 30, startTime: '09:30' }),
+        ],
+        settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+      });
+      // Accès depuis la page de la compétition en cours
+      expect(html(MeetDetail, { id: 'm7' })).toContain('Bord de bassin');
+      const page = html(Poolside, { id: 'm7' });
+      const at = (t: string) => page.indexOf(t);
+      expect(at('À l’appel · 1')).toBeGreaterThan(-1);
+      expect(at('À l’appel · 1')).toBeLessThan(at('Ensuite · 1'));
+      expect(at('Ensuite · 1')).toBeLessThan(at('Terminé · 1'));
+      expect(page).toContain('S3');
+      expect(page).toContain('L4');
+      expect(page).toContain('45.00');
+      // Deux jours : le choix du jour ; aujourd'hui par défaut (la course de dimanche n'est pas listée)
+      expect(page).toContain('dim. 13/12');
+      expect(page).not.toContain('Ép. 30');
     } finally {
       vi.useRealTimers();
     }
