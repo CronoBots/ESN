@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, hasClubMembers, isFormerMember, swimsOf, useSelectedSwimmer } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
+import { DeskColumns, useWide } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { ClubRecordsHub } from '../components/ClubRecordsHub';
 import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips';
@@ -21,6 +22,7 @@ import { levelStatus } from '../lib/levels';
 const RECORDS_VIEW = 'esn-records-vue';
 
 export function Records() {
+  const wide = useWide();
   const data = useData();
   const swimmer = useSelectedSwimmer();
   // Deux espaces : mes nageurs, ou le club (records et classements de l'ESN)
@@ -64,8 +66,9 @@ export function Records() {
         title="Records"
         subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
         crest
+        wide={wide}
       />
-      <main className="page">
+      <main className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Records affichés" />
         {clubView ? (
           <ClubRecordsHub />
@@ -109,12 +112,16 @@ export function Records() {
                 />
               </div>
             ) : (
-              STROKES.map((st) => {
-                const rows = distancesFor(st.id, course)
-                  .map((d) => ({ d, entry: bests.get(`${d}-${st.id}`) }))
-                  .filter((r) => r.entry);
-                if (!rows.length) return null;
-                return (
+              // Ordinateur : les nages sur deux colonnes
+              <DeskColumns
+                items={STROKES.map((st) => ({
+                  st,
+                  rows: distancesFor(st.id, course)
+                    .map((d) => ({ d, entry: bests.get(`${d}-${st.id}`) }))
+                    .filter((r) => r.entry),
+                })).filter((g) => g.rows.length > 0)}
+                weight={(g) => g.rows.length * 1.4 + 1.5}
+                render={({ st, rows }) => (
                   <Section key={st.id} title={<span className="hstack" style={{ gap: 8 }}><StrokeDot stroke={st.id} />{st.label}</span>}>
                     <div className="list">
                       {rows.map(({ d, entry }) => {
@@ -160,8 +167,8 @@ export function Records() {
                       })}
                     </div>
                   </Section>
-                );
-              })
+                )}
+              />
             )}
             <div className="section-foot" style={{ marginTop: 18 }}>
               Points World Aquatics : officiels quand ils sont publiés, sinon calculés (indicatifs).
@@ -189,6 +196,7 @@ function savedWithFormer(): boolean {
 }
 
 export function Rankings() {
+  const wide = useWide();
   const data = useData();
   const selected = useSelectedSwimmer();
   const [stroke, setStroke] = useState<Stroke>('FREE');
@@ -238,124 +246,145 @@ export function Rankings() {
 
   const leader = ranking[0]?.best.timeCs;
 
+  const filters = (
+    <div className="card" style={{ padding: '12px 12px 8px' }}>
+      {club && (
+        <div style={{ marginBottom: 10 }}>
+          <Segmented
+            value={group}
+            onChange={setGroup}
+            options={[{ id: 'all', label: 'Club' }, ...groups.map((g) => ({ id: g.id, label: g.name }))]}
+          />
+        </div>
+      )}
+      <div className="chips">
+        {STROKES.map((s) => (
+          <button key={s.id} className={`chip${stroke === s.id ? ' active' : ''}`} onClick={() => setStroke(s.id)}>
+            <StrokeDot stroke={s.id} />
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <div className="chips" style={{ marginTop: 8 }}>
+        {distances.map((d) => (
+          <button key={d} className={`chip${dist === d ? ' active' : ''}`} onClick={() => setDistance(d)}>
+            {d} m
+          </button>
+        ))}
+      </div>
+      <div className="stack" style={{ gap: 8, marginTop: 10 }}>
+        <Segmented value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
+        <Segmented
+          value={gender}
+          onChange={setGender}
+          options={[
+            { id: 'all', label: 'Tous' },
+            { id: 'F', label: 'Filles' },
+            { id: 'M', label: 'Garçons' },
+          ]}
+        />
+      </div>
+      {selected?.birthYear && (
+        <label className="hstack between" style={{ padding: '12px 4px 4px', fontSize: 15 }}>
+          <span>Même année {queName(selected.firstName)} ({selected.birthYear})</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={sameYear}
+            aria-label={`Même année ${queName(selected.firstName)} (${selected.birthYear})`}
+            className={`toggle${sameYear ? ' on' : ''}`}
+            onClick={() => setSameYear((v) => !v)}
+          />
+        </label>
+      )}
+      {hasFormer && (
+        <label className="hstack between" style={{ padding: '12px 4px 4px', fontSize: 15 }}>
+          <span>Anciens membres</span>
+          <button type="button" role="switch" aria-checked={withFormer} aria-label="Anciens membres" className={`toggle${withFormer ? ' on' : ''}`} onClick={toggleFormer} />
+        </label>
+      )}
+    </div>
+  );
+  const result = (
+    <>
+      <Section title={`${eventLabel(dist, stroke)} · ${courseLabel(course)}`}>
+        {ranking.length === 0 ? (
+          <div className="card">
+            <Empty
+              icon="ranking"
+              title="Pas encore de classement"
+              text={
+                clubMode
+                  ? 'Aucun nageur de cette sélection n’a encore de temps sur cette épreuve.'
+                  : 'Ajoutez des nageurs suivis (coéquipiers, amis) dans Réglages pour comparer les meilleurs temps.'
+              }
+            />
+          </div>
+        ) : (
+          <div className="list">
+            {ranking.map((r, i) => {
+              const age = sportAge(r.swimmer.birthYear);
+              return (
+                <button key={r.swimmer.id} className="row rank-row" onClick={() => navigate(`/event/${r.swimmer.id}/${course}/${dist}/${stroke}`)}>
+                  <span style={{ width: 28, textAlign: 'center', fontWeight: 700, fontSize: i < 3 ? 22 : 16 }} className="tnum">
+                    {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}
+                  </span>
+                  <Avatar swimmer={r.swimmer} size={38} />
+                  <div className="row-body">
+                    <div className="row-title" style={{ fontWeight: r.swimmer.relation === 'child' ? 700 : 400 }}>
+                      {fullName(r.swimmer)}
+                    </div>
+                    <div className="row-sub">
+                      {[
+                        age != null ? `${age}\u00a0ans` : null,
+                        club ? groupName(groups, r.swimmer.group) : clubMode ? r.swimmer.birthYear : r.swimmer.club,
+                        r.swimmer.former ? 'ancien membre' : null,
+                      ]
+                        .filter(Boolean)
+                        .join('\u00a0· ')}
+                    </div>
+                    <div className="row-sub">{swimDate(r.best)}</div>
+                  </div>
+                  <div className="row-end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                    <span className="time-big">{formatTime(r.best.timeCs)}</span>
+                    {i > 0 && leader != null && <span className="small muted tnum">+{formatTime(r.best.timeCs! - leader)}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Section>
+      {STROKE_BY_ID[stroke] && !clubMode && (
+        <div className="section-foot">
+          Astuce : ajoutez des coéquipiers à vos nageurs suivis (Réglages) pour les comparer ici.
+        </div>
+      )}
+    </>
+  );
+
   return (
     <>
       <NavBar
         title="Classements"
         subtitle={club ? 'Meilleurs temps des nageurs du club, par groupe' : clubMode ? 'Meilleurs temps des nageurs du club' : 'Entre vos nageurs et les nageurs suivis'}
         back="/records"
+        wide={wide}
       />
-      <main className="page">
-        <div className="card" style={{ padding: '12px 12px 8px' }}>
-          {club && (
-            <div style={{ marginBottom: 10 }}>
-              <Segmented
-                value={group}
-                onChange={setGroup}
-                options={[{ id: 'all', label: 'Club' }, ...groups.map((g) => ({ id: g.id, label: g.name }))]}
-              />
-            </div>
-          )}
-          <div className="chips">
-            {STROKES.map((s) => (
-              <button key={s.id} className={`chip${stroke === s.id ? ' active' : ''}`} onClick={() => setStroke(s.id)}>
-                <StrokeDot stroke={s.id} />
-                {s.label}
-              </button>
-            ))}
+      <main className={`page${wide ? ' wide' : ''}`}>
+        {wide ? (
+          // Ordinateur : les filtres restent visibles à gauche, le classement à droite
+          <div className="desk-split lead">
+            <aside className="desk-side sticky" aria-label="Filtres">
+              {filters}
+            </aside>
+            <div className="desk-main">{result}</div>
           </div>
-          <div className="chips" style={{ marginTop: 8 }}>
-            {distances.map((d) => (
-              <button key={d} className={`chip${dist === d ? ' active' : ''}`} onClick={() => setDistance(d)}>
-                {d} m
-              </button>
-            ))}
-          </div>
-          <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-            <Segmented value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
-            <Segmented
-              value={gender}
-              onChange={setGender}
-              options={[
-                { id: 'all', label: 'Tous' },
-                { id: 'F', label: 'Filles' },
-                { id: 'M', label: 'Garçons' },
-              ]}
-            />
-          </div>
-          {selected?.birthYear && (
-            <label className="hstack between" style={{ padding: '12px 4px 4px', fontSize: 15 }}>
-              <span>Même année {queName(selected.firstName)} ({selected.birthYear})</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={sameYear}
-                aria-label={`Même année ${queName(selected.firstName)} (${selected.birthYear})`}
-                className={`toggle${sameYear ? ' on' : ''}`}
-                onClick={() => setSameYear((v) => !v)}
-              />
-            </label>
-          )}
-          {hasFormer && (
-            <label className="hstack between" style={{ padding: '12px 4px 4px', fontSize: 15 }}>
-              <span>Anciens membres</span>
-              <button type="button" role="switch" aria-checked={withFormer} aria-label="Anciens membres" className={`toggle${withFormer ? ' on' : ''}`} onClick={toggleFormer} />
-            </label>
-          )}
-        </div>
-
-        <Section title={`${eventLabel(dist, stroke)} · ${courseLabel(course)}`}>
-          {ranking.length === 0 ? (
-            <div className="card">
-              <Empty
-                icon="ranking"
-                title="Pas encore de classement"
-                text={
-                  clubMode
-                    ? 'Aucun nageur de cette sélection n’a encore de temps sur cette épreuve.'
-                    : 'Ajoutez des nageurs suivis (coéquipiers, amis) dans Réglages pour comparer les meilleurs temps.'
-                }
-              />
-            </div>
-          ) : (
-            <div className="list">
-              {ranking.map((r, i) => {
-                const age = sportAge(r.swimmer.birthYear);
-                return (
-                  <button key={r.swimmer.id} className="row rank-row" onClick={() => navigate(`/event/${r.swimmer.id}/${course}/${dist}/${stroke}`)}>
-                    <span style={{ width: 28, textAlign: 'center', fontWeight: 700, fontSize: i < 3 ? 22 : 16 }} className="tnum">
-                      {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}
-                    </span>
-                    <Avatar swimmer={r.swimmer} size={38} />
-                    <div className="row-body">
-                      <div className="row-title" style={{ fontWeight: r.swimmer.relation === 'child' ? 700 : 400 }}>
-                        {fullName(r.swimmer)}
-                      </div>
-                      <div className="row-sub">
-                        {[
-                          age != null ? `${age}\u00a0ans` : null,
-                          club ? groupName(groups, r.swimmer.group) : clubMode ? r.swimmer.birthYear : r.swimmer.club,
-                          r.swimmer.former ? 'ancien membre' : null,
-                        ]
-                          .filter(Boolean)
-                          .join('\u00a0· ')}
-                      </div>
-                      <div className="row-sub">{swimDate(r.best)}</div>
-                    </div>
-                    <div className="row-end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                      <span className="time-big">{formatTime(r.best.timeCs)}</span>
-                      {i > 0 && leader != null && <span className="small muted tnum">+{formatTime(r.best.timeCs! - leader)}</span>}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </Section>
-        {STROKE_BY_ID[stroke] && !clubMode && (
-          <div className="section-foot">
-            Astuce : ajoutez des coéquipiers à vos nageurs suivis (Réglages) pour les comparer ici.
-          </div>
+        ) : (
+          <>
+            {filters}
+            {result}
+          </>
         )}
       </main>
     </>

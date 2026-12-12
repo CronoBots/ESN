@@ -27,6 +27,7 @@ import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from 
 import { entryTargets } from '../lib/entryTargets';
 import { memoLast } from '../lib/memo';
 import { useQualifying } from '../components/Qualifying';
+import { DeskColumns, useWide, byPointer } from '../components/Desk';
 import type { Championship } from '../lib/qualifying';
 
 
@@ -49,6 +50,7 @@ const summariesOf = memoLast(meetSummaries);
 const targetShort = (c: Championship) => `${c.name.replace(/^Championnats de /, '')} · bassin\u00a0${courseLabel(c.course)}`;
 
 export function Meets() {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const swimmer = useSelectedSwimmer();
@@ -174,19 +176,20 @@ export function Meets() {
             : undefined
         }
         crest
+        wide={wide}
       />
-      <main className="page">
+      <main className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Compétitions affichées" />
         {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
 
         {now.length > 0 && (
           <Section title="En cours">
-            <div className="list">{now.map(itemRow)}</div>
+            <div className="list desk-rows">{now.map(itemRow)}</div>
           </Section>
         )}
         {later.length > 0 && (
           <Section title="À venir">
-            <div className="list">
+            <div className="list desk-rows">
               {later.map(itemRow)}
             </div>
             {cal && later.some((x) => 'ev' in x) && (
@@ -326,7 +329,7 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
       {seasons.map(([season, meets]) => (
         <Fragment key={season}>
           <div className="group-head">{seasonLabel(season)}</div>
-          <div className="list">
+          <div className="list desk-rows">
             {meets.map((m) => {
               const r = summaries.get(m.id)!;
               return (
@@ -349,7 +352,7 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
         </Fragment>
       ))}
       <div className="section-foot">
-        {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : touchez-en une pour le récap complet.
+        {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : {byPointer('cliquez sur l’une d’elles', 'touchez-en une')} pour le récap complet.
       </div>
     </Section>
   );
@@ -360,6 +363,7 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
 /* ======================================================================== */
 
 export function MeetDetail({ id }: { id: string }) {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const meet = data.meets.find((m) => m.id === id);
@@ -580,9 +584,10 @@ export function MeetDetail({ id }: { id: string }) {
         title={meet.name}
         subtitle={`${formatRange(meet.startDate, meet.endDate)}${meet.city ? ` · ${meet.city}` : ''}`}
         back="/meets"
+        wide={wide}
       />
-      <main className="page">
-        <div className="list">
+      <main className={`page${wide ? ' wide' : ''}`}>
+        <div className="list desk-rows">
           {/* Entraîneur au bord du bassin : l'ordre de passage de tout le club, minute par minute */}
           {swims.length > 0 && !isPast && (
             <Row
@@ -646,7 +651,7 @@ export function MeetDetail({ id }: { id: string }) {
         )}
 
         <div id="meet-swimmers" className="anchor" />
-        {mineGroups.map(renderGroup)}
+        <DeskColumns items={mineGroups} weight={(g) => g.swims.length + 2} render={renderGroup} />
 
         {(() => {
           const i = timeline.findIndex((e) => e.key === meet.id);
@@ -696,7 +701,7 @@ export function MeetDetail({ id }: { id: string }) {
         {otherGroups.length > 0 && (
           <>
             {mineGroups.length > 0 && <div className="group-title">Les autres nageurs de l’ESN · {otherGroups.length}</div>}
-            {firstGroups(otherGroups, (g) => g.swims.length, full).map(renderGroup)}
+            <DeskColumns items={firstGroups(otherGroups, (g) => g.swims.length, full)} weight={(g) => g.swims.length + 2} render={renderGroup} />
           </>
         )}
 

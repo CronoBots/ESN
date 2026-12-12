@@ -15,6 +15,7 @@ interface ClubRecordLine {
   own: boolean;
 }
 import { Avatar, Empty, NavBar, Section, Segmented, StrokeTag } from '../components/ui';
+import { useWide, byPointer } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { ProgressChart, type ChartSeries } from '../components/Chart';
 import { SwimRow } from '../components/SwimRow';
@@ -35,6 +36,7 @@ import { listName } from '../lib/text';
 const COMPARE_COLORS = ['var(--chart-line)', 'var(--chart-2)', 'var(--chart-3)'];
 
 export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId: string; course: Course; distance: number; stroke: Stroke }) {
+  const wide = useWide();
   const data = useData();
   const pbFlags = usePbFlags();
   const swimmer = data.swimmers.find((s) => s.id === swimmerId);
@@ -141,13 +143,14 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
         title={eventLabel(distance, stroke)}
         subtitle={`${fullName(swimmer)} · bassin de ${courseLabel(course)}`}
         back="/records"
+        wide={wide}
         right={
           <button className="icon-btn" onClick={() => navigate(`/swimmer/${swimmer.id}`)} aria-label={`Fiche de ${fullName(swimmer)}`} title="Fiche du nageur">
             <Icon name="person" />
           </button>
         }
       />
-      <main className="page">
+      <main className={`page${wide ? ' wide' : ''}`}>
         <div className="stack" style={{ gap: 8 }}>
           <div className="chips">
             {distancesFor(stroke, course).map((d) => (
@@ -274,13 +277,13 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   ariaLabel={`Progression sur ${eventLabel(distance, stroke)} : ${valid.length} temps, record ${formatTime(best!.timeCs)}`}
                 />
                 <div className="muted small center" style={{ padding: '4px 0 8px' }}>
-                  Plus bas = plus rapide · cercle doré : record{levels?.next ? ` · pointillé : niveau ${levels.next.level}` : ''} · touchez la courbe pour le détail
+                  Plus bas = plus rapide · cercle doré : record{levels?.next ? ` · pointillé : niveau ${levels.next.level}` : ''} · {byPointer('survolez', 'touchez')} la courbe pour le détail
                 </div>
               </div>
             </div>
 
             <Section title="Statistiques">
-              <div className="tiles">
+              <div className="tiles desk-more">
                 {stats.count > 1 && (
                 <div className="tile">
                   <div className="tile-label">Progression totale</div>
@@ -360,7 +363,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
 
         {history.length > 0 && (
           <Section title="Historique" footer={`${history.length} course${history.length > 1 ? 's' : ''} sur cette épreuve.`}>
-            <div className="list">
+            <div className="list desk-rows">
               {[...history].reverse().map((s) => (
                 <SwimRow key={s.id} swim={s} pb={pbFlags.get(s.id)} meet={s.meetId ? meetsById.get(s.meetId) : undefined} showCourse={false} />
               ))}

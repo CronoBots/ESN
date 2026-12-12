@@ -16,6 +16,7 @@ import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
 import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, PROVISIONAL_NOTE, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
 import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
+import { byPointer } from './Desk';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -286,8 +287,8 @@ export function MeetOverviewSections({ meet, onSections }: { meet: Meet; onSecti
           ))}
           <div className="section-foot">
             {program
-              ? 'Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. Touchez une épreuve pour son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur.'
-              : 'Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. Touchez une épreuve pour ses séries et son classement complet.'}
+              ? `Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur.`
+              : `Sous chaque épreuve : les nageurs de l’ESN, leur place et leur temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ses séries et son classement complet.`}
           </div>
         </Section>
       )}

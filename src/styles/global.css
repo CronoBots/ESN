@@ -572,6 +572,49 @@ html.pwa .large-brand {
     color: var(--accent);
     font-weight: 600;
   }
+  /* Mes nageurs et compétitions en direct, sous les onglets */
+  .sidebar {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .side-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 20px;
+  }
+  .side-title {
+    padding: 0 12px 6px;
+    color: var(--text-3);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .side-item.side-swimmer,
+  .side-item.side-live {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .side-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .side-item .live-dot {
+    margin: 0 8px 0 8px;
+  }
+  .side-item svg.chev {
+    width: 14px;
+    height: 14px;
+    color: var(--text-3);
+  }
+  .side-item.side-more {
+    color: var(--accent);
+    font-size: 14px;
+  }
   .sidebar-foot {
     margin-top: auto;
     padding: 12px;
@@ -5223,6 +5266,17 @@ button.meet-nav-btn:active {
   margin: 0 0 10px;
 }
 
+/* Ordinateur : meilleures performances à gauche, profil par nage et progression à droite */
+.pcard-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  border-top: 0.5px solid var(--separator);
+}
+
+.pcard-side {
+  border-left: 0.5px solid var(--separator);
+}
+
 /* Chiffres clés : quatre tuiles de même format, en carré */
 .pcard-kpis {
   display: grid;
@@ -6116,4 +6170,183 @@ button.pcard-tr:active {
   color: var(--text-3);
   font-weight: 700;
   text-align: center;
+}
+
+/* ---------------------------------------------- Ordinateur : grand écran (≥ 1240 px) */
+/*
+ * Même seuil que useWide (src/components/Desk.tsx). Sous ce seuil (téléphone, tablette, petite fenêtre),
+ * rien de ce qui suit ne s'applique : une seule colonne, comme avant.
+ */
+
+/* Blocs répartis sur deux colonnes (DeskColumns) */
+.desk-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  align-items: start;
+}
+
+.desk-col > .section:first-child {
+  margin-top: 26px;
+}
+
+.desk-cols:first-child > .desk-col > .section:first-child {
+  margin-top: 10px;
+}
+
+/* Contenu principal au centre, encadrés à droite (onglet Club) */
+.desk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 0 28px;
+  align-items: start;
+}
+
+.desk-side > .live-banners:first-child {
+  margin-top: 10px;
+}
+
+/* Filtres à gauche, toujours visibles pendant le défilement (Classements) */
+.desk-split.lead {
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+}
+
+.desk-side.sticky {
+  position: sticky;
+  top: calc(16px + var(--safe-top));
+  margin-top: 10px;
+}
+
+@media (min-width: 1240px) {
+  .page.wide,
+  .navbar.wide .navbar-row,
+  .large-head.wide {
+    max-width: 1200px;
+  }
+
+  /* Liste de lignes indépendantes (compétitions, courses) : deux lignes côte à côte */
+  .list.desk-rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list.desk-rows {
+    /* Filet vertical entre les deux colonnes */
+    background:
+      linear-gradient(var(--separator), var(--separator)) center / 0.5px 100% no-repeat,
+      var(--card);
+  }
+  .list.desk-rows > .row:nth-child(2)::before {
+    display: none;
+  }
+  /* Cartes d'épreuves (Progression) : quatre par ligne */
+  .tiles.desk-more {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* Repère sur toute la largeur (changement de club dans l'historique) */
+  .list.desk-rows > :not(.row) {
+    grid-column: 1 / -1;
+  }
+
+  /* Parcours d'un nageur (compétitions) : cartes sur deux colonnes, saisons en travers */
+  .page.wide .timeline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    align-items: start;
+    padding-left: 0;
+  }
+  .page.wide .timeline::before,
+  .page.wide .tl-season::before,
+  .page.wide .tl-item::before {
+    display: none;
+  }
+  .page.wide .tl-season,
+  .page.wide .tl-change {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Podiums et finales d'une compétition (ordinateur) : deux colonnes dans la même carte */
+.recap-board .desk-cols {
+  gap: 0;
+}
+
+.recap-board .desk-col + .desk-col {
+  border-left: 0.5px solid var(--separator);
+}
+
+/* Souris (ordinateur) : la molette ne fait pas défiler une rangée de côté ; les pastilles passent à la ligne */
+@media (hover: hover) and (pointer: fine) {
+  .chips,
+  .switcher {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .switcher {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Souris : chaque élément cliquable réagit au survol, comme les lignes de liste */
+@media (hover: hover) and (pointer: fine) {
+  button.pcard-tr:hover,
+  .pcard-row:hover,
+  .pcard-more:hover,
+  .recap-board-row:hover,
+  .club-row-main:hover,
+  .chip:not(.active):hover,
+  .switcher button:not(.active):hover,
+  .icon-btn:hover {
+    background: var(--fill);
+  }
+  button.pcard-kpi:hover {
+    background: var(--card-3);
+  }
+  .segmented button:not(.active):hover {
+    background: var(--fill-2);
+  }
+  .live-banner:hover,
+  .meet-nav-btn:not(.empty):not(:disabled):hover {
+    filter: brightness(1.06);
+  }
+  .section-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* Ordinateur : bouton « Afficher sur l'accueil » à sa taille, pas sur toute la largeur de la fiche */
+@media (min-width: 1240px) {
+  .page.wide .file-actions {
+    display: flex;
+    justify-content: center;
+  }
+  .page.wide .file-actions .btn.block {
+    width: auto;
+    min-width: 320px;
+  }
+}
+
+/* Raccourci « / » dans les champs de recherche : seulement avec un clavier et une souris */
+.search-kbd {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 0.5px solid var(--separator);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
 }

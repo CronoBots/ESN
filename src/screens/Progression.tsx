@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar, Section, Segmented, StrokeTag } from '../components/ui';
+import { useWide, byPointer } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { COURSES, STROKES, distancesFor, eventLabel, STROKE_BY_ID, courseLabel } from '../lib/events';
@@ -45,6 +46,7 @@ function Sparkline({ swims, color }: { swims: Swim[]; color: string }) {
 }
 
 export function Progression() {
+  const wide = useWide();
   const data = useData();
   const swimmer = useSelectedSwimmer();
   const pbFlags = usePbFlags();
@@ -109,8 +111,8 @@ export function Progression() {
 
   return (
     <>
-      <NavBar title="Progression" subtitle={`L’évolution ${deName(swimmer.firstName)}, compétition après compétition et nage par nage`} />
-      <main className="page">
+      <NavBar title="Progression" subtitle={`L’évolution ${deName(swimmer.firstName)}, compétition après compétition et nage par nage`} wide={wide} />
+      <main className={`page${wide ? ' wide' : ''}`}>
         <SwimmerChips swimmer={swimmer} />
         {timeline.length >= 2 && (
           <Section
@@ -145,7 +147,7 @@ export function Progression() {
           <>
             {topGains.length > 0 && (
               <Section title="Plus belles progressions" footer="Gain sur le record au cours des 12 derniers mois.">
-                <div className="list">
+                <div className="list desk-rows">
                   {topGains.map((e, i) => (
                     <button
                       key={`${e.distance}-${e.stroke}`}
@@ -167,8 +169,8 @@ export function Progression() {
               </Section>
             )}
 
-            <Section title="Toutes les épreuves" footer="Touchez une épreuve pour voir la courbe détaillée, les statistiques et l’historique.">
-              <div className="tiles">
+            <Section title="Toutes les épreuves" footer={`${byPointer('Cliquez sur', 'Touchez')} une épreuve pour voir la courbe détaillée, les statistiques et l’historique.`}>
+              <div className="tiles desk-more">
                 {events.map((e) => {
                   const color = `var(${STROKE_BY_ID[e.stroke].colorVar})`;
                   return (

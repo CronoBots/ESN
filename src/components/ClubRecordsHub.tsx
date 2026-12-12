@@ -34,14 +34,14 @@ export function ClubRecordsHub() {
   return (
     <>
       <Section title="Le club">
-        <div className="list">
+        <div className="list desk-rows">
           <Row icon="trophy" iconBg="#f5a400" title="Records du club" sub="Meilleurs temps de l’ESN, par épreuve et par âge" chevron onClick={() => navigate('/club-records')} />
           <Row icon="ranking" iconBg="var(--brand-blue)" title="Classements du club" sub="Les nageurs de l’ESN classés sur chaque épreuve" chevron onClick={() => navigate('/rankings')} />
         </div>
       </Section>
       {recent.length > 0 && (
         <Section title="Nouveaux records du club">
-          <div className="list">
+          <div className="list desk-rows">
             {recent.map(({ swim, swimmer, band, previousCs }) => (
               <button key={swim.id} className="row" onClick={() => navigate(`/swim/${swim.id}`)}>
                 <StrokeTag stroke={swim.stroke} distance={swim.distance} size={36} />

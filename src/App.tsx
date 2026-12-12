@@ -4,6 +4,7 @@ import { useRoute, navigate } from './router';
 import { UiHost, overlay } from './components/ui';
 import { isSyncing, mirroredChanged, shouldAutoSyncLive, syncLive, type LiveSyncResult } from './lib/liveResults';
 import { Icon, type IconName } from './components/Icon';
+import { SidebarExtras } from './components/SidebarExtras';
 import { Home } from './screens/Home';
 import { Meets, MeetDetail } from './screens/Meets';
 import { Poolside } from './screens/Poolside';
@@ -55,6 +56,32 @@ function activeTab(path: string[]): string {
   else if (p === 'settings' || p === 'about') lastTab = 'settings';
   else lastTab = 'home';
   return lastTab;
+}
+
+/**
+ * « / » : champ de recherche de la page (ou de la fenêtre ouverte) ; sans recherche sur la page, celle des
+ * nageurs du club (onglet Club), dès qu'elle est affichée.
+ */
+function focusSearch(inSheet: boolean) {
+  const find = () =>
+    [...document.querySelectorAll<HTMLInputElement>(inSheet ? '.sheet input[type="search"]' : 'main input[type="search"]')].find(
+      (el) => el.offsetParent !== null,
+    );
+  const here = find();
+  if (here || inSheet) {
+    here?.focus();
+    return;
+  }
+  navigate('/esn');
+  let tries = 0;
+  const wait = () => {
+    const el = find();
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ block: 'center' });
+    } else if (++tries < 60) requestAnimationFrame(wait);
+  };
+  requestAnimationFrame(wait);
 }
 
 function Screen({ path }: { path: string[] }) {
@@ -212,6 +239,26 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [showOnboarding]);
 
+  // Clavier (ordinateur) : « / » cherche un nageur, Alt+1 à Alt+5 ouvrent les onglets
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (typing || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      const sheetOpen = !!document.querySelector('.sheet');
+      if (e.altKey && /^Digit[1-5]$/.test(e.code)) {
+        if (sheetOpen) return;
+        e.preventDefault();
+        navigate(TABS[Number(e.code.slice(5)) - 1].path);
+      } else if (e.key === '/' && !e.altKey) {
+        e.preventDefault();
+        focusSearch(sheetOpen);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   if (showOnboarding) {
     return (
       <>
@@ -226,12 +273,20 @@ export function App() {
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Navigation principale">
-        {TABS.map((t) => (
-          <button key={t.id} className={`side-item${tab === t.id ? ' active' : ''}`} onClick={() => navigate(t.path)} aria-current={tab === t.id ? 'page' : undefined}>
+        {TABS.map((t, i) => (
+          <button
+            key={t.id}
+            className={`side-item${tab === t.id ? ' active' : ''}`}
+            onClick={() => navigate(t.path)}
+            aria-current={tab === t.id ? 'page' : undefined}
+            aria-keyshortcuts={`Alt+${i + 1}`}
+            title={`${t.label} (Alt+${i + 1})`}
+          >
             <Icon name={t.icon} />
             {t.label}
           </button>
         ))}
+        <SidebarExtras tab={tab} />
         <div className="sidebar-foot">
           ESN Compétition {APP_VERSION}
           <br />

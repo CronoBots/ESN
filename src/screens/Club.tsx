@@ -18,6 +18,7 @@ import { CLUB } from '../club';
 import type { NationalRank, Swim, Swimmer } from '../store/types';
 import { parseRankingsText } from '../lib/rankings';
 import { recordHolders } from '../lib/clubRecords';
+import { byPointer } from '../components/Desk';
 
 /** Liste chiffrée des membres, publiée avec l'application (voir scripts/roster.mjs). */
 const ROSTER_URL = './data/club-roster.json';
@@ -460,14 +461,27 @@ export function SearchField({
         onKeyDown={(e) => {
           // Touche « Rechercher » du clavier : on ferme le clavier pour voir les résultats
           if (e.key === 'Enter') e.currentTarget.blur();
+          // Échap (ordinateur) : efface d'abord la recherche, sans fermer la fenêtre ouverte, puis quitte le champ
+          if (e.key !== 'Escape') return;
+          if (value) {
+            e.stopPropagation();
+            onChange('');
+          } else if (!e.currentTarget.closest('.sheet')) e.currentTarget.blur();
         }}
         placeholder={label}
         aria-label={label}
+        aria-keyshortcuts="/"
         enterKeyHint="search"
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
       />
+      {/* Ordinateur : rappel du raccourci clavier */}
+      {!value && (
+        <kbd className="search-kbd" aria-hidden="true">
+          /
+        </kbd>
+      )}
       {value && (
         <button type="button" className="search-clear" onClick={() => onChange('')} aria-label="Effacer la recherche">
           <Icon name="close" />
@@ -527,7 +541,7 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
       <SearchField value={q} onChange={setQ} label="Nom ou prénom du nageur" sticky />
       {!q && (
         <p className="sheet-hint">
-          Touchez le cœur des nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats s’affichent sur l’accueil.
+          {byPointer('Cliquez sur', 'Touchez')} le cœur des nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats s’affichent sur l’accueil.
         </p>
       )}
       {!q && wholeGroups.length > 0 && (
@@ -711,7 +725,7 @@ export function ClubDirectory() {
         <div className="section-foot" style={{ margin: '8px 4px 0' }}>
           {active === 'former'
             ? `Anciens membres : nageurs qui ont représenté l’ESN en compétition. Ils restent hors des classements, sauf si vous les y ajoutez.${hiddenCount ? ` Les ${hiddenCount} anciens sans record du club n’apparaissent qu’en les cherchant par leur nom.` : ''}`
-            : 'Touchez le cœur d’un nageur pour le suivre : il apparaît sur l’accueil.'}
+            : `${byPointer('Cliquez sur', 'Touchez')} le cœur d’un nageur pour le suivre : il apparaît sur l’accueil.`}
         </div>
         <div style={{ marginTop: 10 }}>
           <SearchField value={q} onChange={setQ} label="Rechercher un nageur" />
@@ -724,7 +738,7 @@ export function ClubDirectory() {
       )}
       {sections.map((sec) => (
         <Section key={sec.id} title={`${sec.title} · ${sec.items.length} nageur${sec.items.length > 1 ? 's' : ''}`}>
-          <div className="list">
+          <div className="list desk-rows">
             {sec.items.map((sw) => {
               const st = stats.get(sw.id);
               const sub = [

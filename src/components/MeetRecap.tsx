@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, overlay, Section, Segmented } from './ui';
+import { DeskColumns } from './Desk';
 import { Icon } from './Icon';
 import { championshipShort, useQualifying } from './Qualifying';
 import { MEDAL, meetQualifications, meetRecapOf, recapText, type MeetRecap } from '../lib/meetRecap';
@@ -155,7 +156,10 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
           <div className="recap-board-title">
             {r.board.some((b) => b.medals.length) ? (r.finals.length ? 'Podiums et finales' : 'Podiums') : 'Finales'}
           </div>
-          {r.board.map(({ swimmer, medals, finals }) => {
+          <DeskColumns
+            items={r.board}
+            weight={(b) => b.medals.length + (b.finals.length ? 1.5 : 0) + 1.5}
+            render={({ swimmer, medals, finals }) => {
             const tally = [1, 2, 3].map((p) => medals.filter((m) => m.place === p).length);
             const recordIds = new Set(r.records.map((x) => x.swim.id));
             return (
@@ -206,12 +210,13 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
                 )}
               </button>
             );
-          })}
+            }}
+          />
         </div>
       )}
 
       {r.swimmers.length > 1 && (
-        <div className="list" style={{ marginTop: started ? 12 : 0 }}>
+        <div className="list desk-rows" style={{ marginTop: started ? 12 : 0 }}>
           {r.swimmers.map((s) => (
             <button key={s.swimmer.id} className="row" onClick={() => onJump?.(s.swimmer.id)}>
               <Avatar swimmer={s.swimmer} size={36} />
