@@ -350,6 +350,7 @@ export function NavBar({
   wide,
   crest,
   brand,
+  action,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -362,6 +363,8 @@ export function NavBar({
   crest?: boolean;
   /** Logo centré à la place du grand titre (accueil) ; le titre reste lu par les lecteurs d'écran. */
   brand?: ReactNode;
+  /** Bouton à droite du grand titre, avant l'écusson (« Actualiser » des onglets). */
+  action?: ReactNode;
 }) {
   // Titre en grand dans la page ; sans titre en grand (fiches), il s'affiche dans la ligne des boutons
   const bigTitle = large;
@@ -396,11 +399,17 @@ export function NavBar({
             <>
               <h1 className="sr-only">{title}</h1>
               <div className="large-brand">{brand}</div>
+              {action && <div className="large-brand-action">{action}</div>}
             </>
           ) : (
             <div className="large-title-row">
               <h1 className="large-title">{title}</h1>
-              {crest && <BrandLogo variant="mark" height={34} />}
+              {(action || crest) && (
+                <div className="large-title-end">
+                  {action}
+                  {crest && <BrandLogo variant="mark" height={34} />}
+                </div>
+              )}
             </div>
           )}
           {subtitle && <div className="large-subtitle">{subtitle}</div>}

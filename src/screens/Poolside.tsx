@@ -15,6 +15,7 @@ import { byEvent, isSwum, poolsidePlan, type PoolItem, type PoolState } from '..
 import { poolsideText } from '../lib/poolsideText';
 import type { Swim, Swimmer } from '../store/types';
 import { useWide } from '../components/Desk';
+import { onAppRefresh } from '../lib/refreshEvent';
 
 /*
  * Bord de bassin : l'ordre de passage des nageurs de l'ESN, pour l'entraîneur un jour de compétition.
@@ -87,9 +88,11 @@ function useProgram(liveId: string | undefined, live: boolean): Program | undefi
         .catch(() => alive && setProgram((s) => s ?? null));
     load();
     const t = live ? setInterval(() => document.visibilityState === 'visible' && load(), SYNC_EVERY) : undefined;
+    const off = onAppRefresh(load);
     return () => {
       alive = false;
       if (t) clearInterval(t);
+      off();
     };
   }, [liveId, live]);
   return program;

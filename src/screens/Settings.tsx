@@ -15,6 +15,7 @@ import { openShareApp } from '../components/Invite';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
 import { byPointer, DeskPair, useWide } from '../components/Desk';
+import { RefreshButton } from '../components/Refresh';
 import {
   androidBrowser,
   androidChromeNote,
@@ -112,7 +113,7 @@ export function Settings() {
 
   return (
     <>
-      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest wide={wide} />
+      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest wide={wide} action={<RefreshButton />} />
       <main className={`page${wide ? ' wide' : ''}`}>
         {/* Ordinateur : nageurs suivis et notifications à gauche, le reste à droite */}
         <DeskPair

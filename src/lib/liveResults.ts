@@ -320,6 +320,11 @@ function meetDocs(id: string, fresh: boolean): ReturnType<typeof loadMeetDocs> {
   return p;
 }
 
+/** Actualisation demandée : la page de chaque compétition sera relue, pas reprise de la dernière minute. */
+export function forgetMeetDocs(): void {
+  docsMemo.clear();
+}
+
 /**
  * Programme d'une compétition sans fichier LENEX, d'après sa page : les épreuves, et celles dont le classement
  * (`results`) ou les séries (`starts`) sont publiés en PDF. null : page illisible ou sans programme.

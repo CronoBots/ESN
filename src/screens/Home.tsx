@@ -10,6 +10,7 @@ import { openFollow, openFollowPicker } from './Club';
 import type { Swimmer } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
 import { LiveBanner } from '../components/LiveBanner';
+import { RefreshButton } from '../components/Refresh';
 
 export function Home() {
   const data = useData();
@@ -20,7 +21,7 @@ export function Home() {
   if (noChild) {
     return (
       <>
-        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} />
+        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} action={<RefreshButton />} />
         <main className="page">
           <Empty
             icon="person"
@@ -47,7 +48,7 @@ export function Home() {
   if (!swimmer) {
     return (
       <>
-        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} />
+        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} action={<RefreshButton />} />
         <main className="page">
           <Empty
             icon="person"
@@ -67,7 +68,7 @@ export function Home() {
   return (
     <>
       {/* Même en-tête que les autres onglets : grand titre, sous-titre, écusson du club */}
-      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide crest />
+      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide crest action={<RefreshButton />} />
       <main className="page wide">
         <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
         <HomeContent swimmer={swimmer} />

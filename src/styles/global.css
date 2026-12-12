@@ -398,6 +398,128 @@ html.pwa .large-brand {
   font-size: 15px;
 }
 
+/* Grand titre des onglets : bouton « Actualiser » puis l'écusson, à droite */
+.large-title-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Accueil sans nageur (logo centré) : bouton « Actualiser » en haut à droite */
+.large-head.brand {
+  position: relative;
+}
+
+.large-brand-action {
+  position: absolute;
+  top: 8px;
+  right: calc(16px + var(--safe-right));
+}
+
+/* Bouton « Actualiser » : rond, bien visible ; avec le mot sur un grand écran */
+.refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.refresh-btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.refresh-btn:active {
+  opacity: 0.6;
+}
+
+.refresh-btn:disabled {
+  cursor: default;
+}
+
+.refresh-btn.busy svg,
+.ptr.holding svg {
+  animation: spin 0.9s linear infinite;
+}
+
+.refresh-label {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .refresh-btn {
+    padding: 0 14px 0 11px;
+  }
+
+  .refresh-label {
+    display: inline;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-btn.busy svg,
+  .ptr.holding svg {
+    animation-duration: 2.5s;
+  }
+}
+
+/* Geste « tirer vers le bas » : pastille qui descend avec le doigt, tourne pendant l'actualisation */
+.ptr {
+  position: fixed;
+  top: calc(var(--safe-top) + 10px);
+  left: 50%;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text-2);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: translate(-50%, -64px);
+  transition:
+    transform 0.25s ease,
+    opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.ptr svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ptr.ready,
+.ptr.holding {
+  color: var(--accent);
+}
+
+.ptr.holding {
+  opacity: 1;
+  transform: translate(-50%, 16px);
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

@@ -4,6 +4,7 @@ import { ClubWeekendCard } from './ClubWeekend';
 import { ClubDirectory } from './Club';
 import { CLUB } from '../club';
 import { useWide } from '../components/Desk';
+import { RefreshButton } from '../components/Refresh';
 
 /**
  * Onglet Club : la vie du club, la même page pour tous. La compétition en cours, le dernier week-end,
@@ -26,7 +27,7 @@ export function ClubHome() {
   );
   return (
     <>
-      <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} />
+      <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} action={<RefreshButton />} />
       <main className={`page${wide ? ' wide' : ''}`}>
         {wide ? (
           // Ordinateur : les nageurs au centre, la vie du club (direct, dernier week-end, coordonnées) à droite

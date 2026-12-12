@@ -5,6 +5,7 @@ import { UiHost, overlay } from './components/ui';
 import { isSyncing, mirroredChanged, shouldAutoSyncLive, syncLive, type LiveSyncResult } from './lib/liveResults';
 import { Icon, type IconName } from './components/Icon';
 import { SidebarExtras } from './components/SidebarExtras';
+import { PullToRefresh, resumeRefresh } from './components/Refresh';
 import { Home } from './screens/Home';
 import { Meets, MeetDetail } from './screens/Meets';
 import { Poolside } from './screens/Poolside';
@@ -202,6 +203,12 @@ export function App() {
     return () => clearTimeout(t);
   }, [followKey]);
 
+  // Nouvelle version installée par « Actualiser » : l'application a redémarré, on relit les données
+  useEffect(() => {
+    const t = setTimeout(resumeRefresh, 600);
+    return () => clearTimeout(t);
+  }, []);
+
   // Liste des membres du club : nouvelle version publiée par le club → mise à jour
   useEffect(() => {
     const t = setTimeout(() => {
@@ -306,6 +313,7 @@ export function App() {
         ))}
       </nav>
       <ScrollTop />
+      <PullToRefresh />
       <UiHost />
     </div>
   );

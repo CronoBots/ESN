@@ -7,6 +7,7 @@ import { capitalize } from '../lib/text';
 import { DateBlock } from './MeetTimeline';
 import { overlay, SheetLayout } from './ui';
 import { Icon } from './Icon';
+import { onAppRefresh } from '../lib/refreshEvent';
 
 const CALENDAR_URL = './data/club-calendar.json';
 let loading: Promise<ClubCalendar | null> | null = null;
@@ -20,13 +21,22 @@ export function loadClubCalendar(): Promise<ClubCalendar | null> {
   return loading;
 }
 
+/** Actualisation demandée : calendrier relu sur le réseau. */
+export function reloadClubCalendar(): Promise<ClubCalendar | null> {
+  loading = null;
+  return loadClubCalendar();
+}
+
 export function useClubCalendar(): ClubCalendar | null {
   const [cal, setCal] = useState<ClubCalendar | null>(null);
   useEffect(() => {
     let alive = true;
-    loadClubCalendar().then((c) => alive && setCal(c));
+    const load = () => loadClubCalendar().then((c) => alive && c && setCal(c));
+    load();
+    const off = onAppRefresh(load);
     return () => {
       alive = false;
+      off();
     };
   }, []);
   return cal;
