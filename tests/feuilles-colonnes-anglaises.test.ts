@@ -162,4 +162,72 @@ describe('liste résultats à colonnes anglaises', () => {
     expect(splitsOf([3000, 3500], 6200, 100)).toEqual({});
     expect(splitsOf([1500, 1600, 1700], 4800, 100)).toEqual({});
   });
+
+  it('feuille entièrement en anglais (« Rank   YB   Time   Pts ») : catégories, ex æquo, statuts, motifs et titre en français', () => {
+    const t = [
+      'Coupe fictive',
+      'Fictiville, 12 - 13/12/2026',
+      'Event 4   Men, 100m Breaststroke   2016 and older',
+      '12/12/2026 - 10:13   Results',
+      'Points: AQUA 2026',
+      'Rank   YB   Time   Pts   50m   100m',
+      'YOB 2014 - 2015',
+      '1.   FICTIF, Hugo   14   Club Alpha   1:20.00   300   38.00   42.00',
+      '2.   EXEMPLE, Léo   15   Club Beta   1:21.00   290   38.50   42.50',
+      // Ex æquo : la place n'est pas réimprimée
+      'MODELE, Noé   14   Club Gamma   1:21.00   290   38.40   42.60',
+      '4.   ESSAI, Tom   15   Club Alpha   1:25.00   250   40.00   45.00',
+      'DSQ   TEST, Max   14   Club Beta',
+      'B1 - More than one downward butterfly kick prior to first breaststroke kick after the start or turn (SW',
+      '7.1) (Time: 10:31)',
+      'WDR   NUL, Paul   15   Club Gamma',
+      'Splash Meet Manager, 11.85476   Registered to Club Organisateur   12/12/2026 13:17 - Page 1',
+      'Coupe fictive',
+      'Fictiville, 12 - 13/12/2026',
+      // Page suivante sans en-tête des colonnes
+      'Event 4, Men, 100m Breaststroke',
+      '2009 and older',
+      '1.   ANCIEN, Marc   07   Club Delta   1:10.00   400   33.00   37.00',
+      'DSQ   RAPIDE, Luc   08   Club Alpha',
+      'S1 - Initiating a start before the signal (SW 4.4) (Time: 10:40)',
+    ].join('\n');
+    const s = parseResultSheet(t);
+    expect(s.unreadable).toBeUndefined();
+    expect(s.title).toBe('Messieurs, 100m Brasse');
+    expect(s.results.map((g) => [g.category, g.rows.map((r) => [r.place ?? r.status, r.name, r.timeCs, r.reason])])).toEqual([
+      [
+        'Nés en 2014 – 2015',
+        [
+          [1, 'FICTIF, Hugo', 8000, undefined],
+          [2, 'EXEMPLE, Léo', 8100, undefined],
+          [2, 'MODELE, Noé', 8100, undefined],
+          [4, 'ESSAI, Tom', 8500, undefined],
+          ['DSQ', 'TEST, Max', undefined, 'Plus d’un battement de jambes de papillon avant le premier mouvement de jambes de brasse, après le départ ou un virage (SW 7.1)'],
+          ['DNS', 'NUL, Paul', undefined, undefined],
+        ],
+      ],
+      [
+        'Nés en 2009 et avant',
+        [
+          [1, 'ANCIEN, Marc', 7000, undefined],
+          ['DSQ', 'RAPIDE, Luc', undefined, 'Départ avant le signal (SW 4.4)'],
+        ],
+      ],
+    ]);
+  });
+
+  it('motif en anglais inconnu : gardé tel quel, sans l’heure de la décision', () => {
+    const t = [
+      'Event 7   Women, 50m Freestyle   Open',
+      'Rank   YB   Time   Pts',
+      '1.   FICTIF, Zoé   12   Club Alpha   35.00   300',
+      'DSQ   EXEMPLE, Léa   12   Club Beta',
+      'F9 - Some rare infraction (SW 5.9) (Time: 11:02)',
+    ].join('\n');
+    const s = parseResultSheet(t);
+    expect(s.title).toBe('Dames, 50m Libre');
+    expect(s.results[0].category).toBe('Open');
+    expect(s.results[0].rows[1].reason).toBe('Some rare infraction (SW 5.9)');
+  });
 });
+
