@@ -554,8 +554,19 @@ function stripTags(html: string): string {
 }
 
 /**
+ * Jour et heure de début du titre d'une session : « 3 - dimanche 6 décembre 2026 - 06/12/2026 - 8:30 », ou
+ * « 1 - session1 samedi AM - 12-12-26 - 9:00 » (tirets, année sur deux chiffres : selon l'organisateur).
+ */
+export function sessionStart(title: string): { date: string; start: string } | null {
+  const s = /(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(title);
+  if (!s || +s[4] > 23 || +s[5] > 59) return null;
+  const date = makeISO(+s[3], +s[2], +s[1]);
+  return date ? { date, start: `${s[4].padStart(2, '0')}:${s[5]}` } : null;
+}
+
+/**
  * Sessions de la page d'une compétition (Splash Meet Manager) : « 3 - dimanche 6 décembre 2026 - 06/12/2026 -
- * 8:30 », puis une rangée par épreuve (« 32. | Garçons | 100m Libre | … »), avec son heure si l'organisateur
+ * 8:30 » (voir `sessionStart`), puis une rangée par épreuve (« 32. | Garçons | 100m Libre | … »), avec son heure si l'organisateur
  * la donne. Les feuilles des épreuves ne portent souvent que le jour : c'est d'ici que vient l'heure.
  */
 export function parseMeetSchedule(html: string): MeetSession[] {
@@ -565,9 +576,8 @@ export function parseMeetSchedule(html: string): MeetSession[] {
   for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
     const row = m[1];
     if (/class="title1"/.test(row)) {
-      const s = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(stripTags(row));
-      const date = s && +s[4] < 24 && +s[5] < 60 ? makeISO(+s[3], +s[2], +s[1]) : null;
-      cur = date ? { date, start: `${s![4].padStart(2, '0')}:${s![5]}`, events: [] } : null;
+      const s = sessionStart(stripTags(row));
+      cur = s ? { ...s, events: [] } : null;
       if (cur) out.push(cur);
       continue;
     }
@@ -588,20 +598,27 @@ export interface ProgramEvent extends MeetEvent {
   no: number;
 }
 
+/** Nages du programme, en français, en anglais (« 400m Medley ») ou en néerlandais (« 100m Rugslag »). */
 const PROGRAM_STROKES: [RegExp, Stroke][] = [
-  [/4\s*nages|quatre\s*nages/i, 'IM'],
-  [/libre/i, 'FREE'],
-  [/\bdos\b/i, 'BACK'],
-  [/brasse/i, 'BREAST'],
-  [/papillon/i, 'FLY'],
+  [/4\s*nages|quatre\s*nages|medley|wisselslag/i, 'IM'],
+  [/libre|freestyle|vrije\s*slag/i, 'FREE'],
+  [/\bdos\b|backstroke|rugslag/i, 'BACK'],
+  [/brasse|breaststroke|schoolslag/i, 'BREAST'],
+  [/papillon|butterfly|vlinderslag/i, 'FLY'],
 ];
 
 function programRound(text: string): Round {
-  if (/finale\s+directe/i.test(text)) return 'TIM';
-  if (/demi/i.test(text)) return 'SEMI';
-  if (/[ée]liminatoire|s[ée]ries/i.test(text)) return 'HEAT';
-  if (/finale/i.test(text)) return 'FINAL';
+  if (/finale\s+directe|timed\s+final|rechtstreekse\s+finale/i.test(text)) return 'TIM';
+  if (/demi|semi/i.test(text)) return 'SEMI';
+  if (/[ée]liminatoire|s[ée]ries|\bheats?\b|prelim|reeksen/i.test(text)) return 'HEAT';
+  if (/\bfinale?\b/i.test(text)) return 'FINAL';
   return 'TIM';
+}
+
+/** Catégorie d'âge en français : « 2016 and older » → « Nés en 2016 et avant ». */
+function programCategory(cat: string): string {
+  const y = /^(\d{4})\s+and\s+(older|younger)$/i.exec(cat);
+  return y ? `Nés en ${y[1]} et ${/older/i.test(y[2]) ? 'avant' : 'après'}` : cat;
 }
 
 /**
@@ -618,9 +635,8 @@ export function parseMeetProgram(html: string): ProgramEvent[] {
   for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
     const row = m[1];
     if (/class="title1"/.test(row)) {
-      const s = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})[:h.](\d{2})/.exec(stripTags(row));
-      const date = s && +s[4] < 24 && +s[5] < 60 ? makeISO(+s[3], +s[2], +s[1]) : null;
-      day = date ? { date, start: `${s![4].padStart(2, '0')}:${s![5]}`, session: ++session } : null;
+      const s = sessionStart(stripTags(row));
+      day = s ? { ...s, session: ++session } : null;
       continue;
     }
     if (!day) continue;
@@ -636,18 +652,20 @@ export function parseMeetProgram(html: string): ProgramEvent[] {
     if (seen.has(key)) continue;
     seen.add(key);
     const who = cells[di - 1] ?? '';
-    const gender = /dames|filles|women|girls/i.test(who) ? 'F' : /messieurs|gar[çc]ons|men|boys/i.test(who) ? 'M' : 'X';
+    const gender = /dames|filles|women|girls|meisjes/i.test(who) ? 'F' : /messieurs|gar[çc]ons|\bmen\b|boys|heren|jongens/i.test(who) ? 'M' : 'X';
+    // Intitulé gardé en français (Filles, Garçons…) ; en anglais ou en néerlandais : Dames, Messieurs (voir meetEventLabel)
+    const french = !/women|girls|meisjes|\bmen\b|boys|heren|jongens/i.test(who);
     const cat = cells[di + 2];
     const time = cells.map((c) => /^(\d{1,2})[:h.](\d{2})$/.exec(c)).find((x) => x && +x[1] < 24 && +x[2] < 60);
     out.push({
       no: +no[1],
       gender,
-      ...(gender !== 'X' && who ? { who } : {}),
+      ...(gender !== 'X' && french ? { who } : {}),
       distance: +d[2],
       ...(stroke ? { stroke } : {}),
       relay: d[1] ? +d[1] : 1,
       round,
-      ...(cat && !/^(s[ée]ries|r[ée]sultats|\.+)$/i.test(cat) ? { category: cat } : {}),
+      ...(cat && !/^(s[ée]ries|r[ée]sultats|startlist|results|\.+)$/i.test(cat) ? { category: programCategory(cat) } : {}),
       date: day.date,
       ...(time ? { time: `${time[1].padStart(2, '0')}:${time[2]}` } : {}),
       session: day.session,

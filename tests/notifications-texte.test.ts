@@ -108,6 +108,9 @@ describe('horaire recalé sur l’avancement réel', () => {
 
   it('heure de la page de la compétition (« Dernière actualisation »)', () => {
     expect(pageUpdatedAt('<div id="lastupdate">Dernière actualisation 05/12/2026 9:12</div>')).toEqual({ date: '2026-12-05', minutes: 552 });
+    expect(pageUpdatedAt('Dernière actualisation 12-12-26 17:10')).toEqual({ date: '2026-12-12', minutes: 1030 });
+    expect(pageUpdatedAt('<span>Last updated 12/12/2026 17:37</span>')).toEqual({ date: '2026-12-12', minutes: 1057 });
+    expect(pageUpdatedAt('Dernière actualisation 31-02-26 9:12')).toBeNull();
     expect(pageUpdatedAt('Rien')).toBeNull();
     expect(hhmm(toMinutes('09:12') + 75)).toBe('10:27');
   });
