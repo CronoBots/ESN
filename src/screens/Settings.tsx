@@ -14,7 +14,7 @@ import { isStandalone, promptInstall } from './Install';
 import { openShareApp } from '../components/Invite';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
-import { byPointer } from '../components/Desk';
+import { byPointer, DeskPair, useWide } from '../components/Desk';
 import {
   androidBrowser,
   androidChromeNote,
@@ -108,101 +108,112 @@ export function Settings() {
   const swimmers = mySwimmers(data.swimmers);
   const club = data.settings.club;
   const s = data.settings;
+  const wide = useWide();
 
   return (
     <>
-      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest />
-      <main className="page">
-        <Section title="Nageurs suivis">
-          <div className="list">
-            {swimmers.map((sw) => (
-              <button key={sw.id} className="row" onClick={() => navigate(`/swimmer/${sw.id}`)}>
-                <Avatar swimmer={sw} size={38} />
-                <div className="row-body">
-                  <div className="row-title">
-                    {fullName(sw)}
+      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest wide={wide} />
+      <main className={`page${wide ? ' wide' : ''}`}>
+        {/* Ordinateur : nageurs suivis et notifications à gauche, le reste à droite */}
+        <DeskPair
+          left={
+            <>
+              <Section title="Nageurs suivis">
+                <div className="list">
+                  {swimmers.map((sw) => (
+                    <button key={sw.id} className="row" onClick={() => navigate(`/swimmer/${sw.id}`)}>
+                      <Avatar swimmer={sw} size={38} />
+                      <div className="row-body">
+                        <div className="row-title">
+                          {fullName(sw)}
+                        </div>
+                        <div className="row-sub">
+                          {[sw.birthYear, groupName(club?.groups ?? [], sw.group) ?? sw.club].filter(Boolean).join('\u00a0· ')}
+                        </div>
+                      </div>
+                      <Icon name="chevronRight" className="chev" />
+                    </button>
+                  ))}
+                  <Row icon="heart" title="Choisir les nageurs suivis" accent onClick={() => openFollow()} />
+                </div>
+                <div className="section-foot">
+                  Les nageurs suivis s’affichent sur l’accueil et dans les sélecteurs. Dans la liste du club, {byPointer('cliquez sur', 'touchez')} le cœur d’un nageur pour le
+                  suivre.
+                </div>
+              </Section>
+
+              <NotificationsSection />
+            </>
+          }
+          right={
+            <>
+              <Section title="Résultats automatiques">
+                <div className="list">
+                  <SyncNowRow />
+                </div>
+                <div className="section-foot">
+                  Rien à faire : inscriptions du club, programme et résultats des organisateurs, historique des saisons passées et nouveaux nageurs de
+                  l’ESN arrivent tout seuls. Vérification à chaque ouverture, et toutes les 5 minutes pendant une compétition.
+                </div>
+              </Section>
+
+              <Section title="Données">
+                <div className="list">
+                  <Row icon="list" iconBg="#8e8e93" title="Exporter les résultats (Excel / CSV)" chevron onClick={exportCsv} />
+                </div>
+                <div className="section-foot">
+                  Les données sont gardées sur cet appareil. Sur un autre téléphone, il suffit d’ouvrir l’application : la liste du club et
+                  les résultats reviennent automatiquement ; choisissez à nouveau vos nageurs suivis.
+                </div>
+              </Section>
+
+              <Section title="Préférences">
+                <div className="list">
+                  <div className="field">
+                    <span className="label">Bassin par défaut</span>
+                    <div style={{ flex: 1, maxWidth: 200, marginLeft: 'auto' }}>
+                      <Segmented value={s.defaultCourse} onChange={(v) => actions.updateSettings({ defaultCourse: v })} options={COURSES.map((c) => ({ id: c.id, label: c.label }))} />
+                    </div>
                   </div>
-                  <div className="row-sub">
-                    {[sw.birthYear, groupName(club?.groups ?? [], sw.group) ?? sw.club].filter(Boolean).join('\u00a0· ')}
+                  <div className="field">
+                    <span className="label grow">Célébrer les records 🎉</span>
+                    <Toggle on={s.celebrate} onChange={(v) => actions.updateSettings({ celebrate: v })} label="Animation lors d’un nouveau record" />
                   </div>
                 </div>
-                <Icon name="chevronRight" className="chev" />
-              </button>
-            ))}
-            <Row icon="heart" title="Choisir les nageurs suivis" accent onClick={() => openFollow()} />
-          </div>
-          <div className="section-foot">
-            Les nageurs suivis s’affichent sur l’accueil et dans les sélecteurs. Dans la liste du club, {byPointer('cliquez sur', 'touchez')} le cœur d’un nageur pour le
-            suivre.
-          </div>
-        </Section>
+              </Section>
 
-        <NotificationsSection />
+              <Section title="Application">
+                <div className="list">
+                  <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="QR code à scanner, lien ou affiche à imprimer" chevron onClick={openShareApp} />
+                  {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
+                  <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
+                </div>
+              </Section>
 
-        <Section title="Résultats automatiques">
-          <div className="list">
-            <SyncNowRow />
-          </div>
-          <div className="section-foot">
-            Rien à faire : inscriptions du club, programme et résultats des organisateurs, historique des saisons passées et nouveaux nageurs de
-            l’ESN arrivent tout seuls. Vérification à chaque ouverture, et toutes les 5 minutes pendant une compétition.
-          </div>
-        </Section>
-
-        <Section title="Données">
-          <div className="list">
-            <Row icon="list" iconBg="#8e8e93" title="Exporter les résultats (Excel / CSV)" chevron onClick={exportCsv} />
-          </div>
-          <div className="section-foot">
-            Les données sont gardées sur cet appareil. Sur un autre téléphone, il suffit d’ouvrir l’application : la liste du club et
-            les résultats reviennent automatiquement ; choisissez à nouveau vos nageurs suivis.
-          </div>
-        </Section>
-
-        <Section title="Préférences">
-          <div className="list">
-            <div className="field">
-              <span className="label">Bassin par défaut</span>
-              <div style={{ flex: 1, maxWidth: 200, marginLeft: 'auto' }}>
-                <Segmented value={s.defaultCourse} onChange={(v) => actions.updateSettings({ defaultCourse: v })} options={COURSES.map((c) => ({ id: c.id, label: c.label }))} />
-              </div>
-            </div>
-            <div className="field">
-              <span className="label grow">Célébrer les records 🎉</span>
-              <Toggle on={s.celebrate} onChange={(v) => actions.updateSettings({ celebrate: v })} label="Animation lors d’un nouveau record" />
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Application">
-          <div className="list">
-            <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="QR code à scanner, lien ou affiche à imprimer" chevron onClick={openShareApp} />
-            {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
-            <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
-          </div>
-        </Section>
-
-        <Section>
-          <div className="list">
-            <button
-              className="row danger"
-              onClick={async () => {
-                const ok = await overlay.confirm({
-                  title: 'Effacer toutes les données ?',
-                  message: 'Nageurs, courses et compétitions seront supprimés de cet appareil. La liste du club et les résultats reviendront automatiquement.',
-                  confirmLabel: 'Tout effacer',
-                  destructive: true,
-                });
-                if (ok) {
-                  actions.resetAll();
-                  navigate('/', { replace: true });
-                }
-              }}
-            >
-              <div className="row-body center">Effacer toutes les données</div>
-            </button>
-          </div>
-        </Section>
+              <Section>
+                <div className="list">
+                  <button
+                    className="row danger"
+                    onClick={async () => {
+                      const ok = await overlay.confirm({
+                        title: 'Effacer toutes les données ?',
+                        message: 'Nageurs, courses et compétitions seront supprimés de cet appareil. La liste du club et les résultats reviendront automatiquement.',
+                        confirmLabel: 'Tout effacer',
+                        destructive: true,
+                      });
+                      if (ok) {
+                        actions.resetAll();
+                        navigate('/', { replace: true });
+                      }
+                    }}
+                  >
+                    <div className="row-body center">Effacer toutes les données</div>
+                  </button>
+                </div>
+              </Section>
+            </>
+          }
+        />
         <div className="section-foot center" style={{ marginTop: 18 }}>
           ESN Compétition {APP_VERSION}
           {BUILD_LABEL && ` · ${BUILD_LABEL}`} · gratuit, sans publicité, sans compte
@@ -215,10 +226,11 @@ export function Settings() {
 }
 
 export function About() {
+  const wide = useWide();
   return (
     <>
-      <NavBar title="À propos" back="/settings" />
-      <main className="page">
+      <NavBar title="À propos" back="/settings" wide={wide} />
+      <main className={`page${wide ? ' wide' : ''}`}>
         <div className="center" style={{ padding: '8px 0 6px' }}>
           <div className="muted">
             L’application compétition des nageurs de l’Ecole Seraing Natation
@@ -227,24 +239,32 @@ export function About() {
             <span className="free-tag">✓ 100 % gratuit · toutes les fonctions</span>
           </div>
         </div>
-        <Section title="Points World Aquatics">
-          <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
-            Points = 1000 × (temps de base ÷ temps)³. Le temps de base est le record du monde de l’épreuve (par bassin et par sexe).
-            Les points officiels publiés avec les résultats sont conservés ; à défaut, ils sont calculés et peuvent différer de quelques
-            points du barème officiel de la saison.
-          </div>
-        </Section>
-        <Section title="swimrankings.net">
-          <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
-            L’application ESN Compétition n’est pas affiliée à swimrankings.net. Elle lit les résultats publiés par les organisateurs sur
-            live.swimrankings.net ou sur le livetiming de la fédération, et l’historique relevé par le club&nbsp;; elle n’y envoie rien.
-          </div>
-        </Section>
-        <Section title="Hors-ligne">
-          <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
-            Une fois installée, l’application fonctionne sans connexion — pratique au bord du bassin quand le réseau est saturé.
-          </div>
-        </Section>
+        <DeskPair
+          left={
+            <Section title="Points World Aquatics">
+              <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
+                Points = 1000 × (temps de base ÷ temps)³. Le temps de base est le record du monde de l’épreuve (par bassin et par sexe).
+                Les points officiels publiés avec les résultats sont conservés ; à défaut, ils sont calculés et peuvent différer de quelques
+                points du barème officiel de la saison.
+              </div>
+            </Section>
+          }
+          right={
+            <>
+              <Section title="swimrankings.net">
+                <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
+                  L’application ESN Compétition n’est pas affiliée à swimrankings.net. Elle lit les résultats publiés par les organisateurs sur
+                  live.swimrankings.net ou sur le livetiming de la fédération, et l’historique relevé par le club&nbsp;; elle n’y envoie rien.
+                </div>
+              </Section>
+              <Section title="Hors-ligne">
+                <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
+                  Une fois installée, l’application fonctionne sans connexion — pratique au bord du bassin quand le réseau est saturé.
+                </div>
+              </Section>
+            </>
+          }
+        />
       </main>
     </>
   );
