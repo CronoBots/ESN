@@ -120,6 +120,12 @@ export function meetBadge(startDate: string, today = todayISO()): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/** Compétition commencée : « Jour 2 sur 3 » si elle dure plusieurs jours, sinon « Aujourd’hui ». */
+export function ongoingBadge(start: string, end?: string, today = todayISO()): string {
+  const days = end && end > start ? daysBetween(start, end) + 1 : 1;
+  return days > 1 ? `Jour ${Math.min(daysBetween(start, today) + 1, days)} sur ${days}` : 'Aujourd’hui';
+}
+
 /**
  * Saison sportive (septembre → août) : 2026-11-14 → "2026-2027".
  */

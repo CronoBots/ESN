@@ -5,7 +5,7 @@ import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, St
 import { Icon } from '../components/Icon';
 import { CLUB } from '../club';
 import { navigate } from '../router';
-import { todayISO, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
+import { todayISO, ongoingBadge, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
 import { eventLabel, courseLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { chronoCompare, clubMeets, countsForRecords, isValidResult, type TimelineEntry } from '../lib/stats';
@@ -39,6 +39,8 @@ function readOrder(): Order {
 }
 
 const MEETS_VIEW = 'esn-competitions-vue';
+
+/** Rang d'un jour dans une compétition (1 : premier jour), dates AAAA-MM-JJ. */
 
 export function Meets() {
   const data = useData();
@@ -95,6 +97,43 @@ export function Meets() {
   const comingUp: ({ meet: Meet } | { ev: ClubEvent })[] = [...upcoming.map((meet) => ({ meet })), ...calEvents.map((ev) => ({ ev }))].sort((a, b) =>
     ('meet' in a ? a.meet.startDate : a.ev.start) < ('meet' in b ? b.meet.startDate : b.ev.start) ? -1 : 1,
   );
+  // En cours (premier jour passé, dernier pas encore) : à part, au-dessus des compétitions à venir
+  const startOf = (x: (typeof comingUp)[number]) => ('meet' in x ? x.meet.startDate : x.ev.start);
+  const now = comingUp.filter((x) => startOf(x) <= today);
+  const later = comingUp.filter((x) => startOf(x) > today);
+  const itemRow = (x: (typeof comingUp)[number]) => ('ev' in x ? <ClubEventRow key={`cal-${x.ev.start}-${x.ev.city}`} ev={x.ev} cal={cal!} /> : meetRow(x));
+
+  const meetRow = ({ meet: m }: { meet: Meet }) => {
+    const ongoing = m.startDate <= today;
+    const n = entriesByMeet.get(m.id) ?? 0;
+    const planned = cal?.events.find((e) => publishedMeet(e, [m]));
+    return (
+      <button key={m.id} className="row" onClick={() => navigate(`/meet/${m.id}`)}>
+        <DateBlock iso={m.startDate} accent={ongoing} />
+        <div className="row-body">
+          <div className="row-title">{m.name}</div>
+          <div className="row-sub">{[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}</div>
+          <div className="tl-badges">
+            <span className="badge first">{ongoing ? ongoingBadge(m.startDate, m.endDate, today) : capitalize(relativeDay(m.startDate))}</span>
+            {clubView
+              ? (engagedByMeet.get(m.id) ?? 0) > 0 && (
+                  <span className="badge">
+                    {engagedByMeet.get(m.id)} nageur{(engagedByMeet.get(m.id) ?? 0) > 1 ? 's' : ''} de l’ESN
+                  </span>
+                )
+              : n > 0 &&
+                swimmer && (
+                  <span className="badge">
+                    {n} épreuve{n > 1 ? 's' : ''} au programme
+                  </span>
+                )}
+            {planned && planned.groups.length > 0 && <GroupsBadge groups={planned.groups} names={cal!.groupNames} />}
+          </div>
+        </div>
+        <Icon name="chevronRight" className="chev" />
+      </button>
+    );
+  };
 
   // Chronologie par saison, dans l'ordre choisi
   const seasons = useMemo(() => {
@@ -134,46 +173,17 @@ export function Meets() {
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Compétitions affichées" />
         {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
 
-        {comingUp.length > 0 && (
+        {now.length > 0 && (
+          <Section title="En cours">
+            <div className="list">{now.map(itemRow)}</div>
+          </Section>
+        )}
+        {later.length > 0 && (
           <Section title="À venir">
             <div className="list">
-              {comingUp.map((item) => {
-                if ('ev' in item) return <ClubEventRow key={`cal-${item.ev.start}-${item.ev.city}`} ev={item.ev} cal={cal!} />;
-                const m = item.meet;
-                const ongoing = m.startDate <= today;
-                const n = entriesByMeet.get(m.id) ?? 0;
-                const planned = cal?.events.find((e) => publishedMeet(e, [m]));
-                return (
-                  <button key={m.id} className="row" onClick={() => navigate(`/meet/${m.id}`)}>
-                    <DateBlock iso={m.startDate} accent={ongoing} />
-                    <div className="row-body">
-                      <div className="row-title">{m.name}</div>
-                      <div className="row-sub">
-                        {[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}
-                      </div>
-                      <div className="tl-badges">
-                        <span className="badge first">{ongoing ? 'En cours' : capitalize(relativeDay(m.startDate))}</span>
-                        {clubView
-                          ? (engagedByMeet.get(m.id) ?? 0) > 0 && (
-                              <span className="badge">
-                                {engagedByMeet.get(m.id)} nageur{(engagedByMeet.get(m.id) ?? 0) > 1 ? 's' : ''} de l’ESN
-                              </span>
-                            )
-                          : n > 0 &&
-                            swimmer && (
-                              <span className="badge">
-                                {n} épreuve{n > 1 ? 's' : ''} au programme
-                              </span>
-                            )}
-                        {planned && planned.groups.length > 0 && <GroupsBadge groups={planned.groups} names={cal!.groupNames} />}
-                      </div>
-                    </div>
-                    <Icon name="chevronRight" className="chev" />
-                  </button>
-                );
-              })}
+              {later.map(itemRow)}
             </div>
-            {cal && calEvents.length > 0 && (
+            {cal && later.some((x) => 'ev' in x) && (
               <div className="section-foot">
                 Annoncées par le calendrier du club (version du {formatDate(cal.version)}, jusqu’au {formatDate(cal.until)}). Le programme de
                 chaque nageur s’affiche dès que le club publie ses inscriptions, puis se précise (heure, série, couloir) avec les listes de départ
@@ -183,12 +193,14 @@ export function Meets() {
             <BelgianCalendarLink />
           </Section>
         )}
-        {comingUp.length === 0 && (
+        {later.length === 0 && (
           <Section title="À venir">
             <div className="section-foot" style={{ marginTop: 0 }}>
               {mine
-                ? `Aucune compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
-                : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
+                ? `Aucune ${now.length ? 'autre ' : ''}compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
+                : now.length
+                  ? 'Aucune autre compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'
+                  : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
             </div>
             <BelgianCalendarLink />
           </Section>
