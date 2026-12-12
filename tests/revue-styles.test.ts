@@ -121,6 +121,27 @@ describe('service worker', () => {
     expect(r2 && (await r2.text())).toBe('{"club":"Club Fictif"}');
   });
 
+  it('manifeste (identité de l’application installée) relu sur le réseau, copie seulement hors connexion', async () => {
+    const store = new FakeCaches();
+    const cache = await store.open('nageo-v1');
+    await cache.put('manifest.webmanifest', new Response('{"id":"./"}'));
+    const seen: (RequestInit | undefined)[] = [];
+    const net = {
+      fetch: (async (_r: Req | string, init?: RequestInit) => {
+        seen.push(init);
+        return new Response('{"id":"/app/"}');
+      }) as Net,
+    };
+    const sw = loadSw('v1', store, net);
+    const r1 = await sw.request('manifest.webmanifest').response;
+    expect(await r1!.text()).toBe('{"id":"/app/"}');
+    expect(seen.at(-1)?.cache).toBe('no-cache');
+    await settle();
+    net.fetch = offline;
+    const r2 = await sw.request('manifest.webmanifest').response;
+    expect(r2 && (await r2.text())).toBe('{"id":"/app/"}');
+  });
+
   it('les données rangées par une version précédente (dans son cache) sont reprises avant sa suppression', async () => {
     const store = new FakeCaches();
     // Version précédente : les données dans le cache versionné de l'appli

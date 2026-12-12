@@ -11,7 +11,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      // Fichiers relus sur le serveur, pas dans la copie du navigateur (gardée 10 minutes) : une nouvelle version
+      // ne doit pas garder l'ancien manifeste ni l'ancienne icône
+      .then((cache) => cache.addAll(PRECACHE.map((u) => new Request(new URL(u, self.location).href, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -98,6 +100,22 @@ self.addEventListener('fetch', (event) => {
   // Livetiming copié avec le site (live/) : toujours relu sur le réseau, l'application garde elle-même
   // les feuilles définitives ; jamais servi depuis le cache des fichiers de l'application
   if (url.pathname.includes('/live/')) return;
+
+  // Manifeste (nom, identité, icônes de l'application installée) : réseau d'abord, copie en secours hors connexion
+  if (url.pathname.endsWith('.webmanifest')) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true })),
+    );
+    return;
+  }
 
   // Données du club (liste, historique) : réseau d'abord (requête conditionnelle, 304 si inchangées),
   // dernière copie en secours hors connexion, dans le cache des données (gardé lors des mises à jour).
