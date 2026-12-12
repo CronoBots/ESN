@@ -29,6 +29,7 @@ import { memoLast } from '../lib/memo';
 import { useQualifying } from '../components/Qualifying';
 import { DeskColumns, useWide, byPointer } from '../components/Desk';
 import type { Championship } from '../lib/qualifying';
+import { RefreshButton } from '../components/Refresh';
 
 
 type Order = 'recent' | 'chrono';
@@ -177,6 +178,7 @@ export function Meets() {
         }
         crest
         wide={wide}
+        action={<RefreshButton />}
       />
       <main className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Compétitions affichées" />

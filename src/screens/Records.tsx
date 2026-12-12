@@ -18,6 +18,7 @@ import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
 import { levelStatus } from '../lib/levels';
+import { RefreshButton } from '../components/Refresh';
 
 const RECORDS_VIEW = 'esn-records-vue';
 
@@ -67,6 +68,7 @@ export function Records() {
         subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
         crest
         wide={wide}
+        action={<RefreshButton />}
       />
       <main className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Records affichés" />

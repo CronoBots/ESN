@@ -17,6 +17,7 @@ import { Icon } from './Icon';
 import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, PROVISIONAL_NOTE, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
 import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
 import { byPointer } from './Desk';
+import { onAppRefresh } from '../lib/refreshEvent';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -64,11 +65,13 @@ function useProgram(meet: Meet, wanted: boolean, live: boolean): Program | undef
         .then((p) => alive && setProgram(p))
         .catch(() => alive && setProgram((s) => s ?? null));
     load();
-    // Pendant la compétition : relu toutes les 5 minutes (nouvelles feuilles de résultats)
+    // Pendant la compétition : relu toutes les 5 minutes (nouvelles feuilles de résultats), et à chaque actualisation
     const timer = live ? setInterval(load, 300000) : undefined;
+    const off = onAppRefresh(load);
     return () => {
       alive = false;
       if (timer) clearInterval(timer);
+      off();
     };
   }, [meet.liveId, wanted, live]);
   return program;
