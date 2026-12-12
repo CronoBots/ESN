@@ -3,8 +3,8 @@ import type { Meet, Swim, Swimmer } from '../store/types';
 import { Section, Segmented } from './ui';
 import { isSettled, liveUrl, loadEventSheet } from '../lib/liveResults';
 import { Icon } from './Icon';
-import { ageRanking, isSheetPb, overallRanking, podiumGap, sheetPbRef, splitLine, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
-import { rowIsSwimmer, sheetRecords } from '../lib/sheetRecords';
+import { ageRanking, heatsWithTimes, isSheetPb, overallRanking, podiumGap, sheetPbRef, splitLine, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
+import { eventSwims, knownResult, rowIsSwimmer, sheetRecords } from '../lib/sheetRecords';
 import { useData } from '../store/store';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
@@ -29,6 +29,10 @@ export function rowSub(r: SheetRow, extra?: string | null): string {
 }
 
 const MEDAL = ['', 'or', 'argent', 'bronze'];
+
+/** Classement publié mais pas lu entièrement (mise en page de la feuille inconnue de l'application). */
+export const UNREADABLE_NOTE =
+  'Les résultats de cette épreuve sont publiés, mais l’application n’a pas pu lire toute la feuille de l’organisateur : le classement complet est sur la feuille officielle. Les temps des nageurs de l’ESN sont bien enregistrés.';
 
 /** Classement par âge calculé par l'application (l'organisateur n'en publie qu'un, tous âges). */
 export const AGE_NOTE =
@@ -183,12 +187,16 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
     [data.swims, data.swimmers, data.settings.includeTraining, swim, swimmer],
   );
 
-  const heat = useMemo(() => {
-    if (!sheet) return undefined;
-    return (
-      sheet.heats.find((h) => h.rows.some((r) => isSwimmer(r, swimmer))) ?? (swim.heat ? sheet.heats.find((h) => h.heat === swim.heat) : undefined)
-    );
-  }, [sheet, swimmer, swim.heat]);
+  // Séries avec le temps réalisé de chacun dès qu'il est connu (classement, ou course de l'ESN dans l'app)
+  const tracked = useMemo(
+    () => eventSwims(data.swims, data.swimmers, swim.meetId, swim.eventNo, swim.round),
+    [data.swims, data.swimmers, swim.meetId, swim.eventNo, swim.round],
+  );
+  const heats = useMemo(() => (sheet ? heatsWithTimes(sheet.heats, sheet.results, knownResult(tracked)) : []), [sheet, tracked]);
+  const heat = useMemo(
+    () => heats.find((h) => h.rows.some((r) => isSwimmer(r, swimmer))) ?? (swim.heat ? heats.find((h) => h.heat === swim.heat) : undefined),
+    [heats, swimmer, swim.heat],
+  );
 
   const groups = computed ? byAge : (sheet?.results ?? []);
   const mineGroup = groups.find((g) => g.rows.some((r) => isSwimmer(r, swimmer)));
@@ -196,6 +204,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const byCategory = mineGroup ? [mineGroup, ...groups.filter((g) => g !== mineGroup)] : groups;
   const showAllHeats = heatView === 'all' || !heat;
   const mineOverall = overall.find((r) => isSwimmer(r, swimmer));
+  // Classement lu en partie seulement : sans le nageur qui a nagé, et bien plus court que les séries déjà
+  // nagées (jusqu'à la sienne) ; ou feuille illisible. On renvoie alors à la feuille officielle.
+  const swamBefore = heat ? heats.filter((h) => h.heat <= heat.heat).reduce((n, h) => n + h.rows.length, 0) : 0;
+  const ranked = groups.reduce((n, g) => n + g.rows.length, 0);
+  const unreadable =
+    !!sheet?.unreadable || (swim.status === 'OK' && swim.timeCs != null && !mineGroup && swamBefore >= 4 && ranked > 0 && ranked < swamBefore * 0.6);
   const mineCat = mineGroup?.rows.find((r) => isSwimmer(r, swimmer));
   const placeNote = [
     mineOverall?.overall ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length} au général` : null,
@@ -217,7 +231,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   if (sheet === undefined) {
     return live ? <div className="section-foot center" style={{ marginTop: 18 }}>Chargement de la série…</div> : null;
   }
-  if (sheet === null || (!heat && !groups.length)) {
+  if (sheet === null || (!heat && !groups.length && !sheet.unreadable)) {
     return live ? (
       <div className="section-foot center" style={{ marginTop: 18 }}>
         La liste des séries de cette épreuve n’est pas encore publiée par l’organisateur.
@@ -257,12 +271,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
       {/* Engagement plus rapide que le record connu : d'où vient ce temps, et lequel compte */}
       {!swum && entryNote(entry, pb?.timeCs) && <div className="section-foot heat-note">{entryNote(entry, pb?.timeCs)}</div>}
 
-      {sheet.heats.length > 0 && (
+      {heats.length > 0 && (
         <Section
-          title={showAllHeats ? `${units.charAt(0).toUpperCase()}${units.slice(1)} · ${sheet.heats.length}` : `${unit} ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
+          title={showAllHeats ? `${units.charAt(0).toUpperCase()}${units.slice(1)} · ${heats.length}` : `${unit} ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
           action={!showAllHeats && heat?.start ? <span className="muted">≈ {heat.start}</span> : undefined}
         >
-          {heat && sheet.heats.length > 1 && (
+          {heat && heats.length > 1 && (
             <div className="heat-switch">
               <Segmented
                 value={heatView}
@@ -270,12 +284,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 ariaLabel={`${units.charAt(0).toUpperCase()}${units.slice(1)} affichées`}
                 options={[
                   { id: 'mine', label: `Sa ${unit.toLowerCase()}` },
-                  { id: 'all', label: `Toutes les ${units} (${sheet.heats.length})` },
+                  { id: 'all', label: `Toutes les ${units} (${heats.length})` },
                 ]}
               />
             </div>
           )}
-          {(showAllHeats ? sheet.heats : [heat!]).map((h) => (
+          {(showAllHeats ? heats : [heat!]).map((h) => (
             <div key={h.heat} className="heat-block">
               {showAllHeats && (
                 <div className="heat-cat">
@@ -292,14 +306,18 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
             </div>
           ))}
           <div className="section-foot">
-            {sheet.heats.some((h) => h.rows.some((r) => r.timeCs != null))
+            {heats.some((h) => h.rows.some((r) => r.timeCs != null))
               ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si la série n’a pas encore nagé).'
               : 'À gauche : la ligne ; à droite : le temps d’engagement (meilleur temps annoncé par chaque club). Heures estimées d’après les séries précédentes.'}
           </div>
         </Section>
       )}
 
-      {groups.length > 0 && (
+      {unreadable ? (
+        <Section title={swim.round === 'HEAT' ? 'Classement des séries' : swim.round === 'SEMI' ? 'Classement des demi-finales' : 'Classement final'}>
+          <div className="section-foot">{UNREADABLE_NOTE}</div>
+        </Section>
+      ) : groups.length > 0 && (
         <Section title={swim.round === 'HEAT' ? 'Classement des séries' : swim.round === 'SEMI' ? 'Classement des demi-finales' : 'Classement final'}>
           {groups.length > 1 && (
             <div className="heat-switch">

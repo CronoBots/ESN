@@ -7,15 +7,15 @@ import { navigate } from '../router';
 import { fetchLiveResults, isMirrored, isSettled, liveUrl, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
 import type { MeetEvent, MeetOverview } from '../lib/lenex';
 import { medalTable, meetEventLabel } from '../lib/meetOverview';
-import { ageRanking, eventInProgress, overallRanking, podiumGap, sheetFigures, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
+import { ageRanking, eventInProgress, heatsWithTimes, overallRanking, podiumGap, sheetFigures, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { capitalize, placeLabel } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { AGE_NOTE, fullYear, isSwimmer, overallSub, RankRow, rowSub } from './HeatPanel';
-import { sheetRecords } from '../lib/sheetRecords';
+import { AGE_NOTE, fullYear, isSwimmer, overallSub, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
+import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
 
 /*
  * Page d'une compétition : la vue d'ensemble que donnent les applications de résultats (SplashMe),
@@ -348,9 +348,6 @@ function SheetSkeleton() {
   );
 }
 
-/** Même tour, ou l'un des deux en finale directe (programme et course lus à des sources différentes). */
-const sameRound = (a: Round, b: Round) => a === b || a === 'TIM' || b === 'TIM';
-
 function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: MeetEvent; live: boolean; settled: boolean; close: () => void }) {
   const data = useData();
   const [state, setState] = useState<{ sheet: EventSheet | null; at: number } | undefined>(undefined);
@@ -372,14 +369,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
   }, [meet.liveId, ev.no, ev.round, live, settled]);
 
   // Courses des nageurs suivis dans cette épreuve : leur ligne ouvre la course dans l'app
-  const tracked = useMemo(
-    () =>
-      data.swims
-        .filter((s) => s.meetId === meet.id && s.eventNo === ev.no && sameRound(s.round, ev.round))
-        .map((s) => ({ swim: s, swimmer: data.swimmers.find((w) => w.id === s.swimmerId) }))
-        .filter((t): t is { swim: Swim; swimmer: Swimmer } => !!t.swimmer),
-    [data.swims, data.swimmers, meet.id, ev.no, ev.round],
-  );
+  const tracked = useMemo(() => eventSwims(data.swims, data.swimmers, meet.id, ev.no, ev.round), [data.swims, data.swimmers, meet.id, ev.no, ev.round]);
   // Record de chaque nageur de l'ESN avant cette épreuve : la référence de son « PB »
   const recordOf = useMemo(
     () =>
@@ -408,7 +398,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
     return (
       <>
         <EventHead ev={ev} figures={[]} />
-        <div className="section-foot center">Pas encore de séries ni de classement publiés pour cette épreuve.</div>
+        <div className="section-foot center">{sheet?.unreadable ? UNREADABLE_NOTE : 'Pas encore de séries ni de classement publiés pour cette épreuve.'}</div>
       </>
     );
   // Un seul classement publié (tous âges) : classement par âge calculé d'après l'année de naissance
@@ -437,7 +427,21 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
     </div>
   );
 
-  if (groups.length) {
+  // Séries avec le temps réalisé de chacun dès qu'il est connu (classement, ou course de l'ESN dans l'app)
+  const heats = heatsWithTimes(sheet.heats, sheet.results, knownResult(tracked));
+  // Classement lu en partie seulement : un nageur de l'ESN classé n'y est pas, et il est bien plus court que les
+  // séries nagées jusqu'à la sienne ; ou feuille illisible. Les séries restent affichées, avec les temps connus.
+  const ranked = groups.reduce((n, g) => n + g.rows.length, 0);
+  const unreadable =
+    !!sheet.unreadable ||
+    tracked.some(({ swim, swimmer }) => {
+      if (swim.status !== 'OK' || swim.timeCs == null || groups.some((g) => g.rows.some((r) => isSwimmer(r, swimmer)))) return false;
+      const h = heats.find((x) => x.rows.some((r) => isSwimmer(r, swimmer)));
+      const before = h ? heats.filter((x) => x.heat <= h.heat).reduce((n, x) => n + x.rows.length, 0) : 0;
+      return before >= 4 && ranked > 0 && ranked < before * 0.6;
+    });
+
+  if (groups.length && !unreadable) {
     const f = sheetFigures(groups, recordOf);
     // Par âge calculé : les nageurs de l'ESN dans l'ordre du classement officiel, avec leur place parmi leur âge
     const esn: { row: SheetRow & Partial<OverallRow>; group: (typeof groups)[number] }[] = computed
@@ -538,16 +542,18 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
     );
   }
 
-  const entrants = sheet.heats.reduce((n, h) => n + h.rows.length, 0);
-  const esn = sheet.heats.flatMap((h) => h.rows.filter(mine).map((row) => ({ row, heat: h })));
+  const entrants = heats.reduce((n, h) => n + h.rows.length, 0);
+  const esn = heats.flatMap((h) => h.rows.filter(mine).map((row) => ({ row, heat: h })));
+  const swum = heats.some((h) => h.rows.some((r) => r.timeCs != null || r.status !== 'OK'));
   const figures: [number, string][] = [
-    [sheet.heats.length, sheet.heats.length > 1 ? 'séries' : 'série'],
+    [heats.length, heats.length > 1 ? 'séries' : 'série'],
     [entrants, relay ? (entrants > 1 ? 'équipes' : 'équipe') : entrants > 1 ? 'engagés' : 'engagé'],
     ...(esn.length ? [[esn.length, 'ESN'] as [number, string]] : []),
   ];
   return (
     <div className="ev-sheet">
-      <EventHead ev={ev} state={<span className="badge">Séries</span>} figures={figures} />
+      <EventHead ev={ev} state={unreadable ? <span className="badge good">Résultats</span> : <span className="badge">Séries</span>} figures={figures} />
+      {unreadable && <div className="section-foot">{UNREADABLE_NOTE}</div>}
       {esn.length > 0 && (
         <div className="heat-block ev-esn">
           <div className="heat-cat">L’ESN dans cette épreuve</div>
@@ -565,7 +571,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
           </div>
         </div>
       )}
-      {sheet.heats.map((h) => (
+      {heats.map((h) => (
         <div key={h.heat} className="heat-block">
           <div className="heat-cat">
             Série {h.heat}
@@ -579,7 +585,11 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
           </div>
         </div>
       ))}
-      {foot('À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.')}
+      {foot(
+        swum
+          ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si le nageur n’a pas encore nagé).'
+          : 'À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.',
+      )}
     </div>
   );
 }
