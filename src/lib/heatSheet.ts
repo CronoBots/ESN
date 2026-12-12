@@ -114,6 +114,27 @@ function titleOf(text: string): string | undefined {
   return undefined;
 }
 
+/** Tranche d'âge (« 11 - 12 ans », « 2014 - 2015 », « Benjamines », « Open »), pas une date ni un temps. */
+const AGE_GROUP =
+  /\bans\b|\b(?:19|20)\d{2}\s*(?:[-–/]|à|et)\s*(?:(?:19|20)\d{2}|avant|apr[èe]s|plus|moins)\b|\bopen\b|toutes\s+cat|tous\s+[âa]ges|absolu|benjamin|minime|pupille|poussin|cadet|junior|senior|master|jeunes/i;
+
+/**
+ * Tranche d'âge de l'épreuve écrite dans son titre : « Epreuve 21   Garçons, 400m Libre   13 - 14 ans » ou
+ * « Epreuve 27, Filles, 400m Libre, 13 ans ». C'est la catégorie officielle (son classement fait le podium)
+ * quand la feuille n'en imprime pas d'autre.
+ */
+export function eventAgeGroup(text: string): string | undefined {
+  for (const line of text.split('\n').slice(0, 25)) {
+    const c = cols(line);
+    const i = c.findIndex((x) => /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte)\s*,\s*\d/i.test(x));
+    if (i < 0) continue;
+    const inline = /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte)\s*,\s*[^,]+,\s*(.+)$/i.exec(c[i])?.[1];
+    const g = (inline ?? c[i + 1] ?? '').trim();
+    return g && AGE_GROUP.test(g) && !/\d[.:]\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(g) ? g : undefined;
+  }
+  return undefined;
+}
+
 /** Liste des séries : toutes les séries de l'épreuve, ligne par ligne. */
 export function parseStartSheet(text: string): EventSheet {
   const header = parseSheetHeader([text]);
@@ -374,6 +395,11 @@ export function parseResultSheet(text: string): EventSheet {
     reasonOpen = false;
   }
   const results = groups.filter((g) => g.rows.length);
+  // Un seul classement, sans catégorie imprimée : celle du titre de l'épreuve (« 11 - 12 ans »), s'il y en a une
+  if (results.length === 1 && !results[0].category) {
+    const age = eventAgeGroup(text);
+    if (age) results[0] = { ...results[0], category: age };
+  }
   // Moins de 6 lignes lues sur 10 (mise en page inconnue) : classement illisible plutôt que partiel
   const expected = relay ? 0 : resultLines(text);
   const read = results.reduce((n, g) => n + g.rows.filter((r) => r.timeCs != null || r.swumCs != null).length, 0);
@@ -667,16 +693,23 @@ export function eventInProgress<E extends { no: number; date?: string; session?:
 }
 
 /** Ligne du classement général : la catégorie d'origine et la place toutes catégories confondues. */
+/** Classement sans tranche d'âge : fichier officiel sans catégories (« Tous âges »), « Open », « Toutes catégories ». */
+const OPEN = /tous\s+[âa]ges|toutes\s+cat|\bopen\b|absolu/i;
+
 /**
- * Classement par âge, calculé quand l'organisateur ne publie qu'un classement (« Tous âges ») : nageurs nés la
- * même année, places au temps (ex æquo à la même place), puis disqualifiés, forfaits et abandons ; les plus
- * jeunes d'abord. Âge : année de la course − année de naissance. Places non officielles (pas de médailles).
- * Vide s'il n'y a qu'une année de naissance (ou des équipes de relais).
+ * Classement par année de naissance, calculé quand l'organisateur ne publie qu'un classement tous âges :
+ * nageurs nés la même année, places au temps (ex æquo à la même place), puis disqualifiés, forfaits et
+ * abandons ; les plus jeunes d'abord. Âge : année de la course − année de naissance. Places non officielles :
+ * le podium reste celui du classement officiel.
+ * Vide quand le classement est celui d'une catégorie officielle (`category` : « 11 - 12 ans », « Benjamines » :
+ * nés en 2014 et en 2015 se disputent le même podium), quand la tranche d'âge n'est pas connue et qu'il ne mêle
+ * que deux années (sans doute une catégorie de deux ans), s'il n'y a qu'une année ou des équipes de relais.
  */
-export function ageRanking(rows: SheetRow[], year: number): EventSheet['results'] {
+export function ageRanking(rows: SheetRow[], year: number, category?: string): EventSheet['results'] {
+  if (category && !OPEN.test(category)) return [];
   const born = (r: SheetRow) => (r.yy ? (Number(r.yy) < 40 ? 2000 : 1900) + Number(r.yy) : undefined);
   const years = [...new Set(rows.map(born))].sort((a, b) => (b ?? -1) - (a ?? -1));
-  if (years.length < 2) return [];
+  if (years.filter(Boolean).length < (category ? 2 : 3)) return [];
   return years.map((y) => {
     const inYear = rows.filter((r) => born(r) === y);
     const timed = inYear.filter((r) => r.status === 'OK' && r.timeCs != null).sort((a, b) => a.timeCs! - b.timeCs!);

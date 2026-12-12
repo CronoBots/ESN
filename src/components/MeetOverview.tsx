@@ -14,7 +14,7 @@ import { formatTime } from '../lib/time';
 import { capitalize, placeLabel } from '../lib/text';
 import { overlay, Section, Segmented, SheetLayout } from './ui';
 import { Icon } from './Icon';
-import { AGE_NOTE, fullYear, isSwimmer, overallSub, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
+import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
 import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
 
 /*
@@ -351,8 +351,9 @@ function SheetSkeleton() {
 function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: MeetEvent; live: boolean; settled: boolean; close: () => void }) {
   const data = useData();
   const [state, setState] = useState<{ sheet: EventSheet | null; at: number } | undefined>(undefined);
-  // Classement officiel par catégorie d'âge d'abord, comme la feuille de résultats
-  const [view, setView] = useState<'overall' | 'category'>('category');
+  // Classement officiel par catégorie d'âge d'abord, comme la feuille de résultats (classement par année
+  // calculé : le classement officiel d'abord)
+  const [viewChoice, setView] = useState<'overall' | 'category' | null>(null);
   useEffect(() => {
     let alive = true;
     const load = () =>
@@ -402,8 +403,10 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
       </>
     );
   // Un seul classement publié (tous âges) : classement par âge calculé d'après l'année de naissance
-  const byAge = sheet.results.length === 1 ? ageRanking(sheet.results[0].rows, Number((sheet.header.date ?? meet.startDate).slice(0, 4))) : [];
+  const byAge =
+    sheet.results.length === 1 ? ageRanking(sheet.results[0].rows, Number((sheet.header.date ?? meet.startDate).slice(0, 4)), sheet.results[0].category) : [];
   const computed = byAge.length > 1;
+  const view = viewChoice ?? (computed ? 'overall' : 'category');
   const groups = computed ? byAge : sheet.results;
   const overall = overallRanking(groups);
   const mine = (r: SheetRow) => isEsn(r.club);
@@ -444,6 +447,8 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
   if (groups.length && !unreadable) {
     const f = sheetFigures(groups, recordOf);
     // Par âge calculé : les nageurs de l'ESN dans l'ordre du classement officiel, avec leur place parmi leur âge
+    // Écart au podium : toujours sur le classement officiel
+    const officialRows = computed ? overall.map((r) => ({ ...r, place: r.overall })) : [];
     const esn: { row: SheetRow & Partial<OverallRow>; group: (typeof groups)[number] }[] = computed
       ? overall.filter(mine).map((row) => ({ row, group: byAge.find((g) => g.category === row.category)! }))
       : groups.flatMap((g) => g.rows.filter(mine).map((row) => ({ row, group: g })));
@@ -451,7 +456,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
       [f.ranked, relay ? (f.ranked > 1 ? 'équipes' : 'équipe') : f.ranked > 1 ? 'classés' : 'classé'],
       ...(relay ? [] : [[f.pb, 'PB'] as [number, string]]),
       [f.dsq, 'disq.'],
-      ...(esn.length ? [[esn.length, 'ESN'] as [number, string]] : groups.length > 1 ? [[groups.length, computed ? 'âges' : 'catégories'] as [number, string]] : []),
+      ...(esn.length ? [[esn.length, 'ESN'] as [number, string]] : groups.length > 1 ? [[groups.length, computed ? 'années' : 'catégories'] as [number, string]] : []),
     ];
     return (
       <div className="ev-sheet">
@@ -468,8 +473,9 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                   lead={(computed ? row.overall : row.place) ?? '–'}
                   sub={[
                     relay ? null : fullYear(row.yy),
-                    groups.length > 1 ? (computed && row.place ? `${placeLabel(row.place)} des ${group.category}` : group.category) : null,
-                    podiumGap(group.rows, row),
+                    computed ? null : groups.length > 1 ? group.category : null,
+                    computed ? podiumGap(officialRows, { ...row, place: row.overall }) : podiumGap(group.rows, row),
+                    computed && row.place ? `${placeLabel(row.place)} de son année (calcul, non officiel)` : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -488,17 +494,24 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
               value={view}
               onChange={setView}
               ariaLabel="Classement affiché"
-              options={[
-                { id: 'category', label: `${computed ? 'Par âge' : 'Par catégorie'} (${groups.length})` },
-                { id: 'overall', label: computed ? 'Tous âges' : 'Toutes catégories' },
-              ]}
+              options={
+                computed
+                  ? [
+                      { id: 'overall', label: 'Officiel' },
+                      { id: 'category', label: `Par année (${groups.length})` },
+                    ]
+                  : [
+                      { id: 'category', label: `Par catégorie (${groups.length})` },
+                      { id: 'overall', label: 'Toutes catégories' },
+                    ]
+              }
             />
           </div>
         )}
         {view === 'overall' || groups.length === 1 ? (
           <div className="heat-block">
             <div className="heat-cat">
-              {groups.length > 1 ? (computed ? 'Tous âges, au temps (classement officiel)' : 'Toutes catégories, au temps') : (groups[0].category ?? 'Classement')}
+              {groups.length > 1 ? (computed ? 'Classement officiel, tous âges' : 'Toutes catégories, au temps') : (groups[0].category ?? 'Classement')}
               <span className="heat-cat-n">{overall.length}</span>
             </div>
             <div className="list">
@@ -508,7 +521,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                   row={r}
                   mine={mine(r)}
                   lead={r.overall ?? '–'}
-                  sub={overallSub(r, medals && !computed, groups.length > 1)}
+                  sub={computed ? rowSub(r) : overallSub(r, medals, groups.length > 1)}
                   medals={medals}
                   rank={r.overall}
                   recordCs={recordOf(r)}
@@ -521,8 +534,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
           groups.map((g, gi) => (
             <div key={gi} className="heat-block">
               <div className="heat-cat">
-                {g.category ?? 'Classement'}
-                {g.born ? ` (${g.born})` : ''}
+                {bornTitle(g)}
                 <span className="heat-cat-n">{g.rows.length}</span>
               </div>
               <div className="list">

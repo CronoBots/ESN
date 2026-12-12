@@ -23,7 +23,7 @@ describe('liste résultats à colonnes anglaises', () => {
     ].join('\n');
     expect(rows(t)).toEqual([
       [
-        undefined,
+        '10 ans', // catégorie du titre de l’épreuve
         [
           [1, 'FICTIF, Hugo', '16', 'CLUBA', 7804, 9941, 308],
           [2, 'EXEMPLE, Léa', '16', 'CLUBB', 8010, undefined, 290],
@@ -104,7 +104,7 @@ describe('liste résultats à colonnes anglaises', () => {
     ].join('\n');
     expect(rows(t)).toEqual([
       [
-        undefined,
+        '13 - 14 ans',
         [
           [1, 'CLUBA 1', undefined, 'CLUBA', 29319, 28719, 424],
           [2, 'CLUBB', undefined, 'CLUBB', 29700, 29578, 408],
