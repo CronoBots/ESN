@@ -81,6 +81,33 @@ export function DeskColumns<T>({
 }
 
 /**
+ * Deux groupes de blocs côte à côte sur grand écran (`side` : le second dans une colonne étroite à droite).
+ * Hors grand écran : le premier groupe puis le second, exactement comme avant.
+ */
+export function DeskPair({ left, right, side }: { left: ReactNode; right: ReactNode; side?: boolean }) {
+  const wide = useWide();
+  if (!wide) {
+    return (
+      <>
+        {left}
+        {right}
+      </>
+    );
+  }
+  return side ? (
+    <div className="desk-split">
+      <div className="desk-main">{left}</div>
+      <aside className="desk-side">{right}</aside>
+    </div>
+  ) : (
+    <div className="desk-cols">
+      <div className="desk-col">{left}</div>
+      <div className="desk-col">{right}</div>
+    </div>
+  );
+}
+
+/**
  * Deux colonnes équilibrées : chaque élément va dans la colonne la moins remplie (à égalité, celle de gauche).
  * Chaque colonne garde l'ordre d'origine ; `index` est la position dans la liste de départ.
  */

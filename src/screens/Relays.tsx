@@ -7,6 +7,7 @@ import { courseLabel, STROKE_BY_ID } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { relayTeams, type RelayCandidate, type RelayGender, type RelayKind } from '../lib/relays';
 import type { Stroke, Swimmer } from '../store/types';
+import { DeskColumns, useWide } from '../components/Desk';
 
 /*
  * Relais d'une compétition, pour l'entraîneur : les meilleures équipes de l'ESN (A, puis B) d'après les
@@ -19,6 +20,7 @@ const AGES = [0, 10, 12, 14, 16] as const;
 export function Relays({ id }: { id: string }) {
   const data = useData();
   const meet = data.meets.find((m) => m.id === id);
+  const wide = useWide();
   const [kind, setKind] = useState<RelayKind>('FREE');
   const [gender, setGender] = useState<RelayGender>('F');
   const [maxAge, setMaxAge] = useState<number>(0);
@@ -59,8 +61,8 @@ export function Relays({ id }: { id: string }) {
 
   return (
     <>
-      <NavBar title="Relais" subtitle={meet.name} back={`/meet/${meet.id}/bassin`} large={false} />
-      <main className="page relays">
+      <NavBar title="Relais" subtitle={meet.name} back={`/meet/${meet.id}/bassin`} large={false} wide={wide} />
+      <main className={`page relays${wide ? ' wide' : ''}`}>
         <Segmented
           value={kind}
           onChange={setKind}
@@ -108,31 +110,36 @@ export function Relays({ id }: { id: string }) {
             />
           </div>
         ) : (
-          teams.map((t, i) => (
-            <Section key={i} title={`Équipe ${String.fromCharCode(65 + i)}`} action={<span className="relay-total tnum">{formatTime(t.totalCs)}</span>}>
-              <div className="list">
-                {t.legs.map((l, j) => {
-                  const w = byId.get(l.swimmerId);
-                  return (
-                    <button key={l.swimmerId} className="row" onClick={() => navigate(`/swimmer/${l.swimmerId}`)}>
-                      <span className="relay-leg tnum">{j + 1}</span>
-                      <StrokeTag stroke={l.stroke} distance={50} size={34} />
-                      <div className="row-body">
-                        <div className="row-title">{w ? `${w.firstName} ${w.lastName}` : 'Nageur ESN'}</div>
-                        <div className="row-sub">
-                          {STROKE_BY_ID[l.stroke].label}
-                          {w?.birthYear ? ` · ${year - w.birthYear} ans` : ''}
+          // Ordinateur : équipes côte à côte (A et B, puis C et D…)
+          <DeskColumns
+            items={teams}
+            weight={() => 1}
+            render={(t, i) => (
+              <Section key={i} title={`Équipe ${String.fromCharCode(65 + i)}`} action={<span className="relay-total tnum">{formatTime(t.totalCs)}</span>}>
+                <div className="list">
+                  {t.legs.map((l, j) => {
+                    const w = byId.get(l.swimmerId);
+                    return (
+                      <button key={l.swimmerId} className="row" onClick={() => navigate(`/swimmer/${l.swimmerId}`)}>
+                        <span className="relay-leg tnum">{j + 1}</span>
+                        <StrokeTag stroke={l.stroke} distance={50} size={34} />
+                        <div className="row-body">
+                          <div className="row-title">{w ? `${w.firstName} ${w.lastName}` : 'Nageur ESN'}</div>
+                          <div className="row-sub">
+                            {STROKE_BY_ID[l.stroke].label}
+                            {w?.birthYear ? ` · ${year - w.birthYear} ans` : ''}
+                          </div>
                         </div>
-                      </div>
-                      <span className="tnum" style={{ fontWeight: 600 }}>
-                        {formatTime(l.timeCs)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Section>
-          ))
+                        <span className="tnum" style={{ fontWeight: 600 }}>
+                          {formatTime(l.timeCs)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Section>
+            )}
+          />
         )}
 
         <div className="section-foot" style={{ marginTop: 16 }}>

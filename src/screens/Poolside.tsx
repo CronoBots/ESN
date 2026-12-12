@@ -14,6 +14,7 @@ import { countsForRecords } from '../lib/stats';
 import { byEvent, isSwum, poolsidePlan, type PoolItem, type PoolState } from '../lib/poolside';
 import { poolsideText } from '../lib/poolsideText';
 import type { Swim, Swimmer } from '../store/types';
+import { useWide } from '../components/Desk';
 
 /*
  * Bord de bassin : l'ordre de passage des nageurs de l'ESN, pour l'entraîneur un jour de compétition.
@@ -135,6 +136,7 @@ const SECTIONS: { state: PoolState; title: string }[] = [
 export function Poolside({ id }: { id: string }) {
   const data = useData();
   const pbFlags = usePbFlags();
+  const wide = useWide();
   const meet = data.meets.find((m) => m.id === id);
   const now = useClock();
   const today = todayISO();
@@ -367,6 +369,7 @@ export function Poolside({ id }: { id: string }) {
         subtitle={meet.name}
         back={`/meet/${meet.id}`}
         large={false}
+        wide={wide}
         right={
           plan.items.length > 0 ? (
             <button className="icon-btn" onClick={share} aria-label="Partager le programme du jour">
@@ -375,7 +378,7 @@ export function Poolside({ id }: { id: string }) {
           ) : undefined
         }
       />
-      <main className="page poolside">
+      <main className={`page poolside${wide ? ' wide' : ''}`}>
         {days.length > 1 && (
           <Segmented
             value={day}

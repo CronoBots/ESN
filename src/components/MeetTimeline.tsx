@@ -37,7 +37,8 @@ export function useTimeline(swimmer: Swimmer | undefined): TimelineEntry[] {
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-function trendLabel(t: number) {
+/** « ▲ +30 pts » : meilleure performance comparée à la compétition précédente. */
+export function trendLabel(t: number) {
   return `${t > 0 ? '▲ +' : t < 0 ? '▼ −' : '= '}${Math.abs(t)} pts`;
 }
 

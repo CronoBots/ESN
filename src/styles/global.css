@@ -1563,6 +1563,11 @@ a.row:active {
   color: var(--lvl-trident);
 }
 
+/* Ordinateur : les deux bassins côte à côte, chacun avec son titre */
+.lv-pool-title {
+  margin: 24px 4px 0;
+}
+
 .lv-note {
   margin: 12px 4px 0;
   color: var(--text-2);
@@ -3448,6 +3453,38 @@ textarea.textinput {
   padding: 8px 0;
   font-weight: 500;
   overflow-wrap: break-word;
+}
+
+/* Compétition en cours : records perso et progression de la compétition, sous son nom */
+.agenda-badges {
+  margin: -4px 16px 8px;
+}
+
+/* Course nagée : record perso et gain, place, points, sur une ligne sous l'épreuve et son temps */
+.agenda-sub {
+  display: block;
+  grid-column: 3 / -1;
+  margin-top: -6px;
+  padding-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.agenda-pb {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+
+.agenda-sub .badge {
+  vertical-align: middle;
+}
+
+.agenda-sub .pb-pct {
+  display: inline;
 }
 
 .agenda-row.agenda-more {
@@ -6194,6 +6231,14 @@ button.pcard-tr:active {
   margin-top: 10px;
 }
 
+/* Colonne de droite sans contenu (cadre absent pour ce nageur) : la gauche prend toute la largeur */
+.desk-cols:has(> .desk-col:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk-cols > .desk-col:empty {
+  display: none;
+}
+
 /* Contenu principal au centre, encadrés à droite (onglet Club) */
 .desk-split {
   display: grid;
@@ -6237,6 +6282,19 @@ button.pcard-tr:active {
   }
   .list.desk-rows > .row:nth-child(2)::before {
     display: none;
+  }
+  /* Bord de bassin : épreuves deux par deux, dans l'ordre du programme (gauche puis droite, ligne par ligne) */
+  .page.wide .pool-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    background: var(--bg);
+  }
+  .page.wide .pool-list > .pool-event {
+    background: var(--card);
+  }
+  .page.wide .pool-list > .pool-event + .pool-event {
+    border-top: 0;
   }
   /* Cartes d'épreuves (Progression) : quatre par ligne */
   .tiles.desk-more {

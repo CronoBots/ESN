@@ -1,15 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
-import { Avatar, Empty, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
+import { Avatar, Empty, PbDelta, PlaceLabel, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
 import { Icon, type IconName } from './Icon';
 import { CLUB } from '../club';
-import { TimelineMeetCard, useTimeline } from './MeetTimeline';
+import { TimelineMeetCard, trendLabel, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
-import { achievements, chronoCompare, swimmerSummary } from '../lib/stats';
+import { achievements, chronoCompare, pointsFor, swimmerSummary } from '../lib/stats';
 import { todayISO, formatDate, formatShortWeekday, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
-import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
-import { formatTime } from '../lib/time';
+import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT, STROKE_BY_ID } from '../lib/events';
+import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankLabel } from '../lib/rankings';
 import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
@@ -84,7 +84,10 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     return { meet, names, groups: ev && cal ? groupsLabel(ev.groups, cal.groupNames) : '' };
   }, [upcoming, swimmer.former, data.meets, data.swims, data.swimmers, clubNext, cal, today]);
   const timeline = useTimeline(swimmer);
-  const lastMeet = [...timeline].reverse().find((e) => e.startDate <= today);
+  // Compétition en cours : ses résultats (records perso, progression) s'affichent dans son cadre, au-dessus ;
+  // « Dernière compétition » montre alors la précédente, au lieu de répéter la même
+  const currentEntry = upcoming && upcoming.startDate <= today ? timeline.find((e) => e.meet?.id === upcoming.id) : undefined;
+  const lastMeet = [...timeline].reverse().find((e) => e.startDate <= today && e !== currentEntry);
   const syncing = useSyncStatus() != null;
 
   const trophies = useMemo(() => achievements(mine, swimmer, data.meets, pbFlags), [mine, swimmer, data.meets, pbFlags]);
@@ -530,19 +533,74 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                     </span>
                   </div>
                 </div>
+                {currentEntry && (currentEntry.pbs > 0 || currentEntry.trend != null) && (
+                  <span className="tl-badges agenda-badges">
+                    {currentEntry.pbs > 0 && (
+                      <span className="badge pb">
+                        {currentEntry.pbs} record{currentEntry.pbs > 1 ? 's' : ''} perso
+                      </span>
+                    )}
+                    {currentEntry.trend != null && (
+                      <span className={`badge ${currentEntry.trend > 0 ? 'good' : ''}`} title="Meilleure performance comparée à la compétition précédente">
+                        {trendLabel(currentEntry.trend)}
+                      </span>
+                    )}
+                  </span>
+                )}
                 {upcomingEntries.length > 0 && (
                   <span className={`agenda${multiDay ? ' multi' : ''}`}>
-                    {upcomingEntries.map((s) => (
-                      <span key={s.id} className="agenda-row">
-                        <span className="agenda-time">
-                          {multiDay && s.date ? `${formatShortWeekday(s.date)} ` : ''}
-                          {s.startTime ?? ''}
+                    {upcomingEntries.map((s) => {
+                      // Course nagée : record perso et gain, place, points (comme dans « Toutes les courses »)
+                      const swum = s.timeCs != null || s.status !== 'OK';
+                      const pb = pbFlags.get(s.id);
+                      const pts = swum ? pointsFor(s, swimmer) : null;
+                      const sub = swum
+                        ? [
+                            s.status !== 'OK' ? (
+                              <span key="st" className="badge bad">
+                                {STATUS_SHORT[s.status]}
+                              </span>
+                            ) : pb?.isPB ? (
+                              <span key="pb" className="agenda-pb">
+                                <span className="badge pb">PB</span>
+                                <PbDelta deltaCs={pb.deltaCs!} timeCs={s.timeCs} />
+                              </span>
+                            ) : pb?.isFirst ? (
+                              <span key="first" className="badge first">
+                                1er temps
+                              </span>
+                            ) : pb?.deltaCs != null ? (
+                              <span key="d" className="tnum" title="Écart avec son record personnel">
+                                {formatDelta(pb.deltaCs)}
+                              </span>
+                            ) : null,
+                            s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
+                            s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null,
+                            pts != null ? `${pts} pts` : null,
+                          ].filter(Boolean)
+                        : [];
+                      return (
+                        <span key={s.id} className="agenda-row">
+                          <span className="agenda-time">
+                            {multiDay && s.date ? `${formatShortWeekday(s.date)} ` : ''}
+                            {s.startTime ?? ''}
+                          </span>
+                          <span className="stroke-dot" style={{ background: `var(${STROKE_BY_ID[s.stroke].colorVar})` }} />
+                          <span className="agenda-name">{eventLabel(s.distance, s.stroke)}</span>
+                          {s.timeCs != null && (s.status === 'OK' || s.timeCs > 0) && <b className="tnum">{formatTime(s.timeCs)}</b>}
+                          {sub.length > 0 && (
+                            <span className="agenda-sub">
+                              {sub.map((x, i) => (
+                                <Fragment key={i}>
+                                  {i > 0 && ' · '}
+                                  {x}
+                                </Fragment>
+                              ))}
+                            </span>
+                          )}
                         </span>
-                        <span className="stroke-dot" style={{ background: `var(${STROKE_BY_ID[s.stroke].colorVar})` }} />
-                        <span className="agenda-name">{eventLabel(s.distance, s.stroke)}</span>
-                        {s.timeCs != null && <b className="tnum">{formatTime(s.timeCs)}</b>}
-                      </span>
-                    ))}
+                      );
+                    })}
                   </span>
                 )}
               </button>
