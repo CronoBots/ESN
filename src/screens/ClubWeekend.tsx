@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { compareFr } from '../lib/text';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section, StrokeTag } from '../components/ui';
@@ -9,7 +10,7 @@ import { lastClubWeekend, type ClubWeekend } from '../lib/clubWeekend';
 import { addDays, formatRange, todayISO } from '../lib/dates';
 import { courseLabel, eventLabel } from '../lib/events';
 import { chronoCompare } from '../lib/stats';
-import { formatTime } from '../lib/time';
+import { formatTime, formatNumber } from '../lib/time';
 import type { Swim, Swimmer } from '../store/types';
 
 /** Dernier week-end de compétition des nageurs du club (null s'il n'y en a pas). */
@@ -115,7 +116,7 @@ export function ClubWeekendCard() {
                   </span>
                   <span className="weekend-gain">
                     <span className="good tnum weekend-delta">−{formatTime(deltaCs)}</span>
-                    <span className="muted small tnum">{pct.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %</span>
+                    <span className="muted small tnum">{formatNumber(pct, 1)} %</span>
                   </span>
                 </span>
               ))}
@@ -145,7 +146,7 @@ export function ClubWeekendScreen() {
     return [...groups.entries()]
       .map(([id, swims]) => ({ swimmer: swimmers.get(id)!, swims: swims.sort(chronoCompare) }))
       .filter((g): g is { swimmer: Swimmer; swims: Swim[] } => !!g.swimmer)
-      .sort((a, b) => `${a.swimmer.lastName} ${a.swimmer.firstName}`.localeCompare(`${b.swimmer.lastName} ${b.swimmer.firstName}`, 'fr'));
+      .sort((a, b) => compareFr(`${a.swimmer.lastName} ${a.swimmer.firstName}`, `${b.swimmer.lastName} ${b.swimmer.firstName}`));
   }, [w, data.swimmers]);
 
   if (!w) {

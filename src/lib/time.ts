@@ -30,11 +30,24 @@ export function formatDelta(cs: number): string {
  * Progression en pour cent : « −3,0 % » (temps gagné), « +1,2 % ». Rapportée au temps réalisé, comme
  * SplashMe (1:24.62 → 1:22.17 : −2.45, soit −3,0 %), pour que les parents lisent le même chiffre.
  */
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Nombre écrit à la belge (« 1,5 », « 1 234 ») : le format est créé une seule fois par réglage (en créer un à
+ * chaque appel, comme `toLocaleString` avec des options, coûte cher dans les longues listes).
+ */
+export function formatNumber(n: number, maxDigits = 0, minDigits = 0): string {
+  const key = `${maxDigits}|${minDigits}`;
+  let f = numberFormats.get(key);
+  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat('fr-BE', { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits })));
+  return f.format(n);
+}
+
 export function formatDeltaPct(deltaCs: number, timeCs: number): string {
   if (!(timeCs > 0)) return '';
   const pct = (deltaCs / timeCs) * 100;
   const sign = pct < 0 ? '−' : pct > 0 ? '+' : '±';
-  return `${sign}${Math.abs(pct).toLocaleString('fr-BE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0%`;
+  return `${sign}${formatNumber(Math.abs(pct), 1, 1)}\u00a0%`;
 }
 
 /**

@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useData } from './store';
 import { computePbFlags, personalBests } from '../lib/stats';
 import type { AppData, Swim, Swimmer } from './types';
+import { memoLast } from '../lib/memo';
+import { compareFr } from '../lib/text';
 
 let cache: { swims: AppData['swims']; include: boolean; flags: ReturnType<typeof computePbFlags> } | null = null;
 
@@ -33,13 +35,19 @@ export function usePbFlags() {
   return cache.flags;
 }
 
-export function sortSwimmers(list: Swimmer[]): Swimmer[] {
-  return [...list].sort((a, b) => {
-    if (a.relation !== b.relation) return a.relation === 'child' ? -1 : 1;
-    if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
-    return `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'fr');
-  });
-}
+/**
+ * Nageurs dans l'ordre de l'application : mes enfants, mes favoris, puis par prénom. Tri gardé tant que la
+ * liste ne change pas (liste à ne pas modifier).
+ */
+export const sortSwimmers = memoLast(
+  (list: Swimmer[]): Swimmer[] =>
+    [...list].sort((a, b) => {
+      if (a.relation !== b.relation) return a.relation === 'child' ? -1 : 1;
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+      return compareFr(`${a.firstName} ${a.lastName}`, `${b.firstName} ${b.lastName}`);
+    }),
+  4,
+);
 
 /** Vrai quand la liste des membres du club est dans l'application. */
 export const hasClubMembers = (list: Swimmer[]) => list.some((s) => s.member);
