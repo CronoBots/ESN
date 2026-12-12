@@ -114,7 +114,9 @@ describe('récap de l’ESN à une compétition', () => {
     expect(t).toContain('• Hugo BERNARD : forfait');
     expect(t).toContain('1 record perso (1 nageur)');
     expect(t).toContain('🏅 Podiums et finales');
-    expect(t).toContain('• Emma DUPONT : 🥈 100 m Libre 1:10.00 · finales : 6e 50 m Dos');
+    // Médaille avec record perso battu : le temps gagné
+    expect(t).toContain('• Emma DUPONT : 🥈 100 m Libre 1:10.00 (PB −2.00) · finales : 6e 50 m Dos');
+    expect([...r.gains]).toEqual([[s1.id, 200]]);
     expect(t).toContain('(tous âges)');
     expect(t).toContain('• Emma DUPONT : 3 courses, 1 PB (−2.00), meilleure place 2e (100 m Libre)');
     expect(t).toContain('https://exemple.test/');

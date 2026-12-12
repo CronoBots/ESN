@@ -5125,6 +5125,20 @@ button.meet-nav-btn:active {
   text-align: center;
 }
 
+/* Record perso et temps gagné sous l'épreuve d'une médaille */
+.recap-medal-pb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.recap-medal-pb .pb-pct {
+  display: inline;
+}
+
 .recap-record {
   color: #b8860b;
   font-weight: 600;
