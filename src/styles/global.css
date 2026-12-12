@@ -517,7 +517,8 @@ html.pwa .large-brand {
 
 .ptr.holding {
   opacity: 1;
-  transform: translate(-50%, 16px);
+  /* sous la barre du haut (titre de la page, bouton retour) */
+  transform: translate(-50%, 54px);
 }
 
 .icon-btn {

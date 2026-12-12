@@ -101,6 +101,9 @@ async function refreshData(updated: boolean): Promise<void> {
 
 let running: Promise<void> | null = null;
 
+/** Au-delà, le bouton est libéré (réseau très lent) : la relecture se termine en arrière-plan. */
+export const REFRESH_LIMIT_MS = 45000;
+
 async function doRefresh(updated: boolean): Promise<void> {
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -118,8 +121,16 @@ async function doRefresh(updated: boolean): Promise<void> {
 export function refreshApp(opts: { updated?: boolean } = {}): Promise<void> {
   if (running) return running;
   setBusy(true);
-  // Libérée une fois terminée (même terminée aussitôt : hors connexion)
-  const p: Promise<void> = doRefresh(!!opts.updated).finally(() => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((done) => {
+    timer = setTimeout(() => {
+      overlay.toast('Réseau lent : l’actualisation continue en arrière-plan, les nouveautés s’afficheront toutes seules', '⏳');
+      done();
+    }, REFRESH_LIMIT_MS);
+  });
+  // Libérée une fois terminée (même terminée aussitôt : hors connexion), ou au bout du temps maximum
+  const p: Promise<void> = Promise.race([doRefresh(!!opts.updated), slow]).finally(() => {
+    clearTimeout(timer);
     if (running === p) running = null;
     setBusy(false);
   });
@@ -150,6 +161,14 @@ export function RefreshButton() {
   );
 }
 
+/** Bouton « Actualiser » à l'écran (haut des onglets) : c'est lui qui tourne pendant l'actualisation. */
+function refreshButtonShown(): boolean {
+  return [...document.querySelectorAll('.refresh-btn')].some((b) => {
+    const r = b.getBoundingClientRect();
+    return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+  });
+}
+
 /** Distance à tirer (après amortissement) pour actualiser, et au plus. */
 const THRESHOLD = 64;
 const MAX = 96;
@@ -157,6 +176,8 @@ const MAX = 96;
 /**
  * Geste « tirer vers le bas » (écran tactile) : depuis le haut de la page, tirer l'écran fait descendre une
  * pastille ; relâchée assez bas, elle actualise l'application. Pas dans une fenêtre ouverte ni dans un champ.
+ * En haut d'un onglet, la pastille remonte et le bouton « Actualiser » tourne (pas deux icônes) ; sur les
+ * autres pages, elle reste sous la barre du haut le temps de l'actualisation.
  */
 export function PullToRefresh() {
   const ref = useRef<HTMLDivElement>(null);
@@ -222,7 +243,12 @@ export function PullToRefresh() {
         hide();
         return;
       }
-      // Pastille gardée en place, qui tourne, le temps de l'actualisation
+      if (refreshButtonShown()) {
+        hide();
+        void refreshApp();
+        return;
+      }
+      // Pas de bouton à l'écran : pastille gardée en place, qui tourne, le temps de l'actualisation
       el.style.transition = '';
       el.style.transform = '';
       el.style.opacity = '';

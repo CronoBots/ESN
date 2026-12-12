@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * club et le calendrier, prévient les écrans ouverts et dit ce qui a changé. Modules du réseau simulés.
  */
 
-const calls = vi.hoisted(() => ({ sync: 0, roster: 0, calendar: 0, forget: 0, toasts: [] as [string, string][], celebrate: 0, result: null as unknown }));
+const calls = vi.hoisted(() => ({ sync: 0, roster: 0, calendar: 0, forget: 0, toasts: [] as [string, string][], celebrate: 0, result: null as unknown, hang: false }));
 
 vi.mock('../src/lib/liveResults', () => ({
   syncLive: vi.fn(async (opts: { force?: boolean }) => {
     calls.sync++;
     if (!opts.force) throw new Error('force attendu');
+    if (calls.hang) await new Promise(() => {});
     if (calls.result instanceof Error) throw calls.result;
     return calls.result;
   }),
@@ -31,12 +32,13 @@ vi.mock('../src/components/ui', () => ({
 const empty = { added: 0, entries: 0, entrySwimmers: [], newMembers: [], pbs: 0, swimmers: [] };
 
 beforeEach(() => {
-  Object.assign(calls, { sync: 0, roster: 0, calendar: 0, forget: 0, toasts: [], celebrate: 0, result: empty });
+  Object.assign(calls, { sync: 0, roster: 0, calendar: 0, forget: 0, toasts: [], celebrate: 0, result: empty, hang: false });
   vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('window', new EventTarget());
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('actualiser l’application', () => {
@@ -83,5 +85,22 @@ describe('actualiser l’application', () => {
     await refreshApp({ updated: true });
     expect(calls.sync).toBe(1);
     expect(calls.toasts[0]).toEqual([expect.stringMatching(/^Application mise à jour · Tout est à jour/), '✨']);
+  });
+
+  it('réseau très lent : le bouton est libéré au bout du temps maximum, avec un message', async () => {
+    vi.useFakeTimers();
+    calls.hang = true;
+    const { refreshApp, REFRESH_LIMIT_MS } = await import('../src/components/Refresh');
+    let over = false;
+    void refreshApp().then(() => (over = true));
+    await vi.advanceTimersByTimeAsync(REFRESH_LIMIT_MS - 1000);
+    expect(over).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(over).toBe(true);
+    expect(calls.toasts).toEqual([[expect.stringMatching(/^Réseau lent : l’actualisation continue en arrière-plan/), '⏳']]);
+    // Nouvelle actualisation possible ensuite
+    calls.hang = false;
+    await refreshApp();
+    expect(calls.sync).toBe(2);
   });
 });
