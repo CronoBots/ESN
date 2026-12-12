@@ -46,6 +46,7 @@ describe('feuille de résultats illisible', () => {
   it('sigles de club écrits comme un mot : en majuscules', () => {
     expect(clubCase('Esn')).toBe('ESN');
     expect(clubCase('Flipper club natation')).toBe('Flipper club natation');
+    expect([clubCase('Cnspa'), clubCase('Mosan'), clubCase('Helios'), clubCase('Aquabla')]).toEqual(['CNSPA', 'Mosan', 'Helios', 'Aquabla']);
     expect(parseStartSheet(start).heats[0].rows.map((r) => r.club)).toEqual(['ESN', 'Clubb', 'ENW']);
   });
 

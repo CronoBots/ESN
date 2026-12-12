@@ -86,8 +86,12 @@ const cols = (line: string) =>
     .map((c) => c.trim())
     .filter(Boolean);
 
-/** Sigle de club écrit comme un mot par l'organisateur (« Esn », « Enw ») : en majuscules. */
-export const clubCase = (club: string | undefined) => (club && /^\p{Lu}\p{Ll}{1,3}$/u.test(club) ? club.toUpperCase() : club);
+/**
+ * Sigle de club écrit comme un mot par l'organisateur (« Esn », « Enw », « Cnspa ») : en majuscules. Jusqu'à
+ * 4 lettres, ou 5-6 lettres imprononçables (3 consonnes de suite) ; « Mosan », « Helios » restent tels quels.
+ */
+export const clubCase = (club: string | undefined) =>
+  club && (/^\p{Lu}\p{Ll}{1,3}$/u.test(club) || (/^\p{Lu}\p{Ll}{4,5}$/u.test(club) && /[^aeiouyàâéèêëîïôûü]{3}/i.test(club))) ? club.toUpperCase() : club;
 
 /**
  * Lignes de nageur classé dans le texte d'une feuille de résultats (« NOM, Prénom » et un temps) : pour
@@ -244,6 +248,11 @@ export function parseResultSheet(text: string): EventSheet {
     cur = groups.find((g) => g.category === category) ?? { category, rows: [] };
     if (!groups.includes(cur)) groups.push(cur);
   };
+  /**
+   * Catégorie annoncée en haut de page (« Epreuve 7, Filles, 400m Libre, Minime ») : celle qui continue, ou
+   * celle qui commence sur cette page. Décidé à la ligne suivante (les places repartent-elles de 1 ?).
+   */
+  let pending: string | undefined;
   for (const line of text.split('\n')) {
     const c = cols(line);
     if (!c.length) continue;
@@ -256,7 +265,7 @@ export function parseResultSheet(text: string): EventSheet {
     const cont = c.length === 1 ? /^(?:[ÉE]preuve|Event)\s+\d+\s*,(.*)$/i.exec(c[0]) : null;
     if (cont) {
       const parts = cont[1].split(',').map((x) => x.trim());
-      if (parts.length > 2 && parts[2]) toCategory(parts.slice(2).join(', '));
+      if (parts.length > 2 && parts[2]) pending = parts.slice(2).join(', ');
       continue;
     }
     if (/^(Rang|Place|Pl\.)\b/i.test(c[0]) || /^\s*(?:QU?\s+)?PL(?:\s*(?:NAME|NOM))?(?![A-Za-z])/i.test(line)) {
@@ -325,6 +334,9 @@ export function parseResultSheet(text: string): EventSheet {
       // Ligne de catégorie (« Benjamines », « 11 - 12 ans ») : courte, sans temps ; pas le motif d'une
       // disqualification (« SW 4.4 - Départ anticipé ») ni sa fin renvoyée à la ligne (« superposées. »)
       if (c.length === 1 && c[0].length <= 40 && !/\d[.:]\d{2}/.test(c[0]) && !/^[A-Z]{2}\s?\d|^[a-zà-ÿ]|\.$/.test(c[0])) toCategory(c[0]);
+      // Sur plusieurs colonnes (« Benjamines   2014 - 2015 ») : reconnue à son nom de catégorie ou à ses années
+      else if (c.length <= 3 && c.join(' ').length <= 60 && !/\d[.:]\d{2}/.test(line) && !/^(?:[ÉE]preuve|Event)\b/i.test(c[0]) && AGE_GROUP.test(line))
+        toCategory(c.join(' '));
       continue;
     }
     let rest = [...(head[2] ? [head[2]] : []), ...c.slice(1)];
@@ -390,11 +402,35 @@ export function parseResultSheet(text: string): EventSheet {
       ...(status !== 'OK' && time != null && (!header.distance || time >= header.distance * 42) ? { swumCs: time } : {}),
       ...(relay ? {} : splitsOf(laps, time, header.distance)),
     };
+    // Places qui repartent de 1 (ou reculent) sans ligne de catégorie lue : une autre catégorie commence
+    let prev: SheetRow | undefined;
+    for (let i = cur.rows.length - 1; i >= 0 && !prev; i--) if (cur.rows[i].place != null) prev = cur.rows[i];
+    const reset = place != null && prev != null && (place < prev.place! || (place === prev.place && time !== prev.timeCs));
+    if (pending && pending !== cur.category) {
+      if (reset || cur.category) toCategory(pending);
+      else cur.category = pending; // la catégorie en cours, sans nom jusqu'ici
+    } else if (reset && !pending) {
+      cur = { rows: [] };
+      groups.push(cur);
+    }
+    pending = undefined;
     cur.rows.push(row);
     last = row;
     reasonOpen = false;
   }
-  const results = groups.filter((g) => g.rows.length);
+  let results = groups.filter((g) => g.rows.length);
+  // Plusieurs catégories dont certaines sans nom lu : nommées par les années de naissance de leurs nageurs
+  if (results.length > 1 && results.some((g) => !g.category)) {
+    const born = (r: SheetRow) => (r.yy ? (Number(r.yy) < 40 ? 2000 : 1900) + Number(r.yy) : undefined);
+    const who = header.gender === 'F' ? 'Nées' : 'Nés';
+    results = results.map((g) => {
+      if (g.category) return g;
+      const ys = g.rows.map(born).filter((y): y is number => y != null);
+      if (!ys.length) return g;
+      const [a, b] = [Math.min(...ys), Math.max(...ys)];
+      return { ...g, category: a === b ? `${who} en ${a}` : `${who} en ${a} – ${b}` };
+    });
+  }
   // Un seul classement, sans catégorie imprimée : celle du titre de l'épreuve (« 11 - 12 ans »), s'il y en a une
   if (results.length === 1 && !results[0].category) {
     const age = eventAgeGroup(text);
