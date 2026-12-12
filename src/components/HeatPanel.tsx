@@ -36,7 +36,10 @@ export const UNREADABLE_NOTE =
 
 /** Classement par âge calculé par l'application (l'organisateur n'en publie qu'un, tous âges). */
 export const AGE_NOTE =
-  'Par âge : places calculées par l’application parmi les nageurs nés la même année (âge = année de la course − année de naissance). L’organisateur ne publie qu’un classement tous âges : ces places ne sont pas officielles.';
+  'Par année : places calculées par l’application parmi les nageurs nés la même année (âge = année de la course − année de naissance). L’organisateur ne publie qu’un classement tous âges : ces places ne sont pas officielles, le podium et les médailles sont ceux du classement officiel.';
+
+/** Titre d'un groupe du classement par année calculé : « Nés en 2015 · 11 ans ». */
+export const bornTitle = (g: { category?: string; born?: number }) => (g.born ? `Nés en ${g.born} · ${g.category}` : (g.category ?? 'Classement'));
 
 /**
  * Sous-titre d'une ligne du classement « Toutes catégories » : club, année, puis la catégorie et la place
@@ -171,14 +174,17 @@ function useSheet(meet: Meet, swim: Swim) {
 export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim; swimmer: Swimmer; pb?: Swim }) {
   const { sheet, live } = useSheet(meet, swim);
   const [heatView, setHeatView] = useState<'mine' | 'all'>('mine');
-  // Classement officiel par catégorie d'âge d'abord (celle du nageur en tête), comme la feuille de résultats
-  const [rankView, setRankView] = useState<'overall' | 'category'>('category');
-  // Un seul classement publié (tous âges) : classement par âge calculé d'après l'année de naissance
+  // Un seul classement publié, tous âges : classement par année de naissance calculé (jamais pour une catégorie
+  // officielle de plusieurs années, « 11 - 12 ans » : nés en 2014 et en 2015 s'y disputent le même podium)
   const byAge = useMemo(() => {
     const res = sheet?.results ?? [];
-    return res.length === 1 ? ageRanking(res[0].rows, Number((sheet?.header.date ?? swim.date ?? meet.startDate).slice(0, 4))) : [];
+    return res.length === 1 ? ageRanking(res[0].rows, Number((sheet?.header.date ?? swim.date ?? meet.startDate).slice(0, 4)), res[0].category) : [];
   }, [sheet, swim.date, meet.startDate]);
   const computed = byAge.length > 1;
+  // Classements officiels par catégorie d'abord (celle du nageur en tête), comme la feuille de résultats ;
+  // classement par année calculé : le classement officiel d'abord, le calcul sur demande
+  const [rankChoice, setRankView] = useState<'overall' | 'category' | null>(null);
+  const rankView = rankChoice ?? (computed ? 'overall' : 'category');
   const overall = useMemo(() => overallRanking(byAge.length > 1 ? byAge : (sheet?.results ?? [])), [sheet, byAge]);
   // Record de chaque nageur de l'ESN avant cette course : la référence de son « PB » dans les listes
   const data = useData();
@@ -211,19 +217,27 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const unreadable =
     !!sheet?.unreadable || (swim.status === 'OK' && swim.timeCs != null && !mineGroup && swamBefore >= 4 && ranked > 0 && ranked < swamBefore * 0.6);
   const mineCat = mineGroup?.rows.find((r) => isSwimmer(r, swimmer));
-  const placeNote = [
-    mineOverall?.overall ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length} au général` : null,
-    groups.length > 1 && mineCat?.place
-      ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length}${
-          computed
-            ? ` des ${mineGroup!.category}${mineGroup!.born ? ` (${mineGroup!.born})` : ''}`
-            : mineGroup!.category
-              ? ` en ${mineGroup!.category.charAt(0).toLowerCase()}${mineGroup!.category.slice(1)}`
-              : ' dans sa catégorie'
-        }`
-      : null,
-    mineGroup && mineCat ? podiumGap(mineGroup.rows, mineCat) : null,
-  ]
+  const inCat = (c?: string) => (c && !/tous\s+[âa]ges/i.test(c) ? ` en ${c.charAt(0).toLowerCase()}${c.slice(1)}` : '');
+  // Écart au podium : toujours sur le classement officiel (celui de la catégorie, ou tous âges)
+  const officialRows = computed ? overall.map((r) => ({ ...r, place: r.overall })) : null;
+  const mineOfficial = officialRows?.find((r) => isSwimmer(r, swimmer));
+  const placeNote = (
+    computed
+      ? [
+          mineOverall?.overall ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length} au classement officiel (tous âges)` : null,
+          mineOfficial ? podiumGap(officialRows!, mineOfficial) : null,
+          mineCat?.place
+            ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length} parmi les ${swimmer.gender === 'F' ? 'nées' : 'nés'} en ${mineGroup!.born} (calcul de l’application, pas un classement officiel)`
+            : null,
+        ]
+      : [
+          mineOverall?.overall
+            ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length}${groups.length > 1 ? ' au général' : inCat(groups[0]?.category)}`
+            : null,
+          groups.length > 1 && mineCat?.place ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length}${inCat(mineGroup!.category) || ' dans sa catégorie'}` : null,
+          mineGroup && mineCat ? podiumGap(mineGroup.rows, mineCat) : null,
+        ]
+  )
     .filter(Boolean)
     .join(', ');
 
@@ -325,17 +339,24 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 value={rankView}
                 onChange={setRankView}
                 ariaLabel="Classement affiché"
-                options={[
-                  { id: 'category', label: `${computed ? 'Par âge' : 'Par catégorie'} (${groups.length})` },
-                  { id: 'overall', label: computed ? 'Tous âges' : 'Toutes catégories' },
-                ]}
+                options={
+                  computed
+                    ? [
+                        { id: 'overall', label: 'Officiel' },
+                        { id: 'category', label: `Par année (${groups.length})` },
+                      ]
+                    : [
+                        { id: 'category', label: `Par catégorie (${groups.length})` },
+                        { id: 'overall', label: 'Toutes catégories' },
+                      ]
+                }
               />
             </div>
           )}
           {rankView === 'overall' || groups.length === 1 ? (
             <div className="heat-block">
               <div className="heat-cat">
-                {groups.length > 1 ? (computed ? 'Tous âges, au temps (classement officiel)' : 'Toutes catégories, au temps') : (groups[0].category ?? 'Classement')}
+                {groups.length > 1 ? (computed ? 'Classement officiel, tous âges' : 'Toutes catégories, au temps') : (groups[0].category ?? 'Classement')}
                 <span className="heat-cat-n">{overall.length}</span>
               </div>
               <div className="list">
@@ -345,7 +366,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                     row={r}
                     mine={isSwimmer(r, swimmer)}
                     lead={r.overall ?? '–'}
-                    sub={overallSub(r, medals && !computed, groups.length > 1)}
+                    sub={computed ? rowSub(r) : overallSub(r, medals, groups.length > 1)}
                     medals={medals}
                     rank={r.overall}
                     recordCs={recordOf(r)}
@@ -357,8 +378,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
             byCategory.map((g, gi) => (
               <div key={gi} className="heat-block">
                 <div className="heat-cat">
-                  {g.category ?? 'Classement'}
-                  {g.born ? ` (${g.born})` : ''}
+                  {bornTitle(g)}
                   <span className="heat-cat-n">{g.rows.length}</span>
                 </div>
                 <div className="list">
