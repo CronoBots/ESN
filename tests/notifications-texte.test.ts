@@ -137,3 +137,36 @@ describe('horaire recalé sur l’avancement réel', () => {
     expect(p.progress).toEqual({ date: '2026-12-05', lastDone: 3, delayMin: 2 });
   });
 });
+
+describe('rappel « À l’appel » groupé (entraîneur qui suit son groupe)', () => {
+  const e = (startTime: string, eventNo: number, heat: number, lane: number, extra: Partial<NotifyEntry> = {}): NotifyEntry => ({
+    eventNo,
+    distance: 50,
+    stroke: 'BREAST',
+    round: 'TIM',
+    date: '2026-12-13',
+    startTime,
+    heat,
+    lane,
+    ...extra,
+  });
+
+  it('une ligne courte par nageur, dans l’ordre de passage ; le retard en titre', () => {
+    const m = txt.callMessage(
+      [
+        { name: 'Hugo F.', e: e('10:58', 12, 2, 5, { distance: 100, stroke: 'FREE' }) },
+        { name: 'Lina E.', e: e('10:42', 10, 3, 4) },
+      ],
+      { date: '2026-12-13', lastDone: 8, next: 9, delayMin: 7 },
+    );
+    expect(m.title).toBe('À l’appel : 2 nageurs · 7 min de retard');
+    expect(m.body).toBe('10:42 · Lina E. · S3 L4 · 50 BR\n10:58 · Hugo F. · S2 L5 · 100 NL');
+  });
+
+  it('au-delà de 4 nageurs : les 3 premiers, puis le nombre des autres ; à l’heure, pas de retard affiché', () => {
+    const list = ['A.', 'B.', 'C.', 'D.', 'E.'].map((name, i) => ({ name, e: e(`10:4${i}`, 10, i + 1, 4) }));
+    const m = txt.callMessage(list, { date: '2026-12-13', lastDone: 8, next: 9, delayMin: 2 });
+    expect(m.title).toBe('À l’appel : 5 nageurs');
+    expect(m.body.split('\n')).toEqual(['10:40 · A. · S1 L4 · 50 BR', '10:41 · B. · S2 L4 · 50 BR', '10:42 · C. · S3 L4 · 50 BR', '+ 2 autres nageurs']);
+  });
+});

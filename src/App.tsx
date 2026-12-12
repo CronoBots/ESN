@@ -66,7 +66,7 @@ function Screen({ path }: { path: string[] }) {
     case 'meet':
       return c === 'bassin' ? <Poolside id={b} key={`bassin-${b}`} /> : <MeetDetail id={b} key={b} />;
     case 'live':
-      return <LiveRedirect liveId={b} />;
+      return <LiveRedirect liveId={b} poolside={c === 'bassin'} />;
     case 'records':
       return <Records />;
     case 'rankings':
@@ -105,12 +105,13 @@ function Screen({ path }: { path: string[] }) {
  * Lien d'une notification du robot (#/live/<id swimrankings>) : page de la compétition si elle est déjà dans
  * l'application, sinon les compétitions de mes nageurs (elle y arrive avec la mise à jour en arrière-plan).
  */
-function LiveRedirect({ liveId }: { liveId?: string }) {
+function LiveRedirect({ liveId, poolside }: { liveId?: string; poolside?: boolean }) {
   const meets = useData().meets;
   useEffect(() => {
     const meet = liveId ? meets.find((m) => m.liveId === liveId) : undefined;
-    navigate(meet ? `/meet/${meet.id}` : '/meets?vue=mine', { replace: true });
-  }, [liveId, meets]);
+    // Rappel « À l'appel » groupé : directement le bord de bassin de la compétition
+    navigate(meet ? `/meet/${meet.id}${poolside ? '/bassin' : ''}` : '/meets?vue=mine', { replace: true });
+  }, [liveId, meets, poolside]);
   return null;
 }
 
