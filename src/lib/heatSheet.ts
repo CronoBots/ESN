@@ -112,17 +112,43 @@ function splitTail(part: string): { text: string; time?: number } {
   return { text: m[1].replace(/\s+\d{1,3}$/, ''), time: timeCs(m[2]) };
 }
 
+/** Feuilles en anglais : sexe et nage en français (« Women, 400m Medley » → « Dames, 400m 4 nages »). */
+const WHO_FR: Record<string, string> = { women: 'Dames', men: 'Messieurs', girls: 'Filles', boys: 'Garçons', mixed: 'Mixte' };
+const STROKE_FR: [RegExp, string][] = [
+  [/\bfreestyle\b/i, 'Libre'],
+  [/\bbackstroke\b/i, 'Dos'],
+  [/\bbreaststroke\b/i, 'Brasse'],
+  [/\bbutterfly\b/i, 'Papillon'],
+  [/\b(?:individual )?medley\b/i, '4 nages'],
+];
+
 function titleOf(text: string): string | undefined {
   for (const l of text.split('\n')) {
-    const m = /(Dames|Messieurs|Filles|Garçons|Mixte|Tous)\s*,\s*([^\s].*?)(?:\s{3,}|$)/i.exec(l);
-    if (m && /\d+\s*m/i.test(m[2])) return `${m[1]}, ${m[2].trim()}`;
+    const m = /(Dames|Messieurs|Filles|Garçons|Mixte|Tous|Women|Men|Girls|Boys|Mixed)\s*,\s*([^\s].*?)(?:\s{3,}|$)/i.exec(l);
+    if (!m || !/\d+\s*m/i.test(m[2])) continue;
+    const who = WHO_FR[m[1].toLowerCase()] ?? m[1];
+    const what = STROKE_FR.reduce((t, [re, fr]) => t.replace(re, fr), m[2].trim());
+    return `${who}, ${what}`;
   }
   return undefined;
 }
 
+/**
+ * Catégorie d'âge des feuilles en anglais, en français : « YOB 2014 - 2015 » → « Nés en 2014 – 2015 »,
+ * « 2009 and older » → « Nés en 2009 et avant », « 2016 and younger » → « Nés en 2016 et après ».
+ */
+function englishCategory(cat: string, gender?: string): string {
+  const who = gender === 'F' ? 'Nées' : 'Nés';
+  const yob = /^YOB\s+((?:19|20)\d{2})(?:\s*[-–]\s*((?:19|20)\d{2}))?$/i.exec(cat);
+  if (yob) return yob[2] && yob[2] !== yob[1] ? `${who} en ${yob[1]} – ${yob[2]}` : `${who} en ${yob[1]}`;
+  const span = /^(?:YOB\s+)?((?:19|20)\d{2})\s+and\s+(older|younger)$/i.exec(cat);
+  if (span) return `${who} en ${span[1]} et ${/older/i.test(span[2]) ? 'avant' : 'après'}`;
+  return cat;
+}
+
 /** Tranche d'âge (« 11 - 12 ans », « 2014 - 2015 », « Benjamines », « Open »), pas une date ni un temps. */
 const AGE_GROUP =
-  /\bans\b|\b(?:19|20)\d{2}\s*(?:[-–/]|à|et)\s*(?:(?:19|20)\d{2}|avant|apr[èe]s|plus|moins)\b|\bopen\b|toutes\s+cat|tous\s+[âa]ges|absolu|benjamin|minime|pupille|poussin|cadet|junior|senior|master|jeunes/i;
+  /\bans\b|\byob\s+(?:19|20)\d{2}|\b(?:19|20)\d{2}\s+and\s+(?:older|younger)\b|\b(?:19|20)\d{2}\s*(?:[-–/]|à|et)\s*(?:(?:19|20)\d{2}|avant|apr[èe]s|plus|moins)\b|\bopen\b|toutes\s+cat|tous\s+[âa]ges|absolu|benjamin|minime|pupille|poussin|cadet|junior|senior|master|jeunes/i;
 
 /**
  * Tranche d'âge de l'épreuve écrite dans son titre : « Epreuve 21   Garçons, 400m Libre   13 - 14 ans » ou
@@ -132,11 +158,12 @@ const AGE_GROUP =
 export function eventAgeGroup(text: string): string | undefined {
   for (const line of text.split('\n').slice(0, 25)) {
     const c = cols(line);
-    const i = c.findIndex((x) => /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte)\s*,\s*\d/i.test(x));
+    const i = c.findIndex((x) => /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte|Women|Men|Girls|Boys|Mixed)\s*,\s*\d/i.test(x));
     if (i < 0) continue;
-    const inline = /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte)\s*,\s*[^,]+,\s*(.+)$/i.exec(c[i])?.[1];
+    const inline = /(?:Dames|Messieurs|Filles|Garçons|Femmes|Hommes|Mixte|Women|Men|Girls|Boys|Mixed)\s*,\s*[^,]+,\s*(.+)$/i.exec(c[i])?.[1];
     const g = (inline ?? c[i + 1] ?? '').trim();
-    return g && AGE_GROUP.test(g) && !/\d[.:]\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(g) ? g : undefined;
+    const gender = /dames|filles|femmes|women|girls/i.test(c[i]) ? 'F' : undefined;
+    return g && AGE_GROUP.test(g) && !/\d[.:]\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(g) ? englishCategory(g, gender) : undefined;
   }
   return undefined;
 }
@@ -217,12 +244,42 @@ export function splitLine(row: SheetRow): string | null {
     .join(' · ');
 }
 
-/** Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement). */
-const REASON = /^[A-Z]{2}\s?\d+(?:\.\d+)*(?:\.?[a-z])?\s*[-–:]\s*\/?\s*(\S.*)$/;
+/**
+ * Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement), ou
+ * code de Splash en anglais « S1 - Initiating a start before the signal (SW 4.4) (Time: 10:31) ».
+ */
+const REASON = /^[A-Z]{1,2}\s?\d+(?:\.\d+)*(?:\.?[a-z])?\s*[-–:]\s*\/?\s*(\S.*)$/;
+
+/** Motifs de disqualification courants des feuilles en anglais (Splash), en français ; les autres restent tels quels. */
+const REASON_FR: [RegExp, string][] = [
+  [/start(?:ing)? before the (?:starting )?signal/i, 'Départ avant le signal'],
+  [/more than one (?:downward )?butterfly kick.*breaststroke kick/i, 'Plus d’un battement de jambes de papillon avant le premier mouvement de jambes de brasse, après le départ ou un virage'],
+  [/stroke cycle not (?:one|1) arm stroke (?:to|and) (?:one|1) leg kick/i, 'Cycle de nage autre qu’un mouvement de bras puis un mouvement de jambes'],
+  [/downward butterfly kick during (?:the )?stroke/i, 'Battement de jambes de papillon pendant la nage, avant un virage ou juste avant l’arrivée'],
+  [/(?:leg|kick)s? (?:movements? )?not simultaneous/i, 'Mouvements de jambes non simultanés'],
+  [/arms not (?:brought|recovered) forward simultaneously/i, 'Bras non ramenés simultanément vers l’avant au-dessus de l’eau'],
+  [/arms? (?:movements? )?not simultaneous/i, 'Mouvements de bras non simultanés'],
+  [/obstruct(?:ing|ed)? another swimmer/i, 'A gêné un autre nageur'],
+  [/not (?:touching|touch(?:ed)?) .*both hands.*simultaneous|both hands not simultaneous/i, 'Touche à deux mains non simultanée'],
+  [/(?:walk(?:ing|ed)?|stand(?:ing)?|stood) on the bottom/i, 'A marché ou pris appui au fond du bassin'],
+  [/more than 15 ?m(?:etres|eters)? (?:completely )?submerged|completely submerged.*15 ?m/i, 'Plus de 15 m sous l’eau après le départ ou un virage'],
+  [/(?:early|premature) (?:relay )?take-?off|relay (?:exchange|changeover)/i, 'Relais : départ avant la touche du relayeur précédent'],
+  [/did not (?:touch|reach) the wall/i, 'N’a pas touché le mur'],
+];
+
+/** Motif lisible : sans l'heure de la décision (« (Time: 10:31) »), en français s'il est connu, la règle gardée. */
+function reasonText(raw: string): string {
+  const text = raw.replace(/\s*\(Time:\s*\d{1,2}:\d{2}\)\s*$/i, '').trim();
+  const fr = REASON_FR.find(([re]) => re.test(text))?.[1];
+  if (!fr) return text;
+  const rule = /\((SW|GR|MAS)\s*\d+(?:\.\d+)*\)\s*$/i.exec(text)?.[0];
+  return rule ? `${fr} ${rule}` : fr;
+}
 
 const STATUS: [RegExp, SheetRow['status']][] = [
   [/^(disq\.?|dsq|dq)$/i, 'DSQ'],
-  [/^(forf\.?|forfait|dns|abs\.?)$/i, 'DNS'],
+  // Retiré (« WDR ») : il n'a pas nagé, comme un forfait
+  [/^(forf\.?|forfait|dns|abs\.?|wdr)$/i, 'DNS'],
   [/^(aband\.?|abandon|dnf)$/i, 'DNF'],
 ];
 
@@ -245,13 +302,20 @@ export function parseResultSheet(text: string): EventSheet {
   /** Dernière ligne lue, et si son motif de disqualification peut continuer sur la ligne suivante. */
   let last: SheetRow | undefined;
   let reasonOpen = false;
+  /** Texte du motif tel qu'imprimé (avant traduction), pour sa suite sur la ligne d'après. */
+  let reasonRaw = '';
+  /** En-tête des colonnes déjà lu (première page) : certaines pages suivantes n'en impriment pas. */
+  let columns = false;
   // Catégorie déjà vue (suite d'une page à l'autre) : mêmes lignes
   /** Nom de catégorie sans l'état de la feuille imprimé sur la même ligne (« Minime   Liste résultats provisoire »). */
   const catName = (name: string) =>
-    name
-      .replace(/(?:liste\s+(?:des\s+)?)?r[ée]sultats?(?:\s+(?:provisoires?|officiel(?:le)?s?|d[ée]finitifs?))?/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    englishCategory(
+      name
+        .replace(/(?:liste\s+(?:des\s+)?)?r[ée]sultats?(?:\s+(?:provisoires?|officiel(?:le)?s?|d[ée]finitifs?))?/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      header.gender,
+    );
   const same = (a?: string, b?: string) => !!a && !!b && a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
   const toCategory = (raw: string) => {
     const category = catName(raw);
@@ -277,10 +341,13 @@ export function parseResultSheet(text: string): EventSheet {
     if (cont) {
       const parts = cont[1].split(',').map((x) => x.trim());
       if (parts.length > 2 && parts[2]) pending = catName(parts.slice(2).join(', ')) || undefined;
+      // Page suivante sans en-tête des colonnes (« Event 4, Men, 100m Breaststroke » puis les nageurs) : les mêmes
+      if (columns) started = true;
       continue;
     }
-    if (/^(Rang|Place|Pl\.)\b/i.test(c[0]) || /^\s*(?:QU?\s+)?PL(?:\s*(?:NAME|NOM))?(?![A-Za-z])/i.test(line)) {
+    if (/^(Rang|Place|Pl\.|Rank)\b/i.test(c[0]) || /^\s*(?:QU?\s+)?PL(?:\s*(?:NAME|NOM))?(?![A-Za-z])/i.test(line)) {
       started = true;
+      columns = true;
       const entryAt = line.search(/\bI-TIM|Temps d.engagement|\bEngag/i);
       const swimAt = line.search(/\bS-TIME|\bTemps\b(?! d.engagement)/i);
       entryFirst = entryAt >= 0 && swimAt > entryAt;
@@ -291,12 +358,15 @@ export function parseResultSheet(text: string): EventSheet {
     // Motif de disqualification, éventuellement renvoyé à la ligne (« … ou mains » / « superposées. »)
     const why = c.length === 1 && last?.status === 'DSQ' ? REASON.exec(c[0]) : null;
     if (why) {
-      last!.reason = why[1].trim();
+      reasonRaw = why[1].trim();
+      last!.reason = reasonText(reasonRaw);
       reasonOpen = true;
       continue;
     }
-    if (reasonOpen && c.length === 1 && /^[a-zà-ÿ]/.test(c[0])) {
-      last!.reason = `${last!.reason} ${c[0].trim()}`;
+    // Suite du motif : en minuscule, ou fin d'une parenthèse ouverte (« (SW » / « 7.1) (Time: 10:31) »)
+    if (reasonOpen && c.length === 1 && (/^[a-zà-ÿ]/.test(c[0]) || /\([^)]*$/.test(reasonRaw))) {
+      reasonRaw = `${reasonRaw} ${c[0].trim()}`;
+      last!.reason = reasonText(reasonRaw);
       continue;
     }
     reasonOpen = false;
@@ -336,11 +406,22 @@ export function parseResultSheet(text: string): EventSheet {
       continue;
     }
     // Rang : « 1. », « 1. NOM… », « 1.NOM… » (collé), « disq. NOM… »
-    const head =
+    const ranked =
       /^(\d{1,3})\.?(?:\s+(.+))?$/.exec(c[0]) ??
       /^(\d{1,3})\.(\S.*)$/.exec(c[0]) ??
-      /^(disq\.?|dsq|forf\.?|forfait|aband\.?|abandon|dns|dnf)(?:\s+(.+))?$/i.exec(c[0]) ??
+      /^(disq\.?|dsq|dq|forf\.?|forfait|aband\.?|abandon|dns|dnf|wdr)(?:\s+(.+))?$/i.exec(c[0]) ??
       /^(disq\.|forf\.|aband\.)(\S.*)$/i.exec(c[0]);
+    // Ex æquo (feuilles en anglais) : la place n'est imprimée qu'une fois, la ligne suivante commence par le nom
+    // (« 3.   NOM, Prénom   11   Club   26.69 » puis « NOM, Prénom   11   Club   26.69 », puis « 5. »)
+    const tied =
+      !ranked &&
+      !relay &&
+      last?.status === 'OK' &&
+      last.place != null &&
+      /^\p{Lu}[\p{Lu}'’ -]+,\s*\p{L}/u.test(c[0]) &&
+      (c.some((x, i) => i > 0 && /^\d{2}$/.test(x)) || /\s\d{2}$/.test(c[0])) &&
+      c.some((x) => timeCs(x) != null);
+    const head: [mark: string, first?: string] | null = ranked ? [ranked[1], ranked[2]] : tied ? [String(last!.place), c[0]] : null;
     if (!head) {
       // Ligne de catégorie (« Benjamines », « 11 - 12 ans ») : courte, sans temps ; pas le motif d'une
       // disqualification (« SW 4.4 - Départ anticipé ») ni sa fin renvoyée à la ligne (« superposées. »)
@@ -350,7 +431,7 @@ export function parseResultSheet(text: string): EventSheet {
         toCategory(c.join(' '));
       continue;
     }
-    let rest = [...(head[2] ? [head[2]] : []), ...c.slice(1)];
+    let rest = [...(head[1] ? [head[1]] : []), ...c.slice(1)];
     // Relais : « 1. PERRON 1   PERRON BEL   4:47.19   4:53.19   424 » (équipe, club, temps)
     if (relay && !rest.some((x, i) => i > 0 && /^\d{2}$/.test(x))) rest = [rest[0], '', ...rest.slice(1)];
     // Année collée au nom (« DUPONT, Hugo 12 », « DUPONT, Hugo12 ») : séparée
@@ -358,8 +439,8 @@ export function parseResultSheet(text: string): EventSheet {
     if (glued) rest = [glued[1], glued[2], ...rest.slice(1)];
     const yi = rest.findIndex((x, i) => i > 0 && (/^\d{2}$/.test(x) || (relay && i === 1 && x === '')));
     if (yi < 1) continue;
-    const status = STATUS.find(([re]) => re.test(head[1]))?.[1] ?? 'OK';
-    const place = status === 'OK' ? Number(head[1]) : undefined;
+    const status = STATUS.find(([re]) => re.test(head[0]))?.[1] ?? 'OK';
+    const place = status === 'OK' ? Number(head[0]) : undefined;
     const after = rest.slice(yi + 1);
     let club: string | undefined;
     let time: number | undefined;
