@@ -58,4 +58,14 @@ describe('compatibilité des navigateurs', () => {
     expect(manifest.orientation).toBeUndefined();
     expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
   });
+
+  it('identité propre à l’application, pas celle de tout le site (autres applications sur cronobots.github.io)', () => {
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
+    // Norme du manifeste : « id » est lu par rapport à l'origine du site, pas au dossier de l'application ;
+    // « ./ » donnait https://cronobots.github.io/, la même identité qu'une autre application du site
+    const page = 'https://cronobots.github.io/ESN/manifest.webmanifest';
+    const origin = new URL(new URL(manifest.start_url, page).origin);
+    expect(new URL(manifest.id, origin).href).toBe('https://cronobots.github.io/ESN/');
+    expect(new URL(manifest.scope, page).href).toBe('https://cronobots.github.io/ESN/');
+  });
 });
