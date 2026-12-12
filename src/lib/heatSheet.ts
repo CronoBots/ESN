@@ -50,8 +50,8 @@ export interface EventSheet {
   /** Titre lisible : « Dames, 100m Libre ». */
   title?: string;
   heats: SheetHeat[];
-  /** Classement par catégorie (« Benjamines », « 11 - 12 ans »…). */
-  results: { category?: string; rows: SheetRow[] }[];
+  /** Classement par catégorie (« Benjamines », « 11 - 12 ans »…) ; `born` : année de naissance (classement par âge calculé). */
+  results: { category?: string; born?: number; rows: SheetRow[] }[];
   /** Adresse de la feuille officielle (PDF) ou de la page de la compétition. */
   source?: string;
 }
@@ -621,6 +621,29 @@ export function eventInProgress<E extends { no: number; date?: string; session?:
 }
 
 /** Ligne du classement général : la catégorie d'origine et la place toutes catégories confondues. */
+/**
+ * Classement par âge, calculé quand l'organisateur ne publie qu'un classement (« Tous âges ») : nageurs nés la
+ * même année, places au temps (ex æquo à la même place), puis disqualifiés, forfaits et abandons ; les plus
+ * jeunes d'abord. Âge : année de la course − année de naissance. Places non officielles (pas de médailles).
+ * Vide s'il n'y a qu'une année de naissance (ou des équipes de relais).
+ */
+export function ageRanking(rows: SheetRow[], year: number): EventSheet['results'] {
+  const born = (r: SheetRow) => (r.yy ? (Number(r.yy) < 40 ? 2000 : 1900) + Number(r.yy) : undefined);
+  const years = [...new Set(rows.map(born))].sort((a, b) => (b ?? -1) - (a ?? -1));
+  if (years.length < 2) return [];
+  return years.map((y) => {
+    const inYear = rows.filter((r) => born(r) === y);
+    const timed = inYear.filter((r) => r.status === 'OK' && r.timeCs != null).sort((a, b) => a.timeCs! - b.timeCs!);
+    let place = 0;
+    const ranked = timed.map((r, i) => {
+      if (i === 0 || r.timeCs !== timed[i - 1].timeCs) place = i + 1;
+      return { ...r, place };
+    });
+    const rest = inYear.filter((r) => !(r.status === 'OK' && r.timeCs != null)).map((r) => ({ ...r, place: undefined }));
+    return { category: y ? `${year - y} ans` : 'Année inconnue', born: y, rows: [...ranked, ...rest] };
+  });
+}
+
 export interface OverallRow extends SheetRow {
   category?: string;
   overall?: number;
