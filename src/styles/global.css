@@ -6047,7 +6047,15 @@ button.pcard-tr:active {
   }
 }
 
-/* Programme : nombre d'épreuves de la séance, nageurs de l'ESN sous chaque épreuve, épreuve en cours */
+/*
+ * Programme : épreuves de l'ESN ou toutes ; nombre d'épreuves de la séance ; heure de chaque épreuve à gauche
+ * (numéro dessous) ; nageurs de l'ESN sous l'épreuve, sur toute la largeur, un par ligne ; épreuve en cours
+ */
+.program-filter {
+  max-width: 420px;
+  margin-bottom: 12px;
+}
+
 .program-head {
   display: flex;
   justify-content: space-between;
@@ -6055,48 +6063,113 @@ button.pcard-tr:active {
 }
 
 .program-head-n {
+  flex-shrink: 0;
   color: var(--text-3);
   font-size: 13px;
   font-weight: 500;
 }
 
-.program-esn {
+.program-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+}
+
+.program-when {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 6px;
+  flex-direction: column;
+  line-height: 1.2;
 }
 
-.program-swim {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--text);
-  font-size: 12.5px;
-  line-height: 1.45;
-  white-space: nowrap;
-}
-
-.program-place {
-  margin-left: -5px;
-  padding: 0 5px;
-  border-radius: 6px;
-  background: var(--card);
-  font-size: 11.5px;
+.program-when b {
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 700;
 }
 
+.program-when small {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Chevron à hauteur de l'intitulé ; état de la feuille (résultats, en cours) au bout de la catégorie */
+.program-chev {
+  margin-top: 4px;
+}
+
+.program-row .row-sub .program-state {
+  vertical-align: 1px;
+}
+
+.program-row .row-sub .program-state.after {
+  margin-left: 8px;
+}
+
+.program-esn {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 1px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  list-style: none;
+}
+
+.program-swim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.program-swim + .program-swim {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* Place : colonne commune, aux couleurs du podium (finale ou finale directe) */
+.program-place {
+  flex-shrink: 0;
+  width: 30px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.program-place:not(:empty) {
+  background: var(--card);
+}
+
 .program-place.place-pill {
-  padding: 0 5px;
-  line-height: 1.45;
+  padding: 0;
+  line-height: 20px;
 }
 
 .program-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.program-where {
+  flex-shrink: 0;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.program-res {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
 }
 
 .program-out {
@@ -6104,16 +6177,26 @@ button.pcard-tr:active {
 }
 
 .program-swim .badge {
-  height: 16px;
-  padding: 0 4px;
-  font-size: 10px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
 }
 
-.program-more {
-  align-self: center;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
+/* Écran large : nageurs sous l'intitulé de l'épreuve, sur une largeur lisible */
+@media (min-width: 720px) {
+  .program-esn {
+    grid-column: 2 / 3;
+    max-width: 520px;
+  }
+}
+
+/* Heure de passage estimée de sa série : colonne commune à droite */
+.program-at {
+  flex-shrink: 0;
+  width: 40px;
+  color: var(--accent);
+  font-weight: 700;
+  text-align: right;
 }
 
 .program-state.live {
