@@ -289,7 +289,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       {swimmer.swimrankingsId && (
         <a className="pcard-more" href={swimrankingsUrl(swimmer.swimrankingsId)} target="_blank" rel="noreferrer">
           Vérifier les classements sur Swimrankings
-          <Icon name="externalLink" className="chev" />
+          <Icon name="external" className="chev" />
         </a>
       )}
       {bests.length > topPerfs.length && (
