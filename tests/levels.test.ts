@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { levelStatus, relativeGap } from '../src/lib/levels';
+import { levelStatus, officialLevelBests, relativeGap } from '../src/lib/levels';
 import { FFBN_GRID } from '../src/lib/ffbnGrid';
 
 // Valeurs lues dans la grille FFBN du 29/01/2026 (Messieurs, Trident, 25 m : 100 m libre 11 ans = 1:06,21)
+describe('performances recevables pour les écussons', () => {
+  it('ignore les entraînements même si le réglage général les inclut', () => {
+    const swims = [
+      { id: 'training', swimmerId: 'n1', context: 'training' as const, date: '2026-01-01', distance: 100, stroke: 'FREE' as const, course: 'SCM' as const, timeCs: 5000, status: 'OK' as const, round: 'TIM' as const, source: 'manual' as const, createdAt: 0, updatedAt: 0 },
+      { id: 'competition', swimmerId: 'n1', context: 'competition' as const, date: '2026-02-01', distance: 100, stroke: 'FREE' as const, course: 'SCM' as const, timeCs: 6500, status: 'OK' as const, round: 'TIM' as const, source: 'swimrankings' as const, createdAt: 0, updatedAt: 0 },
+    ];
+    expect(officialLevelBests(swims, 'n1').get('SCM|100|FREE')?.timeCs).toBe(6500);
+  });
+});
+
 describe('niveaux FFBN', () => {
   it('reprend les temps de la grille officielle', () => {
     expect(FFBN_GRID.M.Trident.SCM!['100-FREE'][11 - 8]).toBe(6621);
