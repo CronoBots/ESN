@@ -319,7 +319,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
   return (
     <>
-      <article className={`pcard${home ? " home-pcard" : ""}`} aria-label={`Fiche ${deName(fullName(swimmer))}`}>
+      <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
         {/* En-tête : photo, prénom et NOM, club */}
         <header className="pcard-head">
           <Avatar swimmer={swimmer} size={84} onBrand />
