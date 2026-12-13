@@ -482,6 +482,65 @@ html.pwa .large-brand {
   }
 }
 
+/* Family dashboard: an at-a-glance view across all followed swimmers. */
+.dashboard-overview-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+.dashboard-family-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, .75fr); align-items: start; gap: 22px; }
+.dashboard-family-main, .dashboard-family-side { min-width: 0; }
+.dashboard-family-side .section:first-child { margin-top: 0; }
+.dashboard-members { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dashboard-member-card { min-width: 0; padding: 17px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.dashboard-member-head { display: flex; align-items: center; gap: 11px; }
+.dashboard-member-name { min-width: 0; flex: 1; }
+.dashboard-member-name h3 { overflow: hidden; margin: 0; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-member-name span { display: block; margin-top: 3px; color: var(--text-2); font-size: 12px; }
+.dashboard-member-profile { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: var(--fill); color: var(--text-2); cursor: pointer; }
+.dashboard-member-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 16px 0 12px; }
+.dashboard-member-metrics button { display: grid; gap: 3px; min-width: 0; padding: 9px 5px; border: 0; border-radius: 10px; background: var(--fill); text-align: center; cursor: pointer; }
+.dashboard-member-metrics b { font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.dashboard-member-metrics span { color: var(--text-2); font-size: 10px; line-height: 1.2; }
+.dashboard-member-next { display: flex; width: 100%; align-items: center; gap: 10px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
+.dashboard-member-next > span:nth-child(2) { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.dashboard-member-next small, .dashboard-member-next > span > span { color: var(--text-2); font-size: 11px; }
+.dashboard-member-next b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-member-next > svg { width: 15px; color: var(--text-2); }
+.dashboard-member-next-icon, .dashboard-empty-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
+.dashboard-member-next.empty { cursor: default; }
+.dashboard-member-best { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; width: 100%; margin-top: 10px; padding: 10px 12px; border: 0; border-radius: 11px; background: var(--accent-soft); text-align: left; cursor: pointer; }
+.dashboard-member-best > span:first-child { color: var(--text-2); font-size: 11px; }
+.dashboard-member-best > b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--font-display); font-size: 20px; }
+.dashboard-member-best > span:last-child { font-size: 12px; font-weight: 600; }
+.dashboard-member-badges { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+.dashboard-member-badges > span { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: 11px; }
+.dashboard-agenda { display: grid; gap: 8px; }
+.dashboard-agenda-card { display: flex; width: 100%; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--card); text-align: left; cursor: pointer; }
+.dashboard-agenda-body { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.dashboard-agenda-body b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-agenda-body small, .dashboard-agenda-body > span { color: var(--text-2); font-size: 12px; }
+.dashboard-recent-list, .dashboard-waiting-list { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.dashboard-recent-row, .dashboard-waiting-list button { display: flex; width: 100%; align-items: center; gap: 11px; padding: 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; }
+.dashboard-recent-row:last-child, .dashboard-waiting-list button:last-child { border-bottom: 0; }
+.dashboard-recent-row > span:nth-child(2), .dashboard-waiting-list button > span:nth-child(2) { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.dashboard-recent-row b, .dashboard-waiting-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.dashboard-recent-row small, .dashboard-waiting-list small { color: var(--text-2); font-size: 11px; }
+.dashboard-recent-pbs { color: var(--accent); font-size: 12px; font-weight: 700; }
+.dashboard-waiting-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 10px; background: var(--fill); color: var(--accent); }
+.dashboard-waiting-list button > svg:last-child { width: 15px; color: var(--text-2); }
+.dashboard-family-side .section { margin-bottom: 18px; }
+.dashboard-athlete-goals { margin-top: 20px; }
+.dashboard-goals-heading { margin: 0 0 10px; font-size: 19px; }
+.dashboard-member-next.empty .section-link { margin-left: auto; flex: 0 0 auto; }
+@media (max-width: 920px) {
+  .dashboard-family-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .dashboard-family-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+}
+@media (max-width: 620px) {
+  .dashboard-overview-stats { grid-template-columns: 1fr; gap: 8px; }
+  .dashboard-family-side, .dashboard-members { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-member-card { padding: 14px; }
+  .dashboard-agenda-card { gap: 8px; padding: 9px; }
+  .dashboard-agenda-card > .badge { display: none; }
+}
+
 /* Geste « tirer vers le bas » : pastille qui descend avec le doigt, tourne pendant l'actualisation */
 .ptr {
   position: fixed;
