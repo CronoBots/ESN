@@ -635,7 +635,25 @@ export async function readMeetPdfs(
         const own = names.map((n) => findSwimmerResult([text], n, header, CLUB.lines)).find(ok);
         const r = own ?? names.map((n) => findSwimmerResult([text], n, header)).find((x) => ok(x) && !!team(x.line));
         const ageGroup = r ? groupOf(r, sw.birthYear) : undefined;
-        if (r) swim = { ...base, timeCs: r.timeCs, status: r.status, place: r.place, ...(ageGroup ? { ageGroup } : {}), points: r.points, splits: lapsToSplits(r.laps), ...(own ? {} : other(r.line)) };
+        const dsqReason = r?.status === 'DSQ'
+          ? (groups ??= parseResultSheet(text).results)
+              .flatMap((g) => g.rows)
+              .find((row) => {
+                const candidate = row.status === 'DSQ' ? splitName(row.name) : null;
+                return !!candidate && sameSwimmer({ ...candidate, birthYear: yearOf(row.yy) }, sw);
+              })?.reason
+          : undefined;
+        if (r) swim = {
+          ...base,
+          timeCs: r.timeCs,
+          status: r.status,
+          place: r.place,
+          ...(ageGroup ? { ageGroup } : {}),
+          points: r.points,
+          splits: lapsToSplits(r.laps),
+          ...(dsqReason ? { notes: `Disqualification : ${dsqReason}` } : {}),
+          ...(own ? {} : other(r.line)),
+        };
       } else {
         const own = names.map((n) => findSwimmerEntry(text, n, CLUB.lines)).find(Boolean);
         const e = own ?? names.map((n) => findSwimmerEntry(text, n)).find((x) => !!x && !!team(x.line));

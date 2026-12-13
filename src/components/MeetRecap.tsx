@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
-import { Avatar, overlay, PbDelta, Section, Segmented } from './ui';
+import { Avatar, overlay, PbDelta, PlaceLabel, Section, Segmented } from './ui';
 import { DeskColumns } from './Desk';
 import { Icon } from './Icon';
 import { championshipShort, useQualifying } from './Qualifying';
@@ -13,6 +13,8 @@ import { formatDelta, formatTime } from '../lib/time';
 import type { Meet, Swim, Swimmer } from '../store/types';
 import type { Championship } from '../lib/qualifying';
 import { memoLast } from '../lib/memo';
+import { navigate } from '../router';
+import { disqualificationReason } from '../lib/swimNotes';
 
 // Récaps et temps limites d'une compétition gardés d'une ouverture de la page à l'autre (mêmes données)
 const qualsOf = memoLast(
@@ -230,6 +232,92 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
         </div>
       )}
 
+    </Section>
+  );
+}
+
+/** Courses des nageurs suivis, regroupées en haut de la compétition (y compris s'ils nagent sous un autre club). */
+export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (swimmerId: string) => void }) {
+  const data = useData();
+  const pbFlags = usePbFlags();
+  const followed = useMemo(
+    () => data.swimmers.filter((w) => w.relation === 'child' || w.favorite),
+    [data.swimmers],
+  );
+  const followedIds = useMemo(() => new Set(followed.map((w) => w.id)), [followed]);
+  const bySwimmer = useMemo(() => {
+    const groups = new Map<string, Swim[]>();
+    for (const swim of data.swims) {
+      if (swim.meetId !== meet.id || swim.context !== 'competition' || !followedIds.has(swim.swimmerId)) continue;
+      groups.set(swim.swimmerId, [...(groups.get(swim.swimmerId) ?? []), swim]);
+    }
+    for (const swims of groups.values())
+      swims.sort((a, b) => a.date.localeCompare(b.date) || (a.eventNo ?? 999) - (b.eventNo ?? 999) || (a.heat ?? 999) - (b.heat ?? 999));
+    return followed.flatMap((swimmer) => {
+      const swims = groups.get(swimmer.id);
+      return swims?.length ? [{ swimmer, swims }] : [];
+    });
+  }, [data.swims, followed, followedIds, meet.id]);
+
+  if (!bySwimmer.length) return null;
+  const round = (swim: Swim) => (swim.round === 'TIM' ? '' : ` · ${swim.round === 'HEAT' ? 'Séries' : swim.round === 'SEMI' ? 'Demi-finale' : 'Finale'}`);
+  const status: Record<Swim['status'], string> = { OK: '', DSQ: 'DSQ · motif non disponible', DNS: 'Forfait', DNF: 'Abandon' };
+
+  return (
+    <Section title={`Mes nageurs suivis · ${bySwimmer.length} nageur${bySwimmer.length > 1 ? 's' : ''}`} id="meet-followed">
+      <div className="followed-meet-list">
+        {bySwimmer.map(({ swimmer, swims }) => (
+          <div className="followed-meet-person" key={swimmer.id}>
+            <button
+              type="button"
+              className="followed-meet-name"
+              onClick={() => (onJump ? onJump(swimmer.id) : navigate(`/swimmer/${swimmer.id}`))}
+              aria-label={`Voir les courses de ${fullName(swimmer)}`}
+            >
+              <Avatar swimmer={swimmer} size={30} />
+              <b>{fullName(swimmer)}</b>
+              <span>{swims.length} course{swims.length > 1 ? 's' : ''}</span>
+              <Icon name="chevronRight" aria-hidden="true" />
+            </button>
+            <div className="followed-meet-swims">
+              {swims.map((swim) => {
+                const done = swim.timeCs != null || swim.status !== 'OK';
+                const pb = pbFlags.get(swim.id);
+                const reason = swim.status === 'DSQ' ? disqualificationReason(swim.notes) : undefined;
+                const result = done
+                  ? swim.status !== 'OK'
+                    ? swim.status === 'DSQ' && reason ? `DSQ · ${reason}` : status[swim.status]
+                    : [formatTime(swim.timeCs!), swim.place ? <PlaceLabel key="place" place={swim.place} round={swim.round} /> : null]
+                        .filter(Boolean)
+                        .reduce<ReactNode[]>((parts, item, i) => (i ? [...parts, ' · ', item] : [item]), [])
+                  : [
+                      swim.startTime ? `≈ ${swim.startTime}` : 'À venir',
+                      swim.heat ? `Série ${swim.heat}` : null,
+                      swim.lane != null ? `ligne ${swim.lane}` : null,
+                      swim.entryCs ? `engagé en ${formatTime(swim.entryCs)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                return (
+                  <button type="button" className="followed-meet-swim" key={swim.id} onClick={() => navigate(`/swim/${swim.id}`)}>
+                    <span className="followed-meet-event">
+                      {swim.eventNo != null ? `Ép. ${swim.eventNo} · ` : ''}{eventLabel(swim.distance, swim.stroke)}{round(swim)}
+                      {meet.startDate !== (meet.endDate ?? meet.startDate) ? <small>{capitalize(formatLongDay(swim.date))}</small> : null}
+                    </span>
+                    <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
+                      {done && pb?.isPB && <span className="badge pb">PB</span>}
+                      <span>{result}</span>
+                      {done && pb?.isPB && pb.deltaCs != null && <span className="followed-meet-delta">−{formatTime(Math.abs(pb.deltaCs))}</span>}
+                    </span>
+                    <Icon name="chevronRight" className="chev" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="section-foot">Résultats, temps d’engagement et séries réunis ici pour tes nageurs suivis, qu’ils nagent pour l’ESN ou un autre club.</div>
     </Section>
   );
 }

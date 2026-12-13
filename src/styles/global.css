@@ -6679,6 +6679,152 @@ button.pcard-tr:active {
   align-items: start;
 }
 
+/* Suivi d'une compétition : actualisation visible et courses des nageurs suivis regroupées. */
+.meet-sync-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  margin: 4px 0 12px;
+  padding: 10px 13px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius, 14px);
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+}
+.meet-sync-status .live-dot {
+  width: 8px;
+  height: 8px;
+}
+.meet-sync-status.offline .live-dot {
+  background: var(--text-3);
+  animation: none;
+}
+.meet-sync-hint {
+  color: var(--text-2);
+}
+.followed-meet-list {
+  display: grid;
+  gap: 10px;
+}
+.followed-meet-person {
+  overflow: hidden;
+  border-radius: var(--radius, 14px);
+  background: var(--card);
+}
+.followed-meet-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 13px;
+  border: 0;
+  border-bottom: 1px solid var(--separator);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.followed-meet-name b {
+  min-width: 0;
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.followed-meet-name > span {
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.followed-meet-name svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+}
+.followed-meet-swim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto) 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.followed-meet-swim + .followed-meet-swim {
+  border-top: 1px solid var(--separator);
+}
+.followed-meet-event {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.followed-meet-event small {
+  display: block;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+.followed-meet-result {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.followed-meet-result.has-dsq-reason {
+  max-width: 200px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.dsq-reason {
+  color: var(--danger);
+  line-height: 1.25;
+  white-space: normal;
+}
+.pool-dsq-reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--danger);
+  line-height: 1.25;
+  white-space: normal;
+}
+.dsq-reason-card {
+  border-left: 3px solid var(--danger);
+  background: var(--danger-soft);
+}
+.followed-meet-delta {
+  color: var(--brand-green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.followed-meet-swim > .chev {
+  color: var(--text-2);
+}
+@media (max-width: 420px) {
+  .followed-meet-swim {
+    grid-template-columns: minmax(0, 1fr) minmax(92px, auto) 12px;
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  .followed-meet-result {
+    font-size: 12px;
+  }
+}
+
 .desk-side > .live-banners:first-child {
   margin-top: 10px;
 }

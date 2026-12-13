@@ -1,11 +1,11 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
 import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { CLUB } from '../club';
 import { navigate } from '../router';
-import { todayISO, ongoingBadge, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
+import { addDays, todayISO, ongoingBadge, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
 import { eventLabel, courseLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
 import { chronoCompare, clubMeets, countsForRecords, isValidResult, type TimelineEntry } from '../lib/stats';
@@ -17,15 +17,16 @@ import { overlay } from '../components/ui';
 import { DateBlock, TimelineMeetCard, useTimeline } from '../components/MeetTimeline';
 import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips';
 import { firstGroups, useProgressive } from '../components/progressive';
-import { findResultsNow } from './autoResults';
+import { findResultsNow, useSyncStatus } from './autoResults';
 import { capitalize, deName } from '../lib/text';
 import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
 import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
-import { ClubMeetRecap, ClubMeetSwimmers } from '../components/MeetRecap';
+import { ClubMeetRecap, ClubMeetSwimmers, FollowedMeetResults } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
 import { memoLast } from '../lib/memo';
+import { disqualificationReason } from '../lib/swimNotes';
 import { useQualifying } from '../components/Qualifying';
 import { DeskColumns, useWide, byPointer } from '../components/Desk';
 import type { Championship } from '../lib/qualifying';
@@ -49,6 +50,39 @@ const summariesOf = memoLast(meetSummaries);
 
 /** Championnat d'un temps à viser : « Belgique 11-14 ans · bassin 50 m » (le bassin, pas une distance). */
 const targetShort = (c: Championship) => `${c.name.replace(/^Championnats de /, '')} · bassin\u00a0${courseLabel(c.course)}`;
+
+/** État lisible du suivi automatique et accès à une actualisation manuelle sur une compétition active. */
+function CompetitionSyncStatus() {
+  const data = useData();
+  const progress = useSyncStatus();
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  const last = data.settings.liveSync.lastCheck;
+  const checkedAt = last ? new Date(last).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
+  const label = !online
+    ? `Hors connexion${checkedAt ? ` · données vérifiées le ${checkedAt}` : ''}`
+    : progress
+      ? `Recherche des résultats en cours${progress.total ? ` · ${progress.done}/${progress.total} compétitions` : '…'}`
+      : checkedAt
+        ? `Dernière recherche de résultats · ${checkedAt}`
+        : 'Suivi automatique des résultats activé';
+  return (
+    <div className={`meet-sync-status${online ? '' : ' offline'}`} role="status" aria-live="polite">
+      <span className="live-dot" aria-hidden="true" />
+      <span>{label}</span>
+      <span className="meet-sync-hint">Actualiser relance aussi la recherche des résultats.</span>
+    </div>
+  );
+}
 
 export function Meets() {
   const wide = useWide();
@@ -399,6 +433,7 @@ export function MeetDetail({ id }: { id: string }) {
 
   const today = todayISO();
   const isPast = (meet.endDate ?? meet.startDate) < today;
+  const monitoringLive = !!meet.liveId && today >= addDays(meet.startDate, -1) && today <= (meet.endDate ?? meet.startDate);
   const overview = liveSections(meet, liveInfo);
   const swimsBySwimmer = new Map<string, Swim[]>();
   for (const s of swims) swimsBySwimmer.set(s.swimmerId, [...(swimsBySwimmer.get(s.swimmerId) ?? []), s]);
@@ -413,6 +448,7 @@ export function MeetDetail({ id }: { id: string }) {
   const followedIds = new Set(swimmers.filter((w) => w.favorite || w.relation === 'child').map((w) => w.id));
   const mineGroups = bySwimmer.filter((g) => g.swimmer.id === focus?.id || followedIds.has(g.swimmer.id));
   const otherGroups = bySwimmer.filter((g) => !mineGroups.includes(g));
+  const followedMeetCount = bySwimmer.filter((g) => followedIds.has(g.swimmer.id)).length;
   // Courses des nageurs suivis (ou du nageur choisi) : agenda et tuiles. Sans nageur suivi, les tuiles
   // portent sur tout le club (titrées comme telles) et l'agenda ne reçoit que les dates, sans alarme.
   const mine = mineGroups.flatMap((g) => g.swims);
@@ -479,6 +515,7 @@ export function MeetDetail({ id }: { id: string }) {
                     swum ? null : s.lane != null ? `Ligne\u00a0${s.lane}` : null,
                   ].filter(Boolean);
                   const rank = s.place ? <PlaceLabel place={s.place} round={s.round} group={s.ageGroup} /> : null;
+                  const dsqReason = s.status === 'DSQ' ? disqualificationReason(s.notes) : undefined;
                   const targets = entryTargets(s, swimmer, swimsOf(data.swims, swimmer.id), qualifying, today, targetShort).slice(0, 2);
                   return (
                     <button
@@ -496,6 +533,7 @@ export function MeetDetail({ id }: { id: string }) {
                           {sub.length ? sub.map((x, i) => [i > 0 ? '\u00a0· ' : null, x]) : rank ? null : swimDate(s)}
                         </div>
                         {rank && <div className="row-sub">{rank}</div>}
+                        {dsqReason && <div className="row-sub dsq-reason">Motif : {dsqReason}</div>}
                       </div>
                       <div className="row-end">
                         <div
@@ -588,8 +626,10 @@ export function MeetDetail({ id }: { id: string }) {
         subtitle={`${formatRange(meet.startDate, meet.endDate)}${meet.city ? ` · ${meet.city}` : ''}`}
         back="/meets"
         wide={wide}
+        action={monitoringLive ? <RefreshButton /> : undefined}
       />
       <main className={`page${wide ? ' wide' : ''}`}>
+        {monitoringLive && <CompetitionSyncStatus />}
         <div className="list desk-rows">
           {/* Entraîneur au bord du bassin : l'ordre de passage de tout le club, minute par minute */}
           {swims.length > 0 && !isPast && (
@@ -618,12 +658,14 @@ export function MeetDetail({ id }: { id: string }) {
         </div>
 
         {/* L'ESN à cette compétition (dès les premiers résultats) : chiffres, records, limites, podiums et finales */}
+        <FollowedMeetResults meet={meet} onJump={(swimmerId) => jumpTo(`meet-sw-${swimmerId}`)} />
         <ClubMeetRecap meet={meet} onJump={(id) => jumpTo(`meet-sw-${id}`)} />
 
         {/* Page longue (tous les nageurs de l'ESN, puis la compétition) : raccourcis vers chaque partie */}
         {(bySwimmer.length > 2 || overview.figures || overview.program) && (
           <nav className="chips jump-chips" aria-label="Aller à">
             {[
+              followedMeetCount > 0 ? ['meet-followed', `Mes nageurs · ${followedMeetCount}`] : null,
               bySwimmer.length > 0 ? ['meet-swimmers', `Nageurs · ${bySwimmer.length}`] : null,
               overview.figures ? ['meet-figures', 'En chiffres'] : null,
               overview.medals ? ['meet-medals', 'Médailles'] : null,
