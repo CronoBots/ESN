@@ -197,5 +197,9 @@ describe('programme : une ligne par nageur de l’ESN', () => {
     expect(out.match(/class="program-swim"/g)).toHaveLength(1);
     expect(out.match(/program-fav/g)).toHaveLength(2);
     expect(out).toContain('Suivi : </span>Alice E.');
+    // Nageur choisi dans « Mon espace » (ni enfant ni suivi) : mis en avant aussi
+    const chosen = renderToStaticMarkup(createElement(ProgramSwims, { swims: [swim('b', { heat: 6 }), swim('d', { heat: 7 })], round: 'TIM', names, pbs: new Map(), mine: new Set(['d']) }));
+    expect(chosen.match(/class="program-swim fav"/g)).toHaveLength(1);
+    expect(chosen).toContain('Suivi : </span>Diane E.');
   });
 });
