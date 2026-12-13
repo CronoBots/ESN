@@ -248,7 +248,7 @@ export function splitLine(row: SheetRow): string | null {
  * Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement), ou
  * code de Splash en anglais « S1 - Initiating a start before the signal (SW 4.4) (Time: 10:31) ».
  */
-const REASON = /^(?:(?:[A-Z]{1,3}\s*)?\d+(?:\.\d+)*(?:\.?[a-z])?)\s*[-–—:]\s*\/?\s*(\S.*)$/i;
+const REASON = /^(?:(?:[A-Z]{1,3}\s*)?\d+(?:\.\d+)*(?:\.?[a-z])?)(?:\s*[-–—:]\s*|\s+\/?\s*)(\S.*)$/i;
 
 /** Motifs de disqualification courants des feuilles en anglais (Splash), en français ; les autres restent tels quels. */
 const REASON_FR: [RegExp, string][] = [
