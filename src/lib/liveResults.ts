@@ -530,6 +530,7 @@ export async function readMeetPdfs(
   swimmers: Swimmer[],
   club?: RegExp,
   members?: RegExp,
+  onlyEvents?: ReadonlySet<number>,
 ): Promise<{ found: Map<string, PdfSwim[]>; complete: boolean; candidates: ClubCandidate[] } | null> {
   const fresh = m.status !== 'finished';
   const keep = settledMeet(m);
@@ -554,7 +555,9 @@ export async function readMeetPdfs(
     if (text) whole = splitByEvent(text);
     else failed = true;
   }
-  const events = [...new Set([...docs.results.keys(), ...docs.starts.keys(), ...whole.keys()])].sort((a, b) => a - b);
+  const events = [...new Set([...docs.results.keys(), ...docs.starts.keys(), ...whole.keys()])]
+    .filter((no) => !onlyEvents || onlyEvents.has(no))
+    .sort((a, b) => a - b);
   const course = m.course ?? 'SCM';
   const texts = new Map<number, string>();
   await mapLimit(events, 4, async (no) => {
@@ -971,6 +974,48 @@ async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p:
         // Fiche swimrankings reliée automatiquement (identifiant présent dans les résultats officiels)
         if (!sw.swimrankingsId && a.swrid) patch.swimrankingsId = a.swrid;
         if (Object.keys(patch).length) profile.set(sw.id, patch);
+      }
+      // LENEX identifie bien les DSQ mais certains exports omettent leur commentaire. Compléter uniquement ces
+      // épreuves depuis la feuille PDF officielle, qui imprime le motif sous la ligne du nageur.
+      const needsReason = pending.filter((sw) =>
+        (found.get(sw.id) ?? []).some(
+          (entry) => entry.meet.liveId === m.id && entry.swims.some((s) => s.status === 'DSQ' && !s.notes && s.eventNo != null),
+        ),
+      );
+      const reasonEvents = new Set(
+        needsReason.flatMap((sw) =>
+          (found.get(sw.id) ?? [])
+            .filter((entry) => entry.meet.liveId === m.id)
+            .flatMap((entry) => entry.swims.filter((s) => s.status === 'DSQ' && !s.notes && s.eventNo != null).map((s) => s.eventNo!)),
+        ),
+      );
+      if (needsReason.length && reasonEvents.size) {
+        const pdf = await readMeetPdfs(m, needsReason, club, CLUB.member, reasonEvents);
+        for (const sw of needsReason) {
+          const pdfSwims = pdf?.found.get(sw.id) ?? [];
+          const reports = found.get(sw.id) ?? [];
+          const index = reports.findIndex((entry) => entry.meet.liveId === m.id);
+          if (index < 0) continue;
+          const entry = reports[index];
+          const swims = entry.swims.map((s) => {
+            if (s.status !== 'DSQ' || s.notes || s.eventNo == null) return s;
+            const official = pdfSwims.find(
+              (p) =>
+                p.status === 'DSQ' &&
+                !!p.notes &&
+                p.eventNo === s.eventNo &&
+                p.distance === s.distance &&
+                p.stroke === s.stroke &&
+                (!s.date || !p.date || p.date === s.date),
+            );
+            return official?.notes ? { ...s, notes: official.notes } : s;
+          });
+          if (swims.some((s, i) => s !== entry.swims[i])) {
+            const next = [...reports];
+            next[index] = { ...entry, swims };
+            found.set(sw.id, next);
+          }
+        }
       }
       // Compétition en direct avec des nageurs du club (sous le nom de l'ESN ou d'une autre équipe) : signalée au robot des notifications
       if (m.status === 'live' && !isMirrored(m.id) && ours) reportLiveMeet(m.id);
