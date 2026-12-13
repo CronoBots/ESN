@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import type { Course, Swim, Swimmer } from '../store/types';
-import { gridLabel, levelStatus, relativeGap, LEVELS, type Level, type LevelStatus } from '../lib/levels';
+import { gridLabel, levelStatus, relativeGap, LEVELS, officialLevelBests, type Level, type LevelStatus } from '../lib/levels';
 import { FFBN_GRID_URL } from '../lib/ffbnGrid';
-import { officialLevelBests } from '../lib/levels';
 import { courseLabel, eventLabel } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { todayISO } from '../lib/dates';
