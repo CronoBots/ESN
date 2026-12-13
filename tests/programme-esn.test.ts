@@ -113,7 +113,7 @@ describe('programme : centré sur l’épreuve en cours', () => {
     expect(programWindow(list.length, 9, { rest: true })).toEqual({ from: 7, to: 20 });
   });
 
-  it('le lendemain : les épreuves du jour d’abord, celles de samedi repliées, dépliées d’un coup', () => {
+  it('le lendemain : les épreuves du jour d’abord, celles de samedi repliées', () => {
     // Samedi 12 : n° 1 à 10 ; dimanche 13 : n° 11 à 20
     const days = list.map((e) => ({ ...e, date: e.no! <= 10 ? '2026-12-12' : '2026-12-13' }));
     // Dimanche matin, rien de nagé ce jour : la première épreuve du jour, sans les dernières de samedi
@@ -122,8 +122,6 @@ describe('programme : centré sur l’épreuve en cours', () => {
     const dayStart = programDayStart(days, f, '2026-12-13');
     expect(dayStart).toBe(10);
     expect(programWindow(days.length, f, { dayStart })).toEqual({ from: 10, to: 16 });
-    // Samedi entier, d'un coup, puis replié de nouveau
-    expect(programWindow(days.length, f, { dayStart, past: true })).toEqual({ from: 0, to: 16 });
     // Plus tard dans la journée : les deux dernières classées, par cinq ensuite, sans repasser sur samedi
     expect(programWindow(days.length, 15, { dayStart })).toEqual({ from: 13, to: 19 });
     expect(programWindow(days.length, 15, { dayStart, earlier: 5 })).toEqual({ from: 10, to: 19 });

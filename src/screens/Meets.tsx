@@ -22,7 +22,7 @@ import { capitalize, deName } from '../lib/text';
 import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
 import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
 import { ClubMeetRecap } from '../components/MeetRecap';
-import { MEDAL, meetSummaries } from '../lib/meetRecap';
+import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
 import { memoLast } from '../lib/memo';
@@ -385,8 +385,6 @@ export function MeetDetail({ id }: { id: string }) {
   const qualifying = useQualifying();
   // Grosse compétition (des dizaines de nageurs) : le haut de la page tout de suite, les autres nageurs juste après
   const full = useProgressive(id);
-  // Jours passés d'une compétition en cours (le lendemain, les courses du samedi) : repliés, dépliés à la demande
-  const [dayOpen, setDayOpen] = useState<Record<string, boolean>>({});
 
   if (!meet) {
     return (
@@ -438,17 +436,6 @@ export function MeetDetail({ id }: { id: string }) {
       const swumOf = (s: Swim) => s.timeCs != null || s.status !== 'OK';
       // Sa prochaine course (compétition en cours ou à venir) : mise en évidence
       const nextId = isPast ? undefined : list.find((s) => !swumOf(s) && s.date >= today)?.id;
-      const stillSwims = list.some((s) => (s.dayRange?.to ?? s.date) >= today);
-      /** Résumé d'un jour replié : courses, records personnels, médailles (« 4 courses · 2 PB · 🥇🥉 »). */
-      const daySummary = (ds: Swim[]) => {
-        const pbs = ds.filter((s) => pbFlags.get(s.id)?.isPB).length;
-        const medals = ds
-          .filter((s) => s.status === 'OK' && s.place != null && s.place <= 3 && (s.round === 'TIM' || s.round === 'FINAL'))
-          .sort((a, b) => a.place! - b.place!)
-          .map((s) => MEDAL[s.place!])
-          .join('');
-        return [`${ds.length}\u00a0course${ds.length > 1 ? 's' : ''}`, pbs ? `${pbs}\u00a0PB` : '', medals].filter(Boolean).join(' · ');
-      };
       return (
         <Section
           key={swimmer.id}
@@ -470,24 +457,10 @@ export function MeetDetail({ id }: { id: string }) {
           }
         >
           <div className="list">
-            {[...days.entries()].map(([day, ds]) => {
-              // Compétition en cours, jour terminé (vendredi, samedi) : replié, résumé dans son en-tête, pour laisser
-              // la place aux courses du jour ; un nageur qui n'a plus de course garde ses résultats sous les yeux
-              const foldable = !isPast && stillSwims && (ds[0].dayRange?.to ?? ds[0].date) < today;
-              const key = `${swimmer.id}|${day}`;
-              const open = !foldable || (dayOpen[key] ?? false);
-              return (
+            {[...days.entries()].map(([day, ds]) => (
               <div key={day}>
-                {foldable ? (
-                  <button type="button" className="group-head day-fold" aria-expanded={open} onClick={() => setDayOpen((o) => ({ ...o, [key]: !open }))}>
-                    <Icon name="chevronRight" className="day-fold-chev" />
-                    <span className="day-fold-day">{swimLongDay(ds[0])}</span>
-                    <span className="day-fold-n">{daySummary(ds)}</span>
-                  </button>
-                ) : (
-                  <div className="group-head">{swimLongDay(ds[0])}</div>
-                )}
-                {open && ds.map((s) => {
+                <div className="group-head">{swimLongDay(ds[0])}</div>
+                {ds.map((s) => {
                   const pb = pbFlags.get(s.id);
                   const prev = bestOf(swimmer.id, s);
                   // Ligne 1 : quand et où nager ; ligne 2 : le classement
@@ -593,8 +566,7 @@ export function MeetDetail({ id }: { id: string }) {
                   );
                 })}
               </div>
-              );
-            })}
+            ))}
           </div>
         </Section>
       );
