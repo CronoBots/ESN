@@ -1,5 +1,6 @@
-import type { Course, Gender, Stroke } from '../store/types';
+import type { Course, Gender, Stroke, Swim } from '../store/types';
 import { FFBN_GRID, FFBN_GRID_YEARS } from './ffbnGrid';
+import { personalBests } from './stats';
 
 /**
  * Niveaux de référence FFBN (Mistral, Trident, Requin) d'un nageur sur une
@@ -13,6 +14,16 @@ export const LEVELS: Level[] = ['Mistral', 'Trident', 'Requin'];
 /** Âges couverts par la grille : de 8 ans à « 19 et plus ». Les masters (25 ans et plus) ont leurs propres références. */
 const MIN_AGE = 8;
 const MAX_AGE = 24;
+
+/**
+ * Meilleurs temps recevables pour l'évaluation des niveaux FFBN.
+ * Les écussons sont attribués sur des performances en compétition officielle :
+ * un temps d'entraînement ne doit jamais faire apparaître un niveau comme atteint,
+ * même si le réglage général de l'application inclut les entraînements dans les records.
+ */
+export function officialLevelBests(swims: Swim[], swimmerId: string): Map<string, Swim> {
+  return personalBests(swims, swimmerId, false);
+}
 
 export interface LevelTime {
   level: Level;
