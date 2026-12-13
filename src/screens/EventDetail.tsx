@@ -13,6 +13,8 @@ interface ClubRecordLine {
   /** Bassin du record de la liste quand ce n'est pas celui de la page. */
   pool?: string;
   own: boolean;
+  /** Ligne correspondante dans les records du club (bonne liste, catégorie et épreuve). */
+  to: string;
 }
 import { Avatar, Empty, NavBar, Section, Segmented, StrokeTag } from '../components/ui';
 import { useWide, byPointer } from '../components/Desk';
@@ -78,8 +80,18 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
           year: off.date?.slice(0, 4),
           pool: off.course && off.course !== course ? courseLabel(off.course) : undefined,
           own: holderSwimmer(off, data.swimmers)?.id === swimmer.id,
+          to: `/club-records?vue=liste&sexe=${swimmer.gender}&cat=${off.section}&epreuve=${distance}-${stroke}`,
         };
-      return rec ? { key: rec.swim.id, timeCs: rec.swim.timeCs, who: fullName(rec.swimmer), year: rec.swim.date.slice(0, 4), own: rec.swimmer.id === swimmer.id } : undefined;
+      return rec
+        ? {
+            key: rec.swim.id,
+            timeCs: rec.swim.timeCs,
+            who: fullName(rec.swimmer),
+            year: rec.swim.date.slice(0, 4),
+            own: rec.swimmer.id === swimmer.id,
+            to: `/club-records?vue=${course}&sexe=${swimmer.gender}&age=${bandId}&epreuve=${distance}-${stroke}`,
+          }
+        : undefined;
     };
     const out: (ClubRecordLine & { label: string })[] = [];
     const atAge = band ? pick(band.id, clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender, band }).get(k)) : undefined;
@@ -198,12 +210,13 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
               </div>
 
               {clubRecs.length > 0 && (
-                <button className="club-record-lines" onClick={() => navigate('/club-records')}>
-                  {clubRecs.map(({ label, timeCs, who, year, pool, own, key }) => {
+                <div className="club-record-lines links">
+                  {clubRecs.map(({ label, timeCs, who, year, pool, own, key, to }) => {
                     const gap = best?.timeCs != null ? best.timeCs - timeCs : 0;
                     const official = key.startsWith('liste-');
+                    // Chaque ligne ouvre sa liste : la catégorie d'âge du record, pas « toutes catégories »
                     return (
-                      <span key={label} className="club-record-line">
+                      <button key={label} className="club-record-line" onClick={() => navigate(to)}>
                         <Icon name="trophy" aria-hidden="true" />
                         <span>
                           {official || recordComplete(course, distance, stroke) ? 'Record du club' : 'Meilleur temps connu à l’ESN'} {label} :{' '}
@@ -218,10 +231,11 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                             </>
                           )}
                         </span>
-                      </span>
+                        <Icon name="chevronRight" className="club-record-chev" aria-hidden="true" />
+                      </button>
                     );
                   })}
-                </button>
+                </div>
               )}
 
               {candidates.length > 0 && (

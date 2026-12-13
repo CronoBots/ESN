@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, hasClubMembers, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
 import { DeskColumns, useWide } from '../components/Desk';
 import { Icon } from '../components/Icon';
-import { navigate } from '../router';
+import { navigate, useRoute } from '../router';
 import { COURSES, STROKES, courseLabel, distancesFor, eventLabel } from '../lib/events';
 import { AGE_BANDS, ageAt, bandForAge, clubRecords, recordComplete, recordKey, shortcutSwimmer } from '../lib/clubRecords';
 import { OFFICIAL_SECTIONS, officialStandings, type OfficialStanding } from '../lib/officialRecords';
@@ -29,12 +29,28 @@ export function ClubRecords() {
   const official = data.officialRecords;
   // Nageur suivi ou ajouté à la main seulement (pas un nageur du club pris par défaut quand on n'en suit aucun)
   const selected = shortcutSwimmer(useSelectedSwimmer());
-  const [view, setView] = useState<View>(official ? 'list' : data.settings.defaultCourse);
+  // Ouverte depuis la ligne d'un record (fiche d'une épreuve) : liste, filles/garçons, catégorie et épreuve de ce record
+  const query = useRoute().query;
+  const asked = (key: string, ids: string[]) => {
+    const v = query.get(key);
+    return v != null && ids.includes(v) ? v : undefined;
+  };
+  const askedView = asked('vue', ['liste', ...COURSES.map((c) => c.id)]);
+  const [view, setView] = useState<View>(
+    askedView && askedView !== 'liste' ? (askedView as Course) : official ? 'list' : data.settings.defaultCourse,
+  );
   const shown: View = view === 'list' && !official ? data.settings.defaultCourse : view;
   const course: Course = shown === 'list' ? data.settings.defaultCourse : shown;
-  const [gender, setGender] = useState<Gender>(selected?.gender ?? 'F');
-  const [bandId, setBandId] = useState('all');
-  const [sectionId, setSectionId] = useState('all');
+  const [gender, setGender] = useState<Gender>((asked('sexe', ['F', 'M']) as Gender | undefined) ?? selected?.gender ?? 'F');
+  const [bandId, setBandId] = useState(asked('age', AGE_BANDS.map((b) => b.id)) ?? 'all');
+  const [sectionId, setSectionId] = useState(asked('cat', OFFICIAL_SECTIONS.map((s) => s.id)) ?? 'all');
+  const target = query.get('epreuve') ?? undefined;
+  // Épreuve demandée : amenée au milieu de l'écran une fois la page affichée
+  useEffect(() => {
+    if (!target) return;
+    const id = requestAnimationFrame(() => document.getElementById(`rec-${target}`)?.scrollIntoView({ block: 'center' }));
+    return () => cancelAnimationFrame(id);
+  }, [target]);
   const band = AGE_BANDS.find((b) => b.id === bandId) ?? AGE_BANDS[0];
   const meetsById = useMemo(() => new Map(data.meets.map((m) => [m.id, m])), [data.meets]);
   const records = useMemo(
@@ -122,7 +138,7 @@ export function ClubRecords() {
         )}
 
         {shown === 'list' ? (
-          <OfficialList standings={standings} />
+          <OfficialList standings={standings} target={target} />
         ) : records.size === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
             <Empty icon="trophy" title="Pas encore de record" text="Aucun temps dans cette sélection." />
@@ -152,7 +168,12 @@ export function ClubRecords() {
                     const meet = swim.meetId ? meetsById.get(swim.meetId) : undefined;
                     const pts = pointsFor(swim, swimmer);
                     return (
-                      <button key={d} className="row record-row" onClick={() => navigate(`/event/${swimmer.id}/${course}/${d}/${st.id}`)}>
+                      <button
+                        key={d}
+                        id={`rec-${d}-${st.id}`}
+                        className={`row record-row${target === `${d}-${st.id}` ? ' target' : ''}`}
+                        onClick={() => navigate(`/event/${swimmer.id}/${course}/${d}/${st.id}`)}
+                      >
                         <StrokeTag stroke={st.id} distance={d} />
                         <div className="row-body">
                           <div className="row-title">{eventLabel(d, st.id)}</div>
@@ -207,7 +228,7 @@ export function ClubRecords() {
 }
 
 /** Records d'une catégorie de la liste officielle, par nage. */
-function OfficialList({ standings }: { standings: OfficialStanding[] }) {
+function OfficialList({ standings, target }: { standings: OfficialStanding[]; target?: string }) {
   if (!standings.length)
     return (
       <div className="card" style={{ marginTop: 16 }}>
@@ -234,7 +255,7 @@ function OfficialList({ standings }: { standings: OfficialStanding[] }) {
           >
             <div className="list">
               {rows.map((r) => (
-                <OfficialRow key={`${r.distance}-${r.stroke}`} row={r} />
+                <OfficialRow key={`${r.distance}-${r.stroke}`} row={r} target={target === `${r.distance}-${r.stroke}`} />
               ))}
             </div>
           </Section>
@@ -244,13 +265,15 @@ function OfficialList({ standings }: { standings: OfficialStanding[] }) {
   );
 }
 
-function OfficialRow({ row }: { row: OfficialStanding }) {
+function OfficialRow({ row, target }: { row: OfficialStanding; target?: boolean }) {
   const { distance, stroke, official, holder, newer } = row;
+  const rowId = `rec-${distance}-${stroke}`;
+  const cls = `row record-row${target ? ' target' : ''}`;
   // Record battu depuis la liste : la course du membre, et l'ancien record de la liste en dessous
   if (newer) {
     const { swim, swimmer, age } = newer;
     return (
-      <button className="row record-row" onClick={() => navigate(`/event/${swimmer.id}/${swim.course}/${distance}/${stroke}`)}>
+      <button id={rowId} className={cls} onClick={() => navigate(`/event/${swimmer.id}/${swim.course}/${distance}/${stroke}`)}>
         <StrokeTag stroke={stroke} distance={distance} />
         <div className="row-body">
           <div className="row-title">{eventLabel(distance, stroke)}</div>
@@ -301,10 +324,12 @@ function OfficialRow({ row }: { row: OfficialStanding }) {
   );
   // Détenteur connu et bassin indiqué : on ouvre sa fiche de l'épreuve
   return holder && official.course ? (
-    <button className="row record-row" onClick={() => navigate(`/event/${holder.id}/${official.course}/${distance}/${stroke}`)}>
+    <button id={rowId} className={cls} onClick={() => navigate(`/event/${holder.id}/${official.course}/${distance}/${stroke}`)}>
       {body}
     </button>
   ) : (
-    <div className="row record-row">{body}</div>
+    <div id={rowId} className={cls}>
+      {body}
+    </div>
   );
 }

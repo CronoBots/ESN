@@ -4384,6 +4384,54 @@ button.meet-nav-btn:active {
   color: #c98a00;
 }
 
+/* Fiche d'une épreuve : chaque record ouvre sa ligne dans les records du club */
+.club-record-lines.links {
+  gap: 0;
+  padding: 2px 0;
+}
+
+.club-record-lines.links .club-record-line {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.club-record-lines.links .club-record-line + .club-record-line {
+  border-top: 0.5px solid var(--separator);
+}
+
+.club-record-lines.links .club-record-line:active {
+  background: var(--fill-2);
+}
+
+@media (hover: hover) {
+  .club-record-lines.links .club-record-line:hover {
+    background: var(--fill-2);
+  }
+}
+
+.club-record-line .club-record-chev {
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 0 0 auto;
+  color: var(--text-3);
+}
+
+/* Record demandé depuis la fiche d'une épreuve : repéré d'un coup d'œil */
+.record-row.target {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--fill);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
 .club-row,
 .follow-list .row,
 .swim-list .row {
