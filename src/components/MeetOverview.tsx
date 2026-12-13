@@ -134,7 +134,20 @@ const OUT: Record<Swim['status'], string> = { OK: '', DSQ: 'disq.', DNS: 'forfai
  * passage estimée de sa série ; après : place (couleur du podium), PB et temps. Colonnes alignées d'un nageur à
  * l'autre (place à gauche, heure à droite).
  */
-export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; round: Round; names: Map<string, Swimmer>; pbs: Map<string, { isPB: boolean }> }) {
+export function ProgramSwims({
+  swims,
+  round,
+  names,
+  pbs,
+  mine,
+}: {
+  swims: Swim[];
+  round: Round;
+  names: Map<string, Swimmer>;
+  pbs: Map<string, { isPB: boolean }>;
+  /** Nos nageurs (enfants, nageurs suivis, nageur choisi) ; sinon enfants et nageurs suivis. */
+  mine?: Set<string>;
+}) {
   const podium = round === 'TIM' || round === 'FINAL';
   const swum = (s: Swim) => s.timeCs != null || s.status !== 'OK';
   const placed = swims.some((s) => s.status === 'OK' && s.place != null);
@@ -165,8 +178,8 @@ export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; roun
         const w = names.get(s.swimmerId);
         const where = [s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(' · ');
         const place = s.status === 'OK' && s.place != null ? s.place : undefined;
-        // Nos nageurs (enfants, nageurs suivis) : ressortent dans la liste
-        const fav = !!w && (w.favorite || w.relation === 'child');
+        // Nos nageurs (enfants, nageurs suivis, nageur choisi dans « Mon espace ») : ressortent dans la liste
+        const fav = mine ? mine.has(s.swimmerId) : !!w && (w.favorite || w.relation === 'child');
         return (
           <li key={s.id} className={`program-swim${fav ? ' fav' : ''}`}>
             {placed && (
@@ -302,6 +315,12 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   const data = useData();
   const pbFlags = usePbFlags();
   const names = useMemo(() => new Map(data.swimmers.map((w) => [w.id, w])), [data.swimmers]);
+  // Nos nageurs, mis en avant dans les listes : enfants, nageurs suivis, et celui choisi dans « Mon espace »
+  const selectedId = data.settings.selectedSwimmerId;
+  const mine = useMemo(
+    () => new Set([...data.swimmers.filter((w) => w.favorite || w.relation === 'child').map((w) => w.id), ...(selectedId ? [selectedId] : [])]),
+    [data.swimmers, selectedId],
+  );
   const meetSwims = useMemo(() => data.swims.filter((s) => s.meetId === meet.id && s.eventNo != null), [data.swims, meet.id]);
   const allEvents = useMemo(() => overview?.events ?? program?.events ?? [], [overview, program]);
   // Nageurs de l'ESN de chaque épreuve : classés d'abord (par place, puis temps), puis par heure de passage
@@ -424,7 +443,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
                 </div>
               </div>
               <Icon name="chevronRight" className="chev program-chev" />
-              {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
+              {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} mine={mine} />}
             </button>
           );
         })}
