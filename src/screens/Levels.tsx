@@ -66,7 +66,7 @@ export function LevelsScreen() {
   const rowsBy = useMemo(() => {
     const out: Record<Course, Row[]> = { SCM: [], LCM: [] };
     if (!swimmer) return out;
-    const bests = officialLevelBests(mine, swimmer.id);
+    const bests = officialLevelBests(mine, swimmer.id, year);
     for (const c of COURSES)
       for (const st of STROKES)
         for (const d of distancesFor(st.id, c.id)) {
