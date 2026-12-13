@@ -7411,3 +7411,765 @@ button.pcard-tr:active {
   .dashboard-shortcut:hover,
   .dashboard-best:hover { transform: translateY(-1px); box-shadow: var(--shadow-lg); }
 }
+
+
+/* =========================================================================
+   ESN MOBILE SPORT — expérimentation réversible
+   Portée : smartphones et tablettes uniquement. Le thème desktop reste intact.
+   Palette : bassin nuit, bleu électrique ESN, accent orange compétition.
+   ========================================================================= */
+@media (max-width: 899px) {
+  :root {
+    color-scheme: dark;
+    --bg: #081426;
+    --bg-solid: #081426;
+    --card: #102139;
+    --card-2: #142943;
+    --card-3: #1b3552;
+    --fill: rgba(224, 239, 255, 0.07);
+    --fill-2: rgba(224, 239, 255, 0.12);
+    --separator: rgba(190, 216, 245, 0.13);
+    --text: #f3f7fc;
+    --text-2: #b6c6d9;
+    --text-3: #8fa6c0;
+    --accent: #55baff;
+    --accent-fill: #1876d2;
+    --accent-ink: #06172a;
+    --accent-soft: rgba(65, 165, 255, 0.16);
+    --success: #55d995;
+    --success-soft: rgba(85, 217, 149, 0.15);
+    --danger: #ff7180;
+    --danger-soft: rgba(255, 113, 128, 0.14);
+    --warning: #ffb15c;
+    --gold: #f3c65e;
+    --bar-bg: rgba(8, 20, 38, 0.88);
+    --glass: rgba(15, 34, 57, 0.88);
+    --glass-border: rgba(191, 219, 250, 0.16);
+    --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.22);
+    --shadow: 0 0 0 1px rgba(190, 216, 245, 0.07), 0 8px 24px rgba(0, 0, 0, 0.16);
+    --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.32);
+    --brand-solid: #1768c5;
+    --chart-line: #55baff;
+    --chart-2: #ff914d;
+    --chart-3: #55d995;
+    --chart-grid: rgba(190, 216, 245, 0.14);
+    --chart-goal: #f3c65e;
+  }
+
+  html,
+  body {
+    background: var(--bg-solid);
+    color: var(--text);
+  }
+
+  .app,
+  .main {
+    background: var(--bg);
+  }
+
+  .page {
+    padding-right: calc(14px + var(--safe-right));
+    padding-left: calc(14px + var(--safe-left));
+  }
+
+  .navbar,
+  .large-head,
+  .large-title {
+    color: var(--text);
+  }
+
+  .large-subtitle,
+  .dashboard-welcome p:not(.dashboard-eyebrow) {
+    color: var(--text-2);
+  }
+
+  .dashboard-eyebrow {
+    color: #ffad68;
+  }
+
+  .dashboard-meet-card {
+    background: linear-gradient(132deg, #1768c5 0%, #104b91 58%, #102b50 100%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .dashboard-meet-topline > b {
+    border-color: rgba(255, 177, 92, 0.48);
+    background: rgba(255, 145, 77, 0.18);
+    color: #ffe0c5;
+  }
+
+  .dashboard-stat,
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .dashboard-best,
+  .dashboard-no-meet,
+  .dashboard-empty-card {
+    border-color: var(--separator);
+    background-color: var(--card);
+    color: var(--text);
+  }
+
+  .dashboard-stat.featured {
+    border-color: rgba(85, 186, 255, 0.48);
+    background: linear-gradient(135deg, rgba(33, 117, 190, 0.28), rgba(16, 33, 57, 0.96));
+  }
+
+  .dashboard-stat-icon,
+  .dashboard-shortcut-icon,
+  .dashboard-meet-icon,
+  .dashboard-empty-icon {
+    background: rgba(85, 186, 255, 0.14);
+    color: #75c9ff;
+  }
+
+  .dashboard-profile-link {
+    border-color: var(--separator);
+    background: var(--card);
+    color: var(--text);
+  }
+
+  .dashboard-sync {
+    color: var(--text-2);
+  }
+
+  .dashboard-sync.offline .dashboard-sync-dot {
+    background: #ffb15c;
+    box-shadow: 0 0 0 3px rgba(255, 177, 92, 0.15);
+  }
+
+  .dashboard-entry-list > button:not(.dashboard-entry-more) {
+    border-bottom-color: var(--separator);
+    color: var(--text);
+  }
+
+  .dashboard-entry-time,
+  .dashboard-stat-label,
+  .dashboard-stat-note,
+  .dashboard-best-label,
+  .dashboard-best-time span,
+  .dashboard-shortcut small,
+  .dashboard-shortcut > svg {
+    color: var(--text-2);
+  }
+
+  .dashboard-shortcut {
+    border-bottom-color: var(--separator);
+    color: var(--text);
+  }
+
+  .tabbar {
+    border-color: rgba(190, 216, 245, 0.2);
+    background: rgba(12, 29, 49, 0.9);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  }
+
+  .tab {
+    color: #a9bad0;
+  }
+
+  .tab.active {
+    background: linear-gradient(135deg, rgba(47, 145, 229, 0.24), rgba(47, 145, 229, 0.1));
+    color: #78caff;
+  }
+
+  .tabbar-fade {
+    background: linear-gradient(to top, var(--bg-solid) 25%, rgba(8, 20, 38, 0));
+  }
+
+  .refresh-btn,
+  .icon-btn.filled {
+    background: rgba(85, 186, 255, 0.15);
+    color: #78caff;
+  }
+
+  .dashboard-meet-cta {
+    color: #fff;
+  }
+}
+
+@media (max-width: 520px) {
+  .tabbar {
+    min-height: 64px;
+    padding: 5px 6px;
+  }
+
+  .tab {
+    min-height: 52px;
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  .tab svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .dashboard-page {
+    --dashboard-gap: 14px;
+  }
+
+  .dashboard-welcome h1 {
+    letter-spacing: -0.035em;
+  }
+
+  .dashboard-meet-card {
+    border-radius: 20px;
+  }
+
+  .dashboard-stat,
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .dashboard-best {
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
+  }
+}
+
+
+/* =========================================================================
+   ESN MOBILE SPORT — finition UX transversale
+   Toutes les pages mobiles : accueil, nageurs, compétitions, résultats,
+   performances, club et réglages. Aucun changement de logique métier.
+   ========================================================================= */
+@media (max-width: 899px) {
+  /* Lisibilité générale et profondeur des surfaces */
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background: var(--bg-solid);
+    color: var(--text);
+  }
+
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  .main {
+    min-height: 100dvh;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .page {
+    max-width: 760px;
+    padding-top: 6px;
+    padding-bottom: calc(92px + var(--safe-bottom));
+  }
+
+  .large-head {
+    max-width: 760px;
+  }
+
+  .large-title {
+    color: var(--text);
+    letter-spacing: -0.035em;
+  }
+
+  .large-subtitle,
+  .muted,
+  .small,
+  .section-foot,
+  .section-caption,
+  .empty p {
+    color: var(--text-2);
+  }
+
+  .section {
+    margin-top: 22px;
+  }
+
+  .section:first-child {
+    margin-top: 8px;
+  }
+
+  .section-head {
+    align-items: center;
+    padding: 0 2px 9px;
+  }
+
+  .section-title {
+    color: var(--text);
+    font-size: clamp(20px, 5vw, 23px);
+    letter-spacing: -0.025em;
+  }
+
+  /* Cartes et listes cohérentes dans toutes les rubriques */
+  .card,
+  .list,
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .club-card,
+  .pcard,
+  .tl-card,
+  .weekend-card,
+  .result-hero {
+    border: 1px solid var(--separator);
+    border-radius: 17px;
+    background-color: var(--card);
+    color: var(--text);
+    box-shadow: var(--shadow);
+  }
+
+  .card.pad {
+    padding: 15px;
+  }
+
+  .row {
+    min-height: 52px;
+    padding-right: 14px;
+    padding-left: 14px;
+    color: var(--text);
+  }
+
+  .row + .row::before,
+  .row-sep::before,
+  .field + .field::before,
+  .field-sep::before {
+    background: var(--separator);
+  }
+
+  .row-body,
+  .row-body b,
+  .row-title,
+  .club-row,
+  .club-row-main,
+  .program-swim,
+  .follow-list {
+    min-width: 0;
+    color: var(--text);
+  }
+
+  /* Navigation : espace tactile, contraste et safe areas iOS */
+  .tabbar {
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    bottom: calc(8px + var(--safe-bottom));
+    width: auto;
+    max-width: 520px;
+    min-height: 66px;
+    height: calc(var(--tabbar-h) + 4px);
+    padding: 5px;
+    border: 1px solid rgba(164, 205, 244, 0.22);
+    border-radius: 22px;
+    background: rgba(9, 25, 44, 0.94);
+    -webkit-backdrop-filter: saturate(160%) blur(22px);
+    backdrop-filter: saturate(160%) blur(22px);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .tab {
+    min-height: 54px;
+    gap: 3px;
+    border-radius: 16px;
+    color: #a9bad0;
+    font-size: clamp(9px, 2.45vw, 11px);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .tab svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.9;
+  }
+
+  .tab.active {
+    background: linear-gradient(145deg, rgba(52, 151, 235, 0.24), rgba(30, 104, 176, 0.13));
+    color: #82ceff;
+    box-shadow: inset 0 0 0 1px rgba(104, 194, 255, 0.16);
+  }
+
+  .tabbar-fade {
+    height: calc(100px + var(--safe-bottom));
+    background: linear-gradient(to top, #081426 38%, rgba(8, 20, 38, 0));
+  }
+
+  /* Interactions : tailles de cible confortables, sans grossir les contrôles denses */
+  .btn,
+  button.btn,
+  .icon-btn,
+  .refresh-btn {
+    min-height: 44px;
+  }
+
+  .btn {
+    border-radius: 13px;
+    font-weight: 700;
+  }
+
+  .btn.secondary,
+  .btn.ghost {
+    border: 1px solid var(--separator);
+  }
+
+  .icon-btn,
+  .refresh-btn {
+    border-radius: 13px;
+  }
+
+  .textinput,
+  .search-field,
+  input[type='search'],
+  input[type='text'],
+  input[type='date'],
+  input[type='time'],
+  select,
+  textarea {
+    color: var(--text);
+    border-color: var(--separator);
+  }
+
+  .textinput,
+  .search-field,
+  input[type='search'] {
+    background: #0b1c31;
+    border: 1px solid rgba(167, 202, 236, 0.18);
+    border-radius: 13px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #8299b4;
+    opacity: 1;
+  }
+
+  select option {
+    background: #102139;
+    color: #f3f7fc;
+  }
+
+  .segmented {
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid var(--separator);
+    border-radius: 13px;
+    background: #0b1c31;
+  }
+
+  .segmented button {
+    min-height: 40px;
+    border-radius: 10px;
+    color: var(--text-2);
+    font-weight: 650;
+  }
+
+  .segmented button.active {
+    background: #1b3a5b;
+    color: #f4f9ff;
+    box-shadow: inset 0 0 0 1px rgba(112, 190, 255, 0.2);
+  }
+
+  .chip,
+  .pill-toggle,
+  .switcher button {
+    border: 1px solid var(--separator);
+    background: var(--card-2);
+    color: var(--text-2);
+  }
+
+  .chip.active,
+  .switcher button.active {
+    border-color: rgba(85, 186, 255, 0.5);
+    background: rgba(40, 133, 211, 0.24);
+    color: #9bd9ff;
+  }
+
+  .switcher {
+    gap: 9px;
+    padding-top: 8px;
+    padding-bottom: 12px;
+  }
+
+  .switcher button {
+    min-height: 44px;
+    height: 44px;
+    padding-right: 14px;
+    font-size: 14px;
+  }
+
+  /* Résultats, séries et performances : les chiffres restent prioritaires */
+  .heat-row,
+  .rank-row,
+  .record-row,
+  .club-record-line,
+  .pcard-row,
+  .tl-event,
+  .tl-swim,
+  .pool-event,
+  .program-swim,
+  .weekend-swimmer-meet {
+    color: var(--text);
+    border-color: var(--separator);
+  }
+
+  .heat-row,
+  .rank-row,
+  .record-row,
+  .pcard-row,
+  .tl-event,
+  .tl-swim,
+  .pool-event,
+  .program-swim {
+    background-color: transparent;
+  }
+
+  .heat-time,
+  .heat-pts,
+  .pcard-kpi-value,
+  .pcard-strong,
+  .record,
+  .result-hero,
+  .rank-gain {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .heat-summary,
+  .heat-block,
+  .pcard-section,
+  .pcard-kpi,
+  .pcard-facts,
+  .pcard-list,
+  .season-table,
+  .medal-table,
+  .bt-table,
+  .lv-table {
+    border-color: var(--separator);
+    background-color: var(--card);
+    color: var(--text);
+  }
+
+  .heat-cat,
+  .heat-cat-n,
+  .pcard-kpi-label,
+  .pcard-kpi-sub,
+  .pcard-th,
+  .chart-note,
+  .chart-readout,
+  .chart-tip,
+  .profile-updated,
+  .meet-sync-hint,
+  .meet-sync-status {
+    color: var(--text-2);
+  }
+
+  .chart,
+  .hero-trend-chart {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .chart svg,
+  .hero-trend-chart svg {
+    max-width: 100%;
+  }
+
+  .chart-tip {
+    background: #142943;
+    border: 1px solid var(--separator);
+  }
+
+  /* Pages de compétition : programme, timeline et calendrier */
+  .meet-nav,
+  .meet-nav-btn,
+  .club-event-card,
+  .club-event,
+  .weekend-card,
+  .club-event-group,
+  .club-event-head,
+  .club-event-meta {
+    border-color: var(--separator);
+    color: var(--text);
+  }
+
+  .club-event-card,
+  .club-event,
+  .weekend-card,
+  .club-event-group {
+    border-radius: 15px;
+    background: var(--card);
+  }
+
+  .club-event-note,
+  .club-event-wait,
+  .club-event-text,
+  .club-event-meta,
+  .meet-nav-name,
+  .rank-note {
+    color: var(--text-2);
+  }
+
+  /* Fenêtres, feuilles et recherche */
+  .sheet,
+  .sheet-search {
+    background: #0b1c31;
+    color: var(--text);
+  }
+
+  .sheet {
+    border: 1px solid rgba(180, 211, 241, 0.18);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .sheet-backdrop {
+    background: rgba(1, 8, 17, 0.68);
+  }
+
+  .search-clear {
+    color: var(--text-2);
+  }
+
+  /* Le contenu imprimable conserve son apparence dédiée */
+  .sel-demo,
+  .sel-demo * {
+    color: #222;
+  }
+
+  /* Respect du défilement horizontal des filtres et absence de débordement global */
+  .chips,
+  .switcher,
+  .meet-nav,
+  .compare-chips,
+  .pool-chips {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline-color: #79caff;
+  }
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding-right: calc(13px + var(--safe-right));
+    padding-left: calc(13px + var(--safe-left));
+  }
+
+  .section {
+    margin-top: 20px;
+  }
+
+  .card.pad {
+    padding: 13px;
+  }
+
+  .dashboard-welcome {
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .dashboard-welcome h1 {
+    font-size: clamp(29px, 8vw, 34px);
+  }
+
+  .dashboard-welcome p:not(.dashboard-eyebrow) {
+    font-size: 13px;
+  }
+
+  .dashboard-top-grid,
+  .dashboard-columns {
+    gap: 12px;
+  }
+
+  .dashboard-meet-card {
+    min-height: 168px;
+    padding: 16px;
+    border-radius: 19px;
+  }
+
+  .dashboard-meet-card h2 {
+    margin-top: 15px;
+    font-size: 21px;
+  }
+
+  .dashboard-stat {
+    min-height: 68px;
+    padding: 9px;
+    border-radius: 14px;
+  }
+
+  .dashboard-stat > b {
+    font-size: 23px;
+  }
+
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .dashboard-best,
+  .dashboard-no-meet {
+    border-radius: 15px;
+  }
+
+  .tabbar {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    min-height: 64px;
+  }
+
+  .tab {
+    font-size: 9px;
+  }
+
+  .tab svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .section-head .section-link {
+    padding: 11px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tab {
+    gap: 2px;
+    font-size: 8px;
+  }
+
+  .tab svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .dashboard-stats {
+    gap: 7px;
+  }
+
+  .dashboard-stat {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .dashboard-stat-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .dashboard-stat > b {
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .card,
+  .btn,
+  .dashboard-meet-card,
+  .dashboard-stat,
+  .dashboard-shortcut,
+  .dashboard-best {
+    transition: none !important;
+    animation: none !important;
+  }
+}
