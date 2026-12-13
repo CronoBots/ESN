@@ -6,10 +6,11 @@ import { FFBN_GRID } from '../src/lib/ffbnGrid';
 describe('performances recevables pour les écussons', () => {
   it('ignore les entraînements même si le réglage général les inclut', () => {
     const swims = [
+      { id: 'previous-year', swimmerId: 'n1', context: 'competition' as const, date: '2025-12-20', distance: 100, stroke: 'FREE' as const, course: 'SCM' as const, timeCs: 4500, status: 'OK' as const, round: 'TIM' as const, source: 'swimrankings' as const, createdAt: 0, updatedAt: 0 },
       { id: 'training', swimmerId: 'n1', context: 'training' as const, date: '2026-01-01', distance: 100, stroke: 'FREE' as const, course: 'SCM' as const, timeCs: 5000, status: 'OK' as const, round: 'TIM' as const, source: 'manual' as const, createdAt: 0, updatedAt: 0 },
       { id: 'competition', swimmerId: 'n1', context: 'competition' as const, date: '2026-02-01', distance: 100, stroke: 'FREE' as const, course: 'SCM' as const, timeCs: 6500, status: 'OK' as const, round: 'TIM' as const, source: 'swimrankings' as const, createdAt: 0, updatedAt: 0 },
     ];
-    expect(officialLevelBests(swims, 'n1').get('SCM:100-FREE')?.timeCs).toBe(6500);
+    expect(officialLevelBests(swims, 'n1', 2026).get('SCM:100-FREE')?.timeCs).toBe(6500);
   });
 });
 
