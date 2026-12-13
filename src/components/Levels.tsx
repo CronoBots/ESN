@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Course, Swim, Swimmer } from '../store/types';
 import { gridLabel, levelStatus, relativeGap, LEVELS, type Level, type LevelStatus } from '../lib/levels';
 import { FFBN_GRID_URL } from '../lib/ffbnGrid';
-import { personalBests } from '../lib/stats';
+import { officialLevelBests } from '../lib/levels';
 import { courseLabel, eventLabel } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { todayISO } from '../lib/dates';
@@ -77,7 +77,7 @@ export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], _incl
     const year = levelYear();
     const all: LevelGoal[] = [];
     if (swimmer) {
-      for (const best of personalBests(swims, swimmer.id, false).values()) {
+      for (const best of officialLevelBests(swims, swimmer.id).values()) {
         const status = levelStatus(swimmer, best.course, best.distance, best.stroke, year, best.timeCs);
         if (status) all.push({ course: best.course, distance: best.distance, stroke: best.stroke, bestCs: best.timeCs!, status });
       }
