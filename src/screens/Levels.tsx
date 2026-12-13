@@ -60,7 +60,7 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
 export function LevelsScreen() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
-  const include = data.settings.includeTraining;
+  // Les écussons FFBN sont évalués exclusivement sur les résultats de compétition.\n  const include = false;
   const mine = swimsOf(data.swims, swimmer?.id);
   const { reached } = useLevelGoals(swimmer, mine, include);
   const year = levelYear();
