@@ -6,6 +6,7 @@
     <title>ESN Compétition</title>
     <meta name="description" content="ESN Compétition — l’application compétition gratuite des nageurs de l’Ecole Seraing Natation : résultats officiels, records, progression, programme des compétitions et objectifs." />
     <meta name="theme-color" content="#f4f4f5" />
+    <meta name="theme-color" content="#081426" media="(max-width: 899px)" />
     <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -22,6 +23,15 @@
       document.documentElement.classList.add(
         matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'pwa' : 'web',
       );
+      // La version web garde la barre d’état claire historique ; l’application installée
+      // utilise une barre translucide sur le thème nuit mobile.
+      if (
+        matchMedia('(max-width: 899px)').matches &&
+        (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
+      ) {
+        document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+          ?.setAttribute('content', 'black-translucent');
+      }
     </script>
     <style>
       html { background: #f4f4f5; }
@@ -30,6 +40,9 @@
       #splash img { width: min(62vw, 280px); height: auto; animation: splash-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
       #splash.hide { opacity: 0; pointer-events: none; }
       @keyframes splash-in { from { opacity: 0; transform: scale(0.94); } }
+      @media (max-width: 899px) {
+        html, #splash { background: #081426; }
+      }
       @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
     </style>
     <!-- Sans JavaScript, l'écran d'ouverture ne serait jamais retiré et cacherait le message ci-dessous -->
