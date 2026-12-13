@@ -165,14 +165,24 @@ export function ProgramSwims({ swims, round, names, pbs }: { swims: Swim[]; roun
         const w = names.get(s.swimmerId);
         const where = [s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(' · ');
         const place = s.status === 'OK' && s.place != null ? s.place : undefined;
+        // Nos nageurs (enfants, nageurs suivis) : ressortent dans la liste
+        const fav = !!w && (w.favorite || w.relation === 'child');
         return (
-          <li key={s.id} className="program-swim">
+          <li key={s.id} className={`program-swim${fav ? ' fav' : ''}`}>
             {placed && (
               <span className={`program-place tnum${place != null && podium && place <= 3 ? ` place-pill place-${place}` : ''}`}>
                 {place != null ? `${place}${place === 1 ? 're' : 'e'}` : ''}
               </span>
             )}
-            <span className="program-who">{w ? `${w.firstName}${w.lastName ? ` ${w.lastName.charAt(0)}.` : ''}` : 'ESN'}</span>
+            <span className="program-who">
+              {fav && (
+                <>
+                  <Icon name="heartFill" className="program-fav" />
+                  <span className="sr-only">Suivi : </span>
+                </>
+              )}
+              {w ? `${w.firstName}${w.lastName ? ` ${w.lastName.charAt(0)}.` : ''}` : 'ESN'}
+            </span>
             {swum(s) ? (
               <span className="program-res">
                 {pbs.get(s.id)?.isPB && <span className="badge pb">PB</span>}
