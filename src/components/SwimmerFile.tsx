@@ -249,7 +249,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           <span role="columnheader">Épreuve</span>
           <span role="columnheader">Temps</span>
           <span role="columnheader">Pts</span>
-          <span role="columnheader">Rang BE</span>
+          <span role="columnheader">Rang belge</span>
         </div>
         {topPerfs.map(({ swim: sw, points, rank }) => (
           <button
@@ -257,7 +257,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             className="pcard-tr"
             role="row"
             onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
-            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique` : ''}`}
+            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
           >
             <span className="pcard-ev" role="cell">
               <StrokeDot stroke={sw.stroke} />
@@ -274,7 +274,10 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               {rank ? (
                 <>
                   {rankLabel(rank.rank)}
-                  {rank.of ? <small>/{rank.of}</small> : null}
+                  <small>
+                    {rank.category}
+                    {rank.of != null ? ` · sur ${rank.of} nageurs` : ' · effectif non communiqué'}
+                  </small>
                 </>
               ) : (
                 <span className="muted">–</span>
@@ -283,6 +286,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </button>
         ))}
       </div>
+      {swimmer.swimrankingsId && (
+        <a className="pcard-more" href={swimrankingsUrl(swimmer.swimrankingsId)} target="_blank" rel="noreferrer">
+          Vérifier les classements sur Swimrankings
+          <Icon name="externalLink" className="chev" />
+        </a>
+      )}
       {bests.length > topPerfs.length && (
         <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
           Tous les meilleurs temps · {bests.length}{NB}épreuves
