@@ -102,14 +102,15 @@ export function liveSections(meet: Meet, info: MeetLive): { figures: boolean; me
   };
 }
 
-type ProgramScope = 'esn' | 'all';
+type ProgramScope = 'followed' | 'esn' | 'all';
 const PROGRAM_SCOPE = 'esn-programme-vue';
 
-/** Épreuves affichées au programme : celles où nage l'ESN (par défaut) ou toutes ; choix gardé sur l'appareil. */
+/** Épreuves affichées : nageurs suivis, ESN ou programme complet ; choix gardé sur l'appareil. */
 function useProgramScope(): [ProgramScope, (v: ProgramScope) => void] {
   const [scope, setScope] = useState<ProgramScope>(() => {
     try {
-      return localStorage.getItem(PROGRAM_SCOPE) === 'all' ? 'all' : 'esn';
+      const saved = localStorage.getItem(PROGRAM_SCOPE);
+      return saved === 'all' || saved === 'followed' ? saved : 'esn';
     } catch {
       return 'esn';
     }
@@ -323,8 +324,8 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   );
   const meetSwims = useMemo(() => data.swims.filter((s) => s.meetId === meet.id && s.eventNo != null), [data.swims, meet.id]);
   const allEvents = useMemo(() => overview?.events ?? program?.events ?? [], [overview, program]);
-  // Nageurs de l'ESN de chaque épreuve : classés d'abord (par place, puis temps), puis par heure de passage
-  const esnOf = useMemo(
+  // Nageurs connus de chaque épreuve : classés d'abord (par place, puis temps), puis par heure de passage
+  const allOf = useMemo(
     () =>
       new Map(
         allEvents.map((e) => [
@@ -344,10 +345,21 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
       ),
     [allEvents, meetSwims],
   );
+  const esnOf = useMemo(
+    () => new Map(allEvents.map((e) => [e, (allOf.get(e) ?? []).filter((s) => {
+      const swimmer = names.get(s.swimmerId);
+      return !!swimmer?.member && !swimmer.former && !s.otherClub;
+    })])),
+    [allEvents, allOf, names],
+  );
+  const followedOf = useMemo(() => new Map(allEvents.map((e) => [e, (allOf.get(e) ?? []).filter((s) => mine.has(s.swimmerId))])), [allEvents, allOf, mine]);
   const esnCount = useMemo(() => allEvents.filter((e) => esnOf.get(e)!.length > 0).length, [allEvents, esnOf]);
-  // Par défaut, les épreuves où nage l'ESN seulement (choix gardé sur l'appareil)
+  const followedCount = useMemo(() => allEvents.filter((e) => followedOf.get(e)!.length > 0).length, [allEvents, followedOf]);
+  // Trois vues rapides : nageurs suivis, équipe ESN entière, ou tout le programme officiel.
   const [scope, setScopeState] = useProgramScope();
   const onlyEsn = scope === 'esn' && esnCount > 0;
+  const onlyFollowed = scope === 'followed' && followedCount > 0;
+  const visibleOf = (e: MeetEvent) => onlyEsn ? esnOf.get(e) ?? [] : onlyFollowed ? followedOf.get(e) ?? [] : allOf.get(e) ?? [];
   // Épreuves précédentes et suite du programme demandées ; repartent de l'épreuve en cours à chaque changement de filtre
   const [more, setMore] = useState<{ earlier: number; rest: boolean }>({ earlier: 0, rest: false });
   // Jours précédents dépliés (le lendemain, samedi est replié)
@@ -360,7 +372,10 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   const today = todayISO();
   // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour, gardée pour se situer
   const current = useMemo(() => (program && live ? eventInProgress(program.events, program.results, today) : undefined), [program, live, today]);
-  const keep = useMemo(() => (onlyEsn ? (e: MeetEvent) => esnOf.get(e)!.length > 0 || e === current : undefined), [onlyEsn, esnOf, current]);
+  const keep = useMemo(
+    () => (onlyEsn ? (e: MeetEvent) => esnOf.get(e)!.length > 0 || e === current : onlyFollowed ? (e: MeetEvent) => followedOf.get(e)!.length > 0 || e === current : undefined),
+    [onlyEsn, onlyFollowed, esnOf, followedOf, current],
+  );
   const listed = useMemo(() => (keep ? allEvents.filter(keep) : allEvents), [allEvents, keep]);
   // Où se situer : l'épreuve en cours, sinon celle qui suit la dernière nagée (classement publié, jour passé ;
   // fichier LENEX : courses de l'ESN nagées)
@@ -368,9 +383,9 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
     const swum = (s: Swim) => s.timeCs != null || s.status !== 'OK';
     const done = (e: MeetEvent) =>
       (!!e.date && e.date < today) ||
-      (e.no != null && (program ? program.results.has(e.no) : esnOf.get(e)!.length > 0 && esnOf.get(e)!.every(swum)));
+      (e.no != null && (program ? program.results.has(e.no) : visibleOf(e).length > 0 && visibleOf(e).every(swum)));
     return programFocus(listed, { current, done, live });
-  }, [listed, current, today, program, esnOf, live]);
+  }, [listed, current, today, program, esnOf, allOf, followedOf, scope, live]);
   // Le lendemain : le programme commence aux épreuves du jour ; chaque jour précédent, replié sous son en-tête
   const dayStart = programDayStart(listed, focus, today);
   const { from, to } = programWindow(listed.length, focus, { ...more, dayStart });
@@ -388,15 +403,19 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   /** Feuille publiée pour une épreuve du programme lu sur la page : classement, sinon séries. */
   const published = (no?: number) => (!program || no == null ? '' : program.results.has(no) ? 'Résultats' : program.starts.has(no) ? 'Séries' : '');
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const filterOptions: { id: ProgramScope; label: string }[] = [];
+  if (followedCount > 0) filterOptions.push({ id: 'followed', label: `Suivis (${followedCount})` });
+  if (esnCount > 0) filterOptions.push({ id: 'esn', label: `ESN (${esnCount})` });
+  filterOptions.push({ id: 'all', label: `Tout (${eventCount})` });
   /** Résumé d'un jour replié : épreuves, records personnels et podiums de l'ESN (« 20 épreuves · 14 PB · 9 podiums »). */
   const daySummary = (es: MeetEvent[]) => {
-    const swims = es.flatMap((e) => esnOf.get(e) ?? []);
+    const swims = es.flatMap(visibleOf);
     const pbs = swims.filter((x) => pbFlags.get(x.id)?.isPB).length;
     const podiums = swims.filter((x) => x.status === 'OK' && x.place != null && x.place <= 3 && (x.round === 'TIM' || x.round === 'FINAL')).length;
     const nb = (n: number, word: string) => `${n}\u00a0${word}${n > 1 ? 's' : ''}`;
     return [nb(es.length, 'épreuve'), pbs ? `${pbs}\u00a0PB` : '', podiums ? nb(podiums, 'podium') : ''].filter(Boolean).join(' · ');
   };
-  /** Une séance du programme : son en-tête, puis ses épreuves et les nageurs de l'ESN. */
+  /** Une séance du programme : son en-tête, puis ses épreuves et les nageurs connus. */
   const renderSession = (s: ProgramSession) => (
     <div key={s.key} className="program-session">
       <div className="group-head program-head">
@@ -404,12 +423,12 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
           {s.date ? capitalize(formatLongDay(s.date)) : 'Programme'}
           {s.time ? ` · ${s.time}` : ''}
         </span>
-        <span className="program-head-n">{onlyEsn ? `${s.kept} sur ${s.total}` : plural(s.total, 'épreuve')}</span>
+        <span className="program-head-n">{onlyEsn || onlyFollowed ? `${s.kept} sur ${s.total}` : plural(s.total, 'épreuve')}</span>
       </div>
       <div className="list">
         {s.events.map((e, i) => {
           const sheet = published(e.no);
-          const esn = esnOf.get(e) ?? [];
+          const esn = visibleOf(e);
           const now = e === current;
           // Heure de l'épreuve, recalée le jour même sur l'avancement de la compétition
           const when = programTime(e, s, e.no != null ? program?.times?.get(e.no) : undefined);
@@ -453,17 +472,14 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
 
   return (
     <Section id="meet-program" title={`Programme · ${eventCount} épreuves`}>
-      {/* Épreuves où nage l'ESN, ou tout le programme (inutile si l'ESN nage partout, ou nulle part) */}
-      {esnCount > 0 && esnCount < eventCount && (
+      {/* Nageurs suivis, équipe ESN complète ou tout le programme officiel. */}
+      {(esnCount > 0 || followedCount > 0) && (
         <div className="program-filter">
           <Segmented
-            value={onlyEsn ? 'esn' : 'all'}
+            value={onlyEsn ? 'esn' : onlyFollowed ? 'followed' : 'all'}
             onChange={setScope}
             ariaLabel="Épreuves affichées"
-            options={[
-              { id: 'esn', label: `Épreuves ESN (${esnCount})` },
-              { id: 'all', label: `Toutes (${eventCount})` },
-            ]}
+            options={filterOptions}
           />
         </div>
       )}
@@ -524,7 +540,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         </button>
       )}
       <div className="section-foot">
-        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur de l’ESN : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
+        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur connu : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
       </div>
     </Section>
   );

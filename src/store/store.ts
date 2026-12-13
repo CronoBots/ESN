@@ -896,6 +896,7 @@ export const actions = {
               const fixed =
                 prev.timeCs !== rs.timeCs ||
                 prev.status !== rs.status ||
+                (!!rs.notes && rs.notes !== prev.notes) ||
                 (rs.place != null && rs.place !== prev.place) ||
                 (!!rs.ageGroup && rs.ageGroup !== prev.ageGroup) ||
                 (!!rs.round && rs.round !== prev.round) ||
@@ -910,6 +911,7 @@ export const actions = {
                   ageGroup: rs.status === 'OK' ? rs.ageGroup ?? prev.ageGroup : undefined,
                   round: rs.round ?? prev.round,
                   splits: rs.splits?.length ? rs.splits : prev.splits,
+                  notes: rs.notes ?? prev.notes,
                   updatedAt: now,
                 };
                 const i = refreshed.findIndex((x) => x.id === prev.id);
@@ -930,6 +932,7 @@ export const actions = {
               (rs.place != null && base.place == null) ||
               (!!rs.ageGroup && !base.ageGroup && (base.place == null || base.place === rs.place)) ||
               (!!rs.splits?.length && !base.splits?.length) ||
+              (!!rs.notes && rs.notes !== base.notes) ||
               round !== base.round ||
               (rs.eventNo != null && base.eventNo == null) ||
               (rs.timeCs != null && base.timeCs == null);
@@ -946,6 +949,7 @@ export const actions = {
                 eventNo: base.eventNo ?? rs.eventNo,
                 heat: base.heat ?? rs.heat,
                 lane: base.lane ?? rs.lane,
+                notes: rs.notes ?? base.notes,
                 updatedAt: now,
               };
               const i = refreshed.findIndex((x) => x.id === dup.id);

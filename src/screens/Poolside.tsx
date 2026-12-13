@@ -16,6 +16,7 @@ import { poolsideText } from '../lib/poolsideText';
 import type { Swim, Swimmer } from '../store/types';
 import { useWide } from '../components/Desk';
 import { onAppRefresh } from '../lib/refreshEvent';
+import { disqualificationReason } from '../lib/swimNotes';
 
 /*
  * Bord de bassin : l'ordre de passage des nageurs de l'ESN, pour l'entraîneur un jour de compétition.
@@ -281,6 +282,7 @@ export function Poolside({ id }: { id: string }) {
     const swum = isSwum(s);
     const pb = pbFlags.get(s.id);
     const best = swum ? null : bestBefore(s);
+    const dsqReason = s.status === 'DSQ' ? disqualificationReason(s.notes) : undefined;
     return (
       <button key={s.id} className={`pool-row${followed(w) ? ' mine' : ''}`} onClick={() => navigate(`/swim/${s.id}`)}>
         <div className="pool-lane tnum" aria-label={[s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(', ') || undefined}>
@@ -298,7 +300,10 @@ export function Poolside({ id }: { id: string }) {
           <div className="pool-sub tnum">
             {swum ? (
               s.status !== 'OK' ? (
-                { DSQ: 'Disqualification', DNS: 'Forfait', DNF: 'Abandon', OK: '' }[s.status]
+                <>
+                  {{ DSQ: 'Disqualification', DNS: 'Forfait', DNF: 'Abandon', OK: '' }[s.status]}
+                  {dsqReason && <span className="pool-dsq-reason">Motif : {dsqReason}</span>}
+                </>
               ) : (
                 [s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null, s.entryCs && s.timeCs != null ? `eng. ${formatTime(s.entryCs)} (${formatDelta(s.timeCs - s.entryCs)})` : null]
                   .filter(Boolean)
