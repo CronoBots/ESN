@@ -6986,3 +6986,34 @@ button.pcard-tr:active {
     font-size: 12px;
   }
 }
+
+
+/* Programme de compétition : reprend les cartes lisibles des fiches nageurs. */
+.program-session + .program-session { margin-top: 16px; }
+.program-head { min-height: 48px; padding: 12px 16px; background: var(--card-2); font-size: 15px; }
+.program-head > span:first-child { color: var(--text-2); font-weight: 700; }
+.program-row { grid-template-columns: 40px minmax(0, 1fr) auto 14px; align-items: center; column-gap: 12px; min-height: 76px; padding: 12px 16px; }
+.program-row + .program-row::before { left: 68px; }
+.program-row .row-title { font-size: 18px; line-height: 1.2; }
+.program-row .row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: 14px; }
+.program-when { align-items: flex-end; min-width: 46px; text-align: right; }
+.program-when b { color: var(--accent); font-size: 16px; }
+.program-when small { color: var(--text-3); font-size: 11px; }
+.program-distance { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 11px; background: var(--fill-2); color: var(--text-2); font-size: 12px; font-weight: 700; }
+.program-esn { grid-column: 2 / 4; margin: 8px 0 0; padding: 4px 10px; border-radius: 10px; background: var(--bg); }
+.program-swim { min-height: 38px; gap: 10px; font-size: 14px; }
+.program-swim.fav { margin: 2px -5px; padding: 3px 6px; }
+.program-swim.fav .program-who { color: var(--text); }
+.program-swim .program-res b { font-size: 16px; }
+.program-row.now { background: var(--accent-soft); }
+.program-row.now::after { background: var(--accent); }
+.program-row:disabled .program-chev { visibility: visible; opacity: 0.35; }
+@media (max-width: 520px) {
+  .program-row { grid-template-columns: 36px minmax(0, 1fr) auto 12px; column-gap: 9px; min-height: 70px; padding: 10px 12px; }
+  .program-row .stroke-tag, .program-distance { width: 36px !important; height: 36px !important; }
+  .program-row .row-title { font-size: 16px; }
+  .program-when { min-width: 40px; }
+  .program-when b { font-size: 14px; }
+  .program-esn { grid-column: 2 / 5; }
+  .program-row + .program-row::before { left: 57px; }
+}
