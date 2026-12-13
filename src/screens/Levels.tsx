@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { LevelChip, gapLabel, levelYear, useLevelGoals } from '../components/Levels';
 import { gridLabel, levelStatus, LEVELS, type Level, type LevelStatus } from '../lib/levels';
 import { FFBN_GRID_URL } from '../lib/ffbnGrid';
-import { personalBests } from '../lib/stats';
+import { officialLevelBests } from '../lib/levels';
 import { COURSES, STROKES, distancesFor, eventLabel, fullEventKey } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { navigate } from '../router';
@@ -60,8 +60,6 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
 export function LevelsScreen() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
-  // Les écussons FFBN sont évalués exclusivement sur les résultats de compétition.
-  const include = false;
   const mine = swimsOf(data.swims, swimmer?.id);
   const { reached } = useLevelGoals(swimmer, mine, include);
   const year = levelYear();
@@ -69,7 +67,7 @@ export function LevelsScreen() {
   const rowsBy = useMemo(() => {
     const out: Record<Course, Row[]> = { SCM: [], LCM: [] };
     if (!swimmer) return out;
-    const bests = personalBests(mine, swimmer.id, include);
+    const bests = officialLevelBests(mine, swimmer.id);
     for (const c of COURSES)
       for (const st of STROKES)
         for (const d of distancesFor(st.id, c.id)) {
@@ -79,7 +77,7 @@ export function LevelsScreen() {
           if (status) out[c.id].push({ distance: d, stroke: st.id, bestCs: best.timeCs, status });
         }
     return out;
-  }, [mine, swimmer, include, year]);
+  }, [mine, swimmer, year]);
 
   const [course, setCourse] = useState<Course>(() => (rowsBy.SCM.length >= rowsBy.LCM.length ? 'SCM' : 'LCM'));
   const wide = useWide();
