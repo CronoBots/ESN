@@ -7099,3 +7099,14 @@ button.pcard-tr:active {
     transition-duration: .01ms !important;
   }
 }
+
+/* Sur l'accueil, la lecture suit le parcours : identité → repères → performances → palmarès. */
+.home-pcard {
+  display: flex;
+  flex-direction: column;
+}
+.home-pcard > .pcard-head { order: 1; }
+.home-pcard > .pcard-facts { order: 2; }
+.home-pcard > .pcard-section[aria-label="Chiffres clés"] { order: 3; }
+.home-pcard > .pcard-duo { order: 4; }
+.home-pcard > .pcard-section[aria-label="Palmarès"] { order: 5; }
