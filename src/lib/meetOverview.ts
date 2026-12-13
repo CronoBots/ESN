@@ -93,16 +93,16 @@ export const PROGRAM_AFTER = 3;
  * Partie du programme affichée, [from, to[ : autour de l'épreuve où se situer (`focus`), toujours le même nombre
  * d'épreuves (au début du programme : les premières) ; `earlier` épreuves précédentes en plus ; `rest` : jusqu'au bout.
  * `dayStart` : première épreuve du jour, quand la compétition a commencé un jour précédent (le lendemain) ; les
- * épreuves des jours précédents restent repliées, sauf `past` (toutes montrées).
+ * épreuves des jours précédents n'en font pas partie (repliées, montrées jour par jour à la demande).
  */
 export function programWindow(
   length: number,
   focus: number,
-  opts: { earlier?: number; rest?: boolean; dayStart?: number; past?: boolean } = {},
+  opts: { earlier?: number; rest?: boolean; dayStart?: number } = {},
 ): { from: number; to: number } {
   const base = Math.max(0, opts.dayStart ?? 0, focus - PROGRAM_BEFORE);
   return {
-    from: opts.dayStart != null && opts.past ? 0 : Math.max(opts.dayStart ?? 0, base - (opts.earlier ?? 0)),
+    from: Math.max(opts.dayStart ?? 0, base - (opts.earlier ?? 0)),
     to: opts.rest ? length : Math.min(length, base + PROGRAM_BEFORE + 1 + PROGRAM_AFTER),
   };
 }

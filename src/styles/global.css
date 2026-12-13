@@ -6098,6 +6098,87 @@ button.pcard-tr:active {
   overflow-anchor: none;
 }
 
+/* Le lendemain : jours précédents du programme, chacun replié sous une carte (jour, résumé), dépliée d'un toucher */
+.program-past {
+  margin-bottom: 10px;
+}
+
+.program-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.program-fold[aria-expanded='true'] {
+  margin-bottom: 10px;
+}
+
+.program-fold + .program-fold,
+.program-session + .program-fold {
+  margin-top: 10px;
+}
+
+.program-fold-chev {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  transition: transform 0.2s var(--ease);
+}
+
+.program-fold[aria-expanded='true'] .program-fold-chev {
+  transform: rotate(90deg);
+}
+
+.program-fold-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.program-fold-text b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.program-fold-text small {
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.program-fold-act {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.program-fold:active {
+  background: var(--fill);
+}
+
+@media (hover: hover) {
+  .program-fold:hover {
+    background: var(--fill);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .program-fold-chev {
+    transition: none;
+  }
+}
+
 /* « Revoir les épreuves précédentes », « Suite du programme » : boutons pleine largeur, 44 px à toucher */
 .program-more {
   display: flex;
@@ -6127,10 +6208,6 @@ button.pcard-tr:active {
   height: 16px;
 }
 
-.program-more-up {
-  transform: rotate(180deg);
-}
-
 .program-more-n {
   margin-left: auto;
   padding: 1px 8px;
@@ -6146,49 +6223,6 @@ button.pcard-tr:active {
 @media (hover: hover) {
   .program-more:hover {
     background: var(--fill);
-  }
-}
-
-/* Jour passé d'une compétition en cours (le lendemain) : en-tête qui replie ou déplie ses courses */
-.group-head.day-fold {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  border: 0;
-  text-align: left;
-}
-
-.day-fold-chev {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  color: var(--text-3);
-  transition: transform 0.2s var(--ease);
-}
-
-.day-fold[aria-expanded='true'] .day-fold-chev {
-  transform: rotate(90deg);
-}
-
-.day-fold-day {
-  flex: 1;
-}
-
-/* Petit écran : le résumé passe à la ligne plutôt que d'écraser la date */
-.day-fold-n {
-  min-width: 0;
-  text-align: right;
-  color: var(--text-3);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .day-fold-chev {
-    transition: none;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CLUB } from '../club';
 import type { Meet, Round, Swim, Swimmer } from '../store/types';
 import { useData } from '../store/store';
@@ -6,7 +6,7 @@ import { usePbFlags } from '../store/hooks';
 import { navigate } from '../router';
 import { fetchLiveResults, isMirrored, isSettled, liveUrl, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
 import type { MeetEvent, MeetOverview } from '../lib/lenex';
-import { medalTable, meetEventLabel, programDayStart, programFocus, programSessions, programTime, programWindow } from '../lib/meetOverview';
+import { medalTable, meetEventLabel, programDayStart, programFocus, programSessions, programTime, programWindow, type ProgramSession } from '../lib/meetOverview';
 import { ageRanking, eventInProgress, heatsWithTimes, overallRanking, podiumGap, sheetFigures, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
@@ -320,11 +320,13 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   const [scope, setScopeState] = useProgramScope();
   const onlyEsn = scope === 'esn' && esnCount > 0;
   // Épreuves précédentes et suite du programme demandées ; repartent de l'épreuve en cours à chaque changement de filtre
-  // `past` : épreuves des jours précédents dépliées (le lendemain, samedi est replié)
-  const [more, setMore] = useState<{ earlier: number; rest: boolean; past: boolean }>({ earlier: 0, rest: false, past: false });
+  const [more, setMore] = useState<{ earlier: number; rest: boolean }>({ earlier: 0, rest: false });
+  // Jours précédents dépliés (le lendemain, samedi est replié)
+  const [openDays, setOpenDays] = useState<string[]>([]);
   const setScope = (v: ProgramScope) => {
     setScopeState(v);
-    setMore({ earlier: 0, rest: false, past: false });
+    setMore({ earlier: 0, rest: false });
+    setOpenDays([]);
   };
   const today = todayISO();
   // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour, gardée pour se situer
@@ -340,21 +342,85 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
       (e.no != null && (program ? program.results.has(e.no) : esnOf.get(e)!.length > 0 && esnOf.get(e)!.every(swum)));
     return programFocus(listed, { current, done, live });
   }, [listed, current, today, program, esnOf, live]);
-  // Le lendemain : le programme commence aux épreuves du jour, celles des jours précédents repliées
+  // Le lendemain : le programme commence aux épreuves du jour ; chaque jour précédent, replié sous son en-tête
   const dayStart = programDayStart(listed, focus, today);
   const { from, to } = programWindow(listed.length, focus, { ...more, dayStart });
-  /** Jours précédents repliés (« samedi », « vendredi et samedi »), à déplier d'un coup. */
-  const prevDays = dayStart != null ? [...new Set(listed.slice(0, dayStart).flatMap((e) => (e.date ? [e.date] : [])))].sort() : [];
-  const prevDay = prevDays.length && prevDays.length <= 2 ? prevDays.map((d) => formatLongDay(d).split(' ')[0]).join(' et ') : undefined;
+  const pastDays = useMemo(() => {
+    const byDay = new Map<string, MeetEvent[]>();
+    if (dayStart != null) for (const e of listed.slice(0, dayStart)) if (e.date) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+    return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [listed, dayStart]);
   const sessions = useMemo(() => {
-    const shown = new Set(listed.slice(from, to));
+    const shown = new Set([...listed.slice(from, to), ...pastDays.filter(([d]) => openDays.includes(d)).flatMap(([, es]) => es)]);
     return programSessions(allEvents, keep, (e) => shown.has(e));
-  }, [allEvents, keep, listed, from, to]);
+  }, [allEvents, keep, listed, from, to, pastDays, openDays]);
   if (!meet.liveId || sessions.length === 0) return null;
   const eventCount = allEvents.length;
   /** Feuille publiée pour une épreuve du programme lu sur la page : classement, sinon séries. */
   const published = (no?: number) => (!program || no == null ? '' : program.results.has(no) ? 'Résultats' : program.starts.has(no) ? 'Séries' : '');
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  /** Résumé d'un jour replié : épreuves, records personnels et podiums de l'ESN (« 20 épreuves · 14 PB · 9 podiums »). */
+  const daySummary = (es: MeetEvent[]) => {
+    const swims = es.flatMap((e) => esnOf.get(e) ?? []);
+    const pbs = swims.filter((x) => pbFlags.get(x.id)?.isPB).length;
+    const podiums = swims.filter((x) => x.status === 'OK' && x.place != null && x.place <= 3 && (x.round === 'TIM' || x.round === 'FINAL')).length;
+    const nb = (n: number, word: string) => `${n}\u00a0${word}${n > 1 ? 's' : ''}`;
+    return [nb(es.length, 'épreuve'), pbs ? `${pbs}\u00a0PB` : '', podiums ? nb(podiums, 'podium') : ''].filter(Boolean).join(' · ');
+  };
+  /** Une séance du programme : son en-tête, puis ses épreuves et les nageurs de l'ESN. */
+  const renderSession = (s: ProgramSession) => (
+    <div key={s.key} className="program-session">
+      <div className="group-head program-head">
+        <span>
+          {s.date ? capitalize(formatLongDay(s.date)) : 'Programme'}
+          {s.time ? ` · ${s.time}` : ''}
+        </span>
+        <span className="program-head-n">{onlyEsn ? `${s.kept} sur ${s.total}` : plural(s.total, 'épreuve')}</span>
+      </div>
+      <div className="list">
+        {s.events.map((e, i) => {
+          const sheet = published(e.no);
+          const esn = esnOf.get(e) ?? [];
+          const now = e === current;
+          // Heure de l'épreuve, recalée le jour même sur l'avancement de la compétition
+          const when = programTime(e, s, e.no != null ? program?.times?.get(e.no) : undefined);
+          // Catégorie d'âge ; tour sauf « Finale directe » quand la catégorie est donnée
+          const sub = [e.category, e.category && e.round === 'TIM' ? '' : ROUND_LABEL[e.round]].filter(Boolean).join(' · ');
+          return (
+            <button
+              key={`${e.no ?? i}-${e.round}`}
+              id={now ? 'program-now' : undefined}
+              className={`row program-row${now ? ' now' : ''}`}
+              onClick={() => openMeetEvent(meet, e, live, settled)}
+              disabled={!e.no || (!!program && !sheet)}
+            >
+              <span className="program-when">
+                {when && <b className="tnum">{when}</b>}
+                {e.no != null && <small className="tnum">n°&nbsp;{e.no}</small>}
+              </span>
+              <div className="row-body">
+                <div className="row-title">{meetEventLabel(e)}</div>
+                <div className="row-sub">
+                  {sub}
+                  {/* Épreuve en cours ; classement publié : signalé ; séries seules : la ligne s'ouvre, sans mention */}
+                  {now ? (
+                    <span className={`program-state live${sub ? ' after' : ''}`}>
+                      <span className="live-dot" aria-hidden />
+                      En cours
+                    </span>
+                  ) : (
+                    sheet === 'Résultats' && <span className={`program-state${sub ? ' after' : ''}`}>Résultats</span>
+                  )}
+                </div>
+              </div>
+              <Icon name="chevronRight" className="chev program-chev" />
+              {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <Section id="meet-program" title={`Programme · ${eventCount} épreuves`}>
@@ -386,84 +452,41 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
           <Icon name="chevronDown" />
         </button>
       )}
-      {/* Épreuves d'avant : ajoutées juste au-dessus de celles déjà affichées, sans déplacer la page. Le lendemain,
-          celles des jours précédents (repliées) se déplient d'un coup, et se replient de même */}
-      {dayStart != null && more.past ? (
-        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, past: false }))}>
-          <Icon name="chevronDown" className="program-more-up" />
-          <span>Replier {prevDay ?? 'les jours précédents'}</span>
-          <span className="program-more-n tnum">{dayStart}</span>
-        </button>
-      ) : dayStart != null && from === dayStart ? (
-        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, past: true }))}>
-          <Icon name="arrowUp" />
-          <span>Revoir {prevDay ?? 'les jours précédents'}</span>
-          <span className="program-more-n tnum">{dayStart}</span>
-        </button>
-      ) : (
-        from > 0 && (
-          <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, earlier: m.earlier + EARLIER_STEP }))}>
-            <Icon name="arrowUp" />
-            <span>Revoir les épreuves précédentes</span>
-            <span className="program-more-n tnum">{from - (dayStart ?? 0)}</span>
-          </button>
-        )
+      {/* Le lendemain : chaque jour précédent replié sous son en-tête (résumé), déplié ou replié d'un toucher */}
+      {pastDays.length > 0 && (
+        <div className="program-sessions program-past">
+          {pastDays.map(([d, es]) => {
+            const open = openDays.includes(d);
+            return (
+              <Fragment key={d}>
+                <button
+                  type="button"
+                  className="program-fold"
+                  aria-expanded={open}
+                  onClick={() => setOpenDays((o) => (open ? o.filter((x) => x !== d) : [...o, d]))}
+                >
+                  <Icon name="chevronRight" className="program-fold-chev" />
+                  <span className="program-fold-text">
+                    <b>{capitalize(formatLongDay(d))}</b>
+                    <small>{daySummary(es)}</small>
+                  </span>
+                  <span className="program-fold-act">{open ? 'Replier' : 'Voir'}</span>
+                </button>
+                {open && sessions.filter((x) => x.date === d).map(renderSession)}
+              </Fragment>
+            );
+          })}
+        </div>
       )}
-      <div className="program-sessions">
-        {sessions.map((s) => (
-          <div key={s.key} className="program-session">
-            <div className="group-head program-head">
-              <span>
-                {s.date ? capitalize(formatLongDay(s.date)) : 'Programme'}
-                {s.time ? ` · ${s.time}` : ''}
-              </span>
-              <span className="program-head-n">{onlyEsn ? `${s.kept} sur ${s.total}` : plural(s.total, 'épreuve')}</span>
-            </div>
-            <div className="list">
-              {s.events.map((e, i) => {
-                const sheet = published(e.no);
-                const esn = esnOf.get(e) ?? [];
-                const now = e === current;
-                // Heure de l'épreuve, recalée le jour même sur l'avancement de la compétition
-                const when = programTime(e, s, e.no != null ? program?.times?.get(e.no) : undefined);
-                // Catégorie d'âge ; tour sauf « Finale directe » quand la catégorie est donnée
-                const sub = [e.category, e.category && e.round === 'TIM' ? '' : ROUND_LABEL[e.round]].filter(Boolean).join(' · ');
-                return (
-                  <button
-                    key={`${e.no ?? i}-${e.round}`}
-                    id={now ? 'program-now' : undefined}
-                    className={`row program-row${now ? ' now' : ''}`}
-                    onClick={() => openMeetEvent(meet, e, live, settled)}
-                    disabled={!e.no || (!!program && !sheet)}
-                  >
-                    <span className="program-when">
-                      {when && <b className="tnum">{when}</b>}
-                      {e.no != null && <small className="tnum">n°&nbsp;{e.no}</small>}
-                    </span>
-                    <div className="row-body">
-                      <div className="row-title">{meetEventLabel(e)}</div>
-                      <div className="row-sub">
-                        {sub}
-                        {/* Épreuve en cours ; classement publié : signalé ; séries seules : la ligne s'ouvre, sans mention */}
-                        {now ? (
-                          <span className={`program-state live${sub ? ' after' : ''}`}>
-                            <span className="live-dot" aria-hidden />
-                            En cours
-                          </span>
-                        ) : (
-                          sheet === 'Résultats' && <span className={`program-state${sub ? ' after' : ''}`}>Résultats</span>
-                        )}
-                      </div>
-                    </div>
-                    <Icon name="chevronRight" className="chev program-chev" />
-                    {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Épreuves d'avant (du jour) : ajoutées juste au-dessus de celles déjà affichées, sans déplacer la page */}
+      {from > (dayStart ?? 0) && (
+        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, earlier: m.earlier + EARLIER_STEP }))}>
+          <Icon name="arrowUp" />
+          <span>Revoir les épreuves précédentes</span>
+          <span className="program-more-n tnum">{from - (dayStart ?? 0)}</span>
+        </button>
+      )}
+      <div className="program-sessions">{sessions.filter((x) => !pastDays.some(([d]) => d === x.date)).map(renderSession)}</div>
       {to < listed.length && (
         <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, rest: true }))}>
           <Icon name="chevronDown" />
