@@ -286,6 +286,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </button>
         ))}
       </div>
+      {swimmer.swimrankingsId && (
+        <a className="pcard-more" href={swimrankingsUrl(swimmer.swimrankingsId)} target="_blank" rel="noreferrer">
+          Vérifier les classements sur Swimrankings
+          <Icon name="externalLink" className="chev" />
+        </a>
+      )}
       {bests.length > topPerfs.length && (
         <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
           Tous les meilleurs temps · {bests.length}{NB}épreuves
