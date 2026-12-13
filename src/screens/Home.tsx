@@ -69,9 +69,9 @@ export function Home() {
     <>
       {/* Même en-tête que les autres onglets : grand titre, sous-titre, écusson du club */}
       <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide crest action={<RefreshButton />} />
-      <main className="page wide">
+      <main className="page wide home-page">
         <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
-        <HomeContent swimmer={swimmer} />
+        <div className="home-dashboard"><HomeContent swimmer={swimmer} /></div>
       </main>
     </>
   );
