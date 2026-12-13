@@ -640,7 +640,8 @@ export async function readMeetPdfs(
               .flatMap((g) => g.rows)
               .find((row) => {
                 const candidate = row.status === 'DSQ' ? splitName(row.name) : null;
-                return !!candidate && sameSwimmer({ ...candidate, birthYear: yearOf(row.yy) }, sw);
+                const person = candidate ? { ...candidate, birthYear: yearOf(row.yy) } : null;
+                return !!person && names.some((name) => sameSwimmer(person, name) || closeSwimmer(person, name));
               })?.reason
           : undefined;
         if (r) swim = {
