@@ -21,7 +21,7 @@ import { findResultsNow } from './autoResults';
 import { capitalize, deName } from '../lib/text';
 import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
 import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
-import { ClubMeetRecap } from '../components/MeetRecap';
+import { ClubMeetRecap, ClubMeetSwimmers } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
 import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
@@ -617,11 +617,7 @@ export function MeetDetail({ id }: { id: string }) {
           )}
         </div>
 
-        {/* Compétition en cours ou à venir : le programme d'abord, centré sur l'épreuve en cours (derniers résultats,
-            suite), puis le récap du club et les courses de chaque nageur. Terminée : le récap d'abord. */}
-        {!isPast && <MeetProgram meet={meet} info={liveInfo} />}
-
-        {/* Récap du club : chiffres de tous les nageurs de l'ESN, records, limites, finales, puis une ligne par nageur */}
+        {/* L'ESN à cette compétition (dès les premiers résultats) : chiffres, records, limites, podiums et finales */}
         <ClubMeetRecap meet={meet} onJump={(id) => jumpTo(`meet-sw-${id}`)} />
 
         {/* Page longue (tous les nageurs de l'ESN, puis la compétition) : raccourcis vers chaque partie */}
@@ -657,9 +653,12 @@ export function MeetDetail({ id }: { id: string }) {
           </div>
         )}
 
-        {isPast && <MeetProgram meet={meet} info={liveInfo} />}
+        {/* Programme, centré sur l'épreuve en cours (derniers résultats, suite) pendant la compétition */}
+        <MeetProgram meet={meet} info={liveInfo} />
 
+        {/* Nageurs de cette compétition (une ligne par nageur), puis les courses de chacun */}
         <div id="meet-swimmers" className="anchor" />
+        <ClubMeetSwimmers meet={meet} onJump={(id) => jumpTo(`meet-sw-${id}`)} />
         <DeskColumns items={mineGroups} weight={(g) => g.swims.length + 2} render={renderGroup} />
 
         {(() => {

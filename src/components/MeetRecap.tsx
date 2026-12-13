@@ -82,14 +82,9 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
   const r: MeetRecap = shownDay === 'all' ? full : meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, shownDay, data.officialRecords);
   const quals = qualifying ? qualsOf(meet.id, shownDay, data.swims, data.swimmers, qualifying.championships) : NO_QUALS;
 
-  /** Médailles d'un nageur en emojis, de l'or au bronze (« 🥇🥇🥈🥉 »). */
-  const medalsOf = (id: string) =>
-    (r.board.find((b) => b.swimmer.id === id)?.medals ?? [])
-      .map((m) => MEDAL[m.place])
-      .join('');
-
-  if (!full.swimmers.length) return null;
+  // Rien à montrer tant que la compétition n'a pas commencé (la liste des nageurs a sa propre partie)
   const started = full.swum > 0;
+  if (!full.swimmers.length || !started) return null;
   const dayLabel = shownDay === 'all' ? undefined : capitalize(formatLongDay(shownDay));
 
   return (
@@ -235,53 +230,71 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
         </div>
       )}
 
-      {r.swimmers.length > 1 && (
-        <div className="list desk-rows" style={{ marginTop: started ? 12 : 0 }}>
-          {r.swimmers.map((s) => (
-            <button key={s.swimmer.id} className="row" onClick={() => onJump?.(s.swimmer.id)}>
-              <Avatar swimmer={s.swimmer} size={36} />
-              <div className="row-body">
-                <div className="row-title">{fullName(s.swimmer)}</div>
-                <div className="row-sub">
-                  {s.swum === 0
-                    ? s.total
-                      ? `${plural(s.total, 'course')} au programme`
-                      : 'Forfait'
-                    : [`${s.swum}${s.total > s.swum ? ` sur ${s.total}` : ''} ${s.swum > 1 || s.total > 1 ? 'courses' : 'course'}`, s.dsq ? `${s.dsq} disq.` : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-                </div>
-                {(s.best?.place || s.finals > 0) && (
-                  <div className="row-sub">
-                    {[
-                      // Médaillé : ses médailles (détail dans « Podiums » au-dessus) ; sinon sa meilleure place
-                      s.podiums
-                        ? medalsOf(s.swimmer.id)
-                        : s.best?.place
-                          ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
-                          : null,
-                      s.finals ? plural(s.finals, 'finale') : null,
-                    ]
+    </Section>
+  );
+}
+
+/**
+ * Nageurs de l'ESN à cette compétition : une ligne par nageur (courses nagées, meilleure place ou médailles, records
+ * perso), sur toute la compétition ; un toucher mène à ses courses, plus bas sur la page.
+ */
+export function ClubMeetSwimmers({ meet, onJump }: { meet: Meet; onJump?: (swimmerId: string) => void }) {
+  const data = useData();
+  const pbFlags = usePbFlags();
+  const r = meetRecapOf(meet.id, data.swims, data.swimmers, pbFlags, undefined, data.officialRecords);
+  /** Médailles d'un nageur en emojis, de l'or au bronze (« 🥇🥇🥈🥉 »). */
+  const medalsOf = (id: string) =>
+    (r.board.find((b) => b.swimmer.id === id)?.medals ?? [])
+      .map((m) => MEDAL[m.place])
+      .join('');
+  if (r.swimmers.length < 2) return null;
+  return (
+    <Section title="Nageurs de cette compétition" id="meet-club-swimmers">
+      <div className="list desk-rows">
+        {r.swimmers.map((s) => (
+          <button key={s.swimmer.id} className="row" onClick={() => onJump?.(s.swimmer.id)}>
+            <Avatar swimmer={s.swimmer} size={36} />
+            <div className="row-body">
+              <div className="row-title">{fullName(s.swimmer)}</div>
+              <div className="row-sub">
+                {s.swum === 0
+                  ? s.total
+                    ? `${plural(s.total, 'course')} au programme`
+                    : 'Forfait'
+                  : [`${s.swum}${s.total > s.swum ? ` sur ${s.total}` : ''} ${s.swum > 1 || s.total > 1 ? 'courses' : 'course'}`, s.dsq ? `${s.dsq} disq.` : null]
                       .filter(Boolean)
                       .join(' · ')}
-                  </div>
-                )}
               </div>
-              <div className="row-end">
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-                  {s.pbs > 0 ? (
-                    <span className="badge pb">{s.pbs} PB</span>
-                  ) : (
-                    <span className="small muted">{s.swum ? 'Pas de PB' : s.total ? 'À venir' : ''}</span>
-                  )}
-                  {s.gain > 0 && <span className="small good tnum">−{formatTime(s.gain)}</span>}
+              {(s.best?.place || s.finals > 0) && (
+                <div className="row-sub">
+                  {[
+                    // Médaillé : ses médailles (détail dans « L’ESN à cette compétition », en haut) ; sinon sa meilleure place
+                    s.podiums
+                      ? medalsOf(s.swimmer.id)
+                      : s.best?.place
+                        ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
+                        : null,
+                    s.finals ? plural(s.finals, 'finale') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </div>
-                <Icon name="chevronRight" className="chev" />
+              )}
+            </div>
+            <div className="row-end">
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                {s.pbs > 0 ? (
+                  <span className="badge pb">{s.pbs} PB</span>
+                ) : (
+                  <span className="small muted">{s.swum ? 'Pas de PB' : s.total ? 'À venir' : ''}</span>
+                )}
+                {s.gain > 0 && <span className="small good tnum">−{formatTime(s.gain)}</span>}
               </div>
-            </button>
-          ))}
-        </div>
-      )}
+              <Icon name="chevronRight" className="chev" />
+            </div>
+          </button>
+        ))}
+      </div>
     </Section>
   );
 }
