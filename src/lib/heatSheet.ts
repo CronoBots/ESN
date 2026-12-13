@@ -248,7 +248,7 @@ export function splitLine(row: SheetRow): string | null {
  * Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement), ou
  * code de Splash en anglais « S1 - Initiating a start before the signal (SW 4.4) (Time: 10:31) ».
  */
-const REASON = /^[A-Z]{1,2}\s?\d+(?:\.\d+)*(?:\.?[a-z])?\s*[-–:]\s*\/?\s*(\S.*)$/;
+const REASON = /^(?:(?:[A-Z]{1,3}\s*)?\d+(?:\.\d+)*(?:\.?[a-z])?)\s*[-–—:]\s*\/?\s*(\S.*)$/i;
 
 /** Motifs de disqualification courants des feuilles en anglais (Splash), en français ; les autres restent tels quels. */
 const REASON_FR: [RegExp, string][] = [
@@ -367,7 +367,9 @@ export function parseResultSheet(text: string): EventSheet {
     }
     if (!started) continue;
     // Motif de disqualification, éventuellement renvoyé à la ligne (« … ou mains » / « superposées. »)
-    const why = c.length === 1 && last?.status === 'DSQ' ? REASON.exec(c[0]) : null;
+    // Les PDF découpent parfois le motif en plusieurs colonnes de texte, même s'il s'agit d'une seule ligne.
+    // Accepter aussi les codes sans préfixe SW (« 6.4 - ... ») utilisés par certains organisateurs.
+    const why = last?.status === 'DSQ' ? REASON.exec(c.join(' ').trim()) : null;
     if (why) {
       reasonRaw = why[1].trim();
       last!.reason = reasonText(reasonRaw);
