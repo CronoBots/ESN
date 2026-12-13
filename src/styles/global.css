@@ -7017,3 +7017,96 @@ button.pcard-tr:active {
   .program-esn { grid-column: 2 / 5; }
   .program-row + .program-row::before { left: 57px; }
 }
+
+
+/* =========================================================================
+   Accueil — hiérarchie visuelle, micro-interactions et apparition progressive.
+   Animations discrètes, sans dépendance et désactivées si l'utilisateur le demande.
+   ========================================================================= */
+.home-page {
+  padding-top: 12px;
+}
+.home-dashboard {
+  min-width: 0;
+  animation: home-enter 420ms cubic-bezier(.2,.7,.25,1) both;
+}
+.home-pcard {
+  overflow: visible;
+  border-radius: 22px;
+}
+.home-pcard .pcard-head {
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 22px 22px 0 0;
+}
+.home-pcard .pcard-kpis {
+  gap: 10px;
+}
+.home-pcard .pcard-kpi {
+  min-height: 112px;
+  border-radius: 16px;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.home-pcard .pcard-kpi:active {
+  transform: scale(.975);
+}
+.home-pcard .pcard-title {
+  letter-spacing: .015em;
+}
+.home-page .section {
+  animation: home-section-in 480ms cubic-bezier(.2,.7,.25,1) both;
+}
+.home-page .home-cols > .col:first-child .section:nth-child(1) { animation-delay: 70ms; }
+.home-page .home-cols > .col:first-child .section:nth-child(2) { animation-delay: 120ms; }
+.home-page .home-cols > .col:last-child .section:nth-child(1) { animation-delay: 170ms; }
+.home-page .home-cols > .col:last-child .section:nth-child(2) { animation-delay: 220ms; }
+.home-page .card,
+.home-page .list {
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-page .home-cols .card:hover,
+  .home-page .home-cols .list:hover {
+    box-shadow: 0 10px 28px rgba(24, 24, 27, .09);
+  }
+  .home-pcard .pcard-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(24, 24, 27, .08);
+  }
+}
+@keyframes home-enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes home-section-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 600px) {
+  .home-page { padding-top: 8px; }
+  .home-pcard { border-radius: 18px; }
+  .home-pcard .pcard-head { border-radius: 18px 18px 0 0; }
+  .home-pcard .pcard-kpi { min-height: 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-dashboard,
+  .home-page .section {
+    animation: none !important;
+  }
+  .home-page *,
+  .home-page *::before,
+  .home-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Sur l'accueil, la lecture suit le parcours : identité → repères → performances → palmarès. */
+.home-pcard {
+  display: flex;
+  flex-direction: column;
+}
+.home-pcard > .pcard-head { order: 1; }
+.home-pcard > .pcard-facts { order: 2; }
+.home-pcard > .pcard-section[aria-label="Chiffres clés"] { order: 3; }
+.home-pcard > .pcard-duo { order: 4; }
+.home-pcard > .pcard-section[aria-label="Palmarès"] { order: 5; }
