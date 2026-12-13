@@ -248,7 +248,7 @@ export function splitLine(row: SheetRow): string | null {
  * Motif d'une disqualification sous la ligne du nageur : « SW 4.4 - Départ anticipé » (code du règlement), ou
  * code de Splash en anglais « S1 - Initiating a start before the signal (SW 4.4) (Time: 10:31) ».
  */
-const REASON = /^(?:(?:[A-Z]{1,3}\s*)?\d+(?:\.\d+)*(?:\.?[a-z])?)(?:\s*[-–—:]\s*|\s+\/?\s*)(\S.*)$/i;
+const REASON = /^(?:(?:[A-Z]{1,3}\s*)?\d+(?:\.\d+)*(?:\.?[a-z])?)(?:\s*[-–—:]\s*|\s+)?\s*\/?\s*(\S.*)$/i;
 
 /** Motifs de disqualification courants des feuilles en anglais (Splash), en français ; les autres restent tels quels. */
 const REASON_FR: [RegExp, string][] = [
@@ -416,6 +416,19 @@ export function parseResultSheet(text: string): EventSheet {
     // Catégorie écrite en chiffres (« 11 - 12 ans », « 13 ans et plus ») : avant le rang, qui la prendrait pour « 11. »
     if (c.length === 1 && /\bans\b|cat[ée]gorie/i.test(c[0]) && !/\d[.:]\d{2}/.test(c[0])) {
       toCategory(c[0]);
+      continue;
+    }
+    // Certaines feuilles séparent une catégorie numérique en colonnes (« 14 » / « ans »).
+    // La reconnaître avant le parseur de rang, qui interpréterait « 14 » comme la place 14.
+    const categoryLine = c.join(' ').trim();
+    if (
+      c.length <= 3 &&
+      categoryLine.length <= 60 &&
+      /\bans\b|cat[ée]gorie/i.test(categoryLine) &&
+      !/\d[.:]\d{2}/.test(line) &&
+      !/^\d{1,3}\.\s*\p{Lu}/u.test(categoryLine)
+    ) {
+      toCategory(categoryLine);
       continue;
     }
     // Rang : « 1. », « 1. NOM… », « 1.NOM… » (collé), « disq. NOM… »

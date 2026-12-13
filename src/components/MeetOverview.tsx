@@ -12,7 +12,7 @@ import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { capitalize, placeLabel } from '../lib/text';
-import { overlay, Section, Segmented, SheetLayout } from './ui';
+import { overlay, Section, Segmented, SheetLayout, StrokeTag } from './ui';
 import { Icon } from './Icon';
 import { AGE_NOTE, bornTitle, fullYear, isSwimmer, overallSub, PROVISIONAL_NOTE, RankRow, rowSub, UNREADABLE_NOTE } from './HeatPanel';
 import { eventSwims, knownResult, sameRound, sheetRecords } from '../lib/sheetRecords';
@@ -442,10 +442,11 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
               onClick={() => openMeetEvent(meet, e, live, settled)}
               disabled={!e.no || (!!program && !sheet)}
             >
-              <span className="program-when">
-                {when && <b className="tnum">{when}</b>}
-                {e.no != null && <small className="tnum">n°&nbsp;{e.no}</small>}
-              </span>
+              {e.stroke ? (
+                <StrokeTag stroke={e.stroke} distance={e.distance} size={40} outline={!sheet} />
+              ) : (
+                <span className="program-distance" aria-hidden="true">{e.distance}</span>
+              )}
               <div className="row-body">
                 <div className="row-title">{meetEventLabel(e)}</div>
                 <div className="row-sub">
@@ -461,6 +462,10 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
                   )}
                 </div>
               </div>
+              <span className="program-when">
+                {when && <b className="tnum">{when}</b>}
+                {e.no != null && <small className="tnum">Ép. {e.no}</small>}
+              </span>
               <Icon name="chevronRight" className="chev program-chev" />
               {esn.length > 0 && <ProgramSwims swims={esn} round={e.round} names={names} pbs={pbFlags} mine={mine} />}
             </button>
