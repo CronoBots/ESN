@@ -1,1026 +1,363 @@
-import { CLUB } from '../club';
-import { reportLiveMeet } from './push';
-import { actions, batch, getState } from '../store/store';
-import type { Round, Swim, Swimmer } from '../store/types';
-import { makeISO, monthFromToken, toISO, todayISO } from './dates';
-import { parseLenex, unzipFirst, type LenexAthlete, type LenexMeet } from './lenex';
-import { computePbFlags } from './stats';
-import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type ReportMeet } from './results';
-import { memberLine, memberRow, otherClubName, rowClub, swimsForClub } from './clubLine';
-import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader, splitByEvent, wholeStartList, type SheetResult } from './resultSheet';
-import {
-  estimateHeatStarts,
-  parseMeetProgram,
-  parseMeetSchedule,
-  parseResultSheet,
-  parseStartSheet,
-  placeCategory,
-  splitName,
-  type EventSheet,
-  type MeetSession,
-  type ProgramEvent,
-  type SheetRow,
-} from './heatSheet';
-
-export { parseMeetSchedule };
-
-/** Nageur du club repÃ©rÃ© dans une compÃ©tition. */
-export interface ClubCandidate {
-  firstName: string;
-  lastName: string;
-  birthYear?: number;
-  gender: Swimmer['gender'];
-  swimrankingsId?: string;
-}
-
-const yearOf = (yy?: string) => (yy ? (Number(yy) < 40 ? 2000 : 1900) + Number(yy) : undefined);
-
-/** Nageurs du club dans une feuille (liste des sÃ©ries ou rÃ©sultats). */
-function clubRows(text: string, isResult: boolean, gender: Swimmer['gender'] | undefined, club: RegExp): ClubCandidate[] {
-  if (!gender) return [];
-  const rows = isResult ? parseResultSheet(text).results.flatMap((g) => g.rows) : parseStartSheet(text).heats.flatMap((h) => h.rows);
-  const out: ClubCandidate[] = [];
-  for (const r of rows) {
-    if (!club.test((r.club ?? '').trim())) continue;
-    const n = splitName(r.name);
-    // PrÃ©nom rÃ©duit Ã  l'initiale (nom long coupÃ© sur la feuille : Â« DUPONT-LAMBERT, E. Â») : pas une nouvelle fiche
-    if (n && n.firstName.replace(/[.\s]/g, '').length > 1) out.push({ ...n, birthYear: yearOf(r.yy), gender });
-  }
-  return out;
-}
-import { isValidEvent } from './events';
-import { lastDoneEvent, livePlan, pageUpdatedAt, type DayTime, type MeetProgress } from './liveProgress';
-import type { ImportReport } from '../store/store';
-
-export { sameSwimmer };
-
-export interface Progress {
-  done: number;
-  total: number;
-}
-
-/**
- * RÃ©sultats publiÃ©s en direct par les organisateurs (Splash Meet Manager â†’
- * live.swimrankings.net). Le site autorise explicitement la lecture par
- * d'autres applications (CORS) et ses rÃ¨gles (robots.txt) permettent l'accÃ¨s
- * aux pages des compÃ©titions et aux fichiers de rÃ©sultats LENEX (.lxf).
- */
-export const LIVE_BASE = 'https://live.swimrankings.net';
-
-/**
- * Livetiming publiÃ© ailleurs (p. ex. celui de la fÃ©dÃ©ration, resultats.glprod.be) : ces sites ne
- * permettent pas la lecture depuis l'application. Le dÃ©ploiement en publie une copie avec le site,
- * sous live/<id>/ (scripts/mirror-live.mjs), toutes les 5 minutes les jours de compÃ©tition du club.
- */
-export const isMirrored = (id: string) => id.startsWith('ext-');
-
-/** Adresse d'un fichier d'une compÃ©tition (page de la compÃ©tition si `file` est vide). */
-export function liveUrl(id: string, file = ''): string {
-  return isMirrored(id) ? `./live/${id}/${file || 'index.html'}` : `${LIVE_BASE}/${id}/${file}`;
-}
-
-/** 2 : lecture des feuilles PDF (rÃ©sultats et listes de dÃ©part). */
-export const SYNC_ENGINE = 10; // 3 : fiche swimrankings reliÃ©e ; 4 : sÃ©ries en direct ; 5 : nouveaux nageurs du club ; 6 : noms Ã  une lettre prÃ¨s ; 7 : places ajoutÃ©es aux courses dÃ©jÃ  connues (historique) ; 8 : membres engagÃ©s avec lâ€™Ã©quipe du district, listes sur deux colonnes ; 9 : membres sous toute autre Ã©quipe (sÃ©lection, autre club) ; 10 : catÃ©gorie dâ€™Ã¢ge de chaque place
-
-export interface LiveMeet {
-  id: string;
-  status: 'live' | 'finished' | 'upcoming';
-  name: string;
-  city?: string;
-  course?: 'SCM' | 'LCM';
-  startDate?: string;
-  endDate?: string;
-}
-
-function strip(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** Â« 13 - 15 Nov 2026 Â», Â« 31 Oct - 1 Nov 2026 Â», Â« 8 Nov 2026 Â» â†’ dates ISO */
-export function parseLiveDates(text: string): { start?: string; end?: string } {
-  const t = text.trim();
-  const iso = (d: string, m: string, y: string) => {
-    const mo = monthFromToken(m);
-    return mo ? makeISO(+y, mo, +d) ?? undefined : undefined;
-  };
-  let m = /^(\d{1,2})\s*-\s*(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s+(\d{4})$/.exec(t);
-  if (m) return { start: iso(m[1], m[3], m[4]), end: iso(m[2], m[3], m[4]) };
-  m = /^(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s*-\s*(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s+(\d{4})$/.exec(t);
-  if (m) return { start: iso(m[1], m[2], m[5]), end: iso(m[3], m[4], m[5]) };
-  m = /^(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s+(\d{4})\s*-\s*(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s+(\d{4})$/.exec(t);
-  if (m) return { start: iso(m[1], m[2], m[3]), end: iso(m[4], m[5], m[6]) };
-  m = /^(\d{1,2})\s+([A-Za-zÃ©Ã».]+)\s+(\d{4})$/.exec(t);
-  if (m) return { start: iso(m[1], m[2], m[3]) };
-  return {};
-}
-
-/** Liste des compÃ©titions d'un pays, telle qu'affichÃ©e sur la page d'accueil du site. */
-export function parseMeetList(html: string): LiveMeet[] {
-  const out: LiveMeet[] = [];
-  const rowRe = /<tr class="([^"]*)">([\s\S]*?)<\/tr>/g;
-  let m: RegExpExecArray | null;
-  while ((m = rowRe.exec(html))) {
-    const row = m[2];
-    const id = /href="\/(\d+)\/"/.exec(row)?.[1];
-    if (!id) continue;
-    const cell = (cls: string) => new RegExp(`<td class="${cls}"[^>]*>([\\s\\S]*?)</td>`).exec(row)?.[1] ?? '';
-    const badge = strip(/<span class="badge[^"]*"[^>]*>([\s\S]*?)<\/span>/.exec(cell('tdStatus'))?.[1] ?? '').toLowerCase();
-    const dateLong = strip(/<span class="dateLong">([\s\S]*?)<\/span>/.exec(cell('tdDate'))?.[1] ?? '');
-    const name = strip(/<span class="name">([\s\S]*?)<\/span>/.exec(cell('tdName'))?.[1] ?? '');
-    // Â« ğŸ‡§ğŸ‡ª 4367 CrisnÃ©e BEL Â», Â« 4053 - Embourg Â» â†’ Â« CrisnÃ©e Â», Â« Embourg Â»
-    const city = strip(cell('tdCity'))
-      .replace(/\s*\b[A-Z]{3}$/, '')
-      .replace(/^[^\p{L}\d]+/u, '')
-      .replace(/^\d{4,5}\s*-?\s*/, '')
-      .trim();
-    const course = /50m/.test(strip(cell('tdCourse'))) ? 'LCM' : /25m/.test(strip(cell('tdCourse'))) ? 'SCM' : undefined;
-    const d = parseLiveDates(dateLong);
-    const status: LiveMeet['status'] = /live/.test(badge + m[1]) ? 'live' : /finish|termin|fini/.test(badge + m[1]) ? 'finished' : 'upcoming';
-    if (name) out.push({ id, status, name, city: city || undefined, course, startDate: d.start, endDate: d.end });
-  }
-  return out;
-}
-
-/** Pays lus par la recherche, sous la forme gardÃ©e dans les rÃ©glages (Â« BEL,LUX Â»). */
-export const liveNationsKey = (nations: readonly string[] = CLUB.liveNations) => nations.join(',');
-
-async function listNationMeets(nation: string): Promise<LiveMeet[]> {
-  const res = await fetch(`${LIVE_BASE}/?nation=${encodeURIComponent(nation)}`, { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`Liste des compÃ©titions indisponible (${res.status})`);
-  return parseMeetList(await res.text());
-}
-
-/**
- * CompÃ©titions de chaque pays suivi (CLUB.liveNations), sans doublon. Un pays dont la liste ne rÃ©pond
- * pas est sautÃ© (les autres sont lus) ; erreur seulement si aucune liste n'a pu Ãªtre lue.
- */
-export async function listLiveMeets(nations: readonly string[] = CLUB.liveNations): Promise<LiveMeet[]> {
-  const lists = await Promise.allSettled(nations.map(listNationMeets));
-  const ok = lists.filter((l): l is PromiseFulfilledResult<LiveMeet[]> => l.status === 'fulfilled');
-  if (!ok.length) {
-    const failed = lists.find((l): l is PromiseRejectedResult => l.status === 'rejected');
-    throw failed?.reason instanceof Error ? failed.reason : new Error('Liste des compÃ©titions indisponible');
-  }
-  const seen = new Set<string>();
-  return ok.flatMap((l) => l.value).filter((m) => !seen.has(m.id) && !!seen.add(m.id));
-}
-
-/** Ã‰tat d'une compÃ©tition d'aprÃ¨s ses dates. */
-function statusOn(m: Pick<LiveMeet, 'startDate' | 'endDate'>, today: string): LiveMeet['status'] {
-  if (!m.startDate || today < m.startDate) return 'upcoming';
-  return today <= (m.endDate ?? m.startDate) ? 'live' : 'finished';
-}
-
-/** CompÃ©titions dont le livetiming est copiÃ© avec le site (live/meets.json). */
-export async function listMirroredMeets(today = todayISO()): Promise<LiveMeet[]> {
-  try {
-    const res = await fetch('./live/meets.json', { cache: 'no-cache' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { meets?: Omit<LiveMeet, 'status'>[] };
-    return (data.meets ?? []).filter((m) => isMirrored(m.id) && m.name).map((m) => ({ ...m, status: statusOn(m, today) }));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * CompÃ©tition pas encore commencÃ©e d'aprÃ¨s ses dates : Ã  venir, mÃªme si la liste l'annonce dÃ©jÃ  Â« Live Â»
- * (direct ouvert avant le premier jour, listes de dÃ©part publiÃ©es). Sans cela, elle n'Ã©tait lue ni comme
- * compÃ©tition en cours (pas encore commencÃ©e) ni comme compÃ©tition Ã  venir (Ã©tiquette Â« Live Â»).
- */
-export function withDateStatus(m: LiveMeet, today: string): LiveMeet {
-  return m.startDate && today < m.startDate && m.status !== 'upcoming' ? { ...m, status: 'upcoming' } : m;
-}
-
-/** Les deux listes ; une compÃ©tition copiÃ©e qui paraÃ®t aussi sur live.swimrankings.net n'est lue qu'une fois. */
-export function mergeMeetLists(live: LiveMeet[], mirrored: LiveMeet[]): LiveMeet[] {
-  const same = (a: LiveMeet, b: LiveMeet) => a.startDate === b.startDate && normName(a.name) === normName(b.name);
-  return [...live, ...mirrored.filter((m) => !live.some((l) => same(l, m)))];
-}
-
-/* ------------------------------------------------------------------------ */
-/* CompÃ©titions terminÃ©es : documents gardÃ©s sur l'appareil                  */
-/* ------------------------------------------------------------------------ */
-
-/*
- * Les rÃ©sultats d'une compÃ©tition terminÃ©e depuis plus de 2 jours sont validÃ©s et ne changent plus :
- * le fichier de rÃ©sultats, les feuilles PDF et le classement de chaque Ã©preuve sont gardÃ©s sur
- * l'appareil (Cache Storage) et ne sont plus jamais retÃ©lÃ©chargÃ©s. Les compÃ©titions en cours, Ã  venir
- * ou terminÃ©es depuis moins de 2 jours (corrections possibles) sont toujours relues sur internet.
- */
-const FINAL_CACHE = 'esn-resultats-v1';
-/** Au-delÃ , les documents gardÃ©s depuis le plus longtemps sont effacÃ©s. */
-const FINAL_MAX = 400;
-
-/** CompÃ©tition finie depuis plus de 2 jours (date de fin) : rÃ©sultats dÃ©finitifs. */
-export function isSettled(endDate: string | undefined, today = todayISO()): boolean {
-  if (!endDate) return false;
-  return endDate < new Date(Date.parse(today) - 2 * 86400000).toISOString().slice(0, 10);
-}
-
-const settledMeet = (m: LiveMeet) => m.status === 'finished' && isSettled(m.endDate ?? m.startDate);
-
-async function finalCache(): Promise<Cache | null> {
-  try {
-    return typeof caches === 'undefined' ? null : await caches.open(FINAL_CACHE);
-  } catch {
-    return null;
-  }
-}
-
-/** Document dÃ©finitif dÃ©jÃ  sur l'appareil. */
-export async function readFinal(key: string): Promise<Response | null> {
-  try {
-    return (await (await finalCache())?.match(key)) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Garde un document dÃ©finitif sur l'appareil (en arriÃ¨re-plan, sans jamais bloquer ni Ã©chouer). */
-export function keepFinal(key: string, body: BodyInit): Promise<void> {
-  return (async () => {
-    const cache = await finalCache();
-    if (!cache) return;
-    await cache.put(key, new Response(body));
-    const keys = await cache.keys();
-    for (const k of keys.slice(0, Math.max(0, keys.length - FINAL_MAX))) await cache.delete(k);
-  })().catch(() => {});
-}
-
-const lenexCache = new Map<string, Promise<LenexMeet | null>>();
-
-/** Empreintes des feuilles d'une copie de livetiming (files.json), gardÃ©es 50 secondes (`maxAge`) : relues Ã  chaque rafraÃ®chissement d'une minute. */
-const versionsCache = new Map<string, { at: number; p: Promise<Record<string, string> | null> }>();
-function mirroredVersions(id: string, maxAge = 50000): Promise<Record<string, string> | null> {
-  const c = versionsCache.get(id);
-  if (c && Date.now() - c.at < maxAge) return c.p;
-  const p = fetch(liveUrl(id, 'files.json'), { cache: 'no-cache' })
-    .then((r) => (r.ok ? (r.json() as Promise<{ files?: Record<string, string> }>) : null))
-    .then((d) => d?.files ?? null)
-    .catch(() => null);
-  versionsCache.set(id, { at: Date.now(), p });
-  return p;
-}
-
-/** Empreinte des feuilles des compÃ©titions copiÃ©es en cours (null : une liste illisible). */
-async function mirroredSignature(meets: LiveMeet[], maxAge?: number): Promise<string | null> {
-  const parts: string[] = [];
-  for (const m of meets) {
-    if (!isMirrored(m.id) || m.status !== 'live') continue;
-    const v = await mirroredVersions(m.id, maxAge);
-    if (!v) return null;
-    parts.push(`${m.id}:${Object.keys(v).sort().map((f) => `${f}=${v[f]}`).join(',')}`);
-  }
-  return parts.join('|');
-}
-
-/** Empreinte des feuilles lues par la derniÃ¨re recherche. */
-let syncedSignature: string | null = null;
-
-/**
- * CompÃ©tition copiÃ©e avec le site en cours : une feuille a-t-elle Ã©tÃ© publiÃ©e (ou corrigÃ©e) depuis la derniÃ¨re
- * recherche ? VÃ©rification lÃ©gÃ¨re (liste des empreintes, quelques Ko, souvent inchangÃ©e), faite toutes les
- * minutes tant que l'application est Ã  l'Ã©cran : un rÃ©sultat est lu dÃ¨s sa copie, sans attendre 5 minutes.
- */
-export async function mirroredChanged(today = todayISO()): Promise<boolean> {
-  const sig = await mirroredSignature(await listMirroredMeets(today), 0);
-  return !!sig && sig !== syncedSignature;
-}
-
-/**
- * Feuilles publiÃ©es pour une compÃ©tition. Copie de livetiming : d'aprÃ¨s la liste des empreintes (pas la
- * page, lourde), avec la version de chaque feuille pour ne lire que celles qui ont changÃ©.
- */
-async function loadMeetDocs(id: string, fresh: boolean): Promise<(MeetDocs & { versions?: Record<string, string> }) | null> {
-  if (isMirrored(id)) {
-    const versions = await mirroredVersions(id);
-    if (!versions) return null;
-    return { ...parseMeetDocs(Object.keys(versions).map((f) => `href="${f}"`).join(' ')), versions };
-  }
-  const res = await fetch(liveUrl(id), { cache: fresh ? 'no-cache' : 'default' });
-  if (!res.ok) return null;
-  return parseMeetDocs(await res.text());
-}
-
-/** Page de la compÃ©tition gardÃ©e une minute : ouvrir plusieurs Ã©preuves du programme ne la relit pas Ã  chaque fois. */
-const docsMemo = new Map<string, { at: number; p: ReturnType<typeof loadMeetDocs> }>();
-function meetDocs(id: string, fresh: boolean): ReturnType<typeof loadMeetDocs> {
-  const m = docsMemo.get(id);
-  if (m && Date.now() - m.at < 60000) return m.p;
-  const p = loadMeetDocs(id, fresh);
-  docsMemo.set(id, { at: Date.now(), p });
-  p.catch(() => docsMemo.delete(id));
-  return p;
-}
-
-/** Actualisation demandÃ©e : la page de chaque compÃ©tition sera relue, pas reprise de la derniÃ¨re minute. */
-export function forgetMeetDocs(): void {
-  docsMemo.clear();
-}
-
-/**
- * Programme d'une compÃ©tition sans fichier LENEX, d'aprÃ¨s sa page : les Ã©preuves, et celles dont le classement
- * (`results`) ou les sÃ©ries (`starts`) sont publiÃ©s en PDF. null : page illisible ou sans programme.
- */
-export async function loadMeetProgram(
-  id: string,
-  fresh: boolean,
-): Promise<{ events: ProgramEvent[]; results: Set<number>; starts: Set<number>; times?: Map<number, string>; progress?: MeetProgress } | null> {
-  const docs = await meetDocs(id, fresh);
-  if (!docs?.program?.length) return null;
-  const plan = docs.schedule ? meetPlan(id) : undefined;
-  return { events: docs.program, results: new Set(docs.results.keys()), starts: new Set(docs.starts.keys()), ...plan };
-}
-
-/*
- * Horaire recalÃ© de chaque compÃ©tition en direct, calculÃ© Ã  chaque lecture des feuilles (heure estimÃ©e de chaque
- * Ã©preuve, avancement de la session) et gardÃ© pour la journÃ©e : le bord de bassin compare l'heure Ã  celle des
- * courses, recalÃ©es par la mÃªme lecture.
- */
-const PLAN_KEY = 'esn-horaire-';
-const planMemo = new Map<string, { date: string; times: Map<number, string>; progress?: MeetProgress }>();
-
-function keepPlan(id: string, date: string, times: Map<number, string>, progress?: MeetProgress) {
-  planMemo.set(id, { date, times, ...(progress ? { progress } : {}) });
-  try {
-    localStorage.setItem(PLAN_KEY + id, JSON.stringify({ date, times: [...times], progress }));
-  } catch {
-    /* horaire non gardÃ© : recalculÃ© Ã  la prochaine lecture */
-  }
-}
-
-/** Horaire recalÃ© du jour d'une compÃ©tition (heure estimÃ©e de chaque Ã©preuve, avancement), s'il est connu. */
-function meetPlan(id: string): { times: Map<number, string>; progress?: MeetProgress } | undefined {
-  const today = todayISO();
-  let p = planMemo.get(id);
-  if (!p) {
-    try {
-      const raw = JSON.parse(localStorage.getItem(PLAN_KEY + id) ?? 'null') as { date: string; times: [number, string][]; progress?: MeetProgress } | null;
-      if (raw?.date && Array.isArray(raw.times)) p = { date: raw.date, times: new Map(raw.times), ...(raw.progress ? { progress: raw.progress } : {}) };
-    } catch {
-      /* rien de gardÃ© */
-    }
-  }
-  if (!p || p.date !== today) return undefined;
-  return { times: p.times, ...(p.progress?.date === today ? { progress: p.progress } : {}) };
-}
-
-/**
- * PremiÃ¨re lecture par l'application de chaque classement publiÃ© (heure locale) : celui de la derniÃ¨re Ã©preuve
- * terminÃ©e situe la fin de l'Ã©preuve, Ã  quelques minutes prÃ¨s. Ceux dÃ©jÃ  publiÃ©s Ã  la premiÃ¨re lecture n'ont pas
- * d'heure (publiÃ©s plus tÃ´t, on ne sait quand).
- */
-const seenMemo = new Map<string, Map<number, number | null>>();
-function resultSeen(id: string, results: Iterable<number>): Map<number, number | null> {
-  let seen = seenMemo.get(id);
-  const first = !seen;
-  if (!seen) seenMemo.set(id, (seen = new Map()));
-  for (const no of results) if (!seen.has(no)) seen.set(no, first ? null : Date.now());
-  return seen;
-}
-
-const dayTime = (ms: number): DayTime => {
-  const d = new Date(ms);
-  return { date: toISO(d), minutes: d.getHours() * 60 + d.getMinutes() };
-};
-
-/** Fichier LENEX d'une copie de livetiming : seulement s'il est publiÃ©, relu Ã  chaque nouvelle version. */
-function fetchMirroredLenex(id: string): Promise<LenexMeet | null> {
-  return mirroredVersions(id).then((versions) => {
-    const version = versions?.['results.lxf'];
-    if (!version) return null;
-    const key = `${id}#${version}`;
-    let p = lenexCache.get(key);
-    if (!p) {
-      p = (async () => {
-        const res = await fetch(`${liveUrl(id, 'results.lxf')}?v=${version}`);
-        if (!res.ok) return null;
-        const buf = await res.arrayBuffer();
-        const b = new Uint8Array(buf);
-        if (b.length < 4 || b[0] !== 0x50 || b[1] !== 0x4b) return null;
-        return parseLenex(await unzipFirst(buf));
-      })();
-      p.catch(() => lenexCache.delete(key));
-      for (const k of lenexCache.keys()) if (k !== key && k.startsWith(`${id}#`)) lenexCache.delete(k);
-      lenexCache.set(key, p);
-    }
-    return p;
-  });
-}
-
-/**
- * RÃ©sultats LENEX d'une compÃ©tition (null s'ils ne sont pas encore publiÃ©s).
- * `settled` : compÃ©tition aux rÃ©sultats dÃ©finitifs, lus une seule fois puis gardÃ©s sur l'appareil.
- */
-export function fetchLiveResults(id: string, live = false, settled = false): Promise<LenexMeet | null> {
-  if (isMirrored(id)) return fetchMirroredLenex(id);
-  const key = `${id}${live ? `@${Math.floor(Date.now() / 300000)}` : ''}`;
-  let p = lenexCache.get(key);
-  if (!p) {
-    p = (async () => {
-      const url = liveUrl(id, 'results.lxf');
-      const kept = settled ? await readFinal(url) : null;
-      let buf: ArrayBuffer;
-      if (kept) buf = await kept.arrayBuffer();
-      else {
-        const res = await fetch(url, { cache: live ? 'no-cache' : 'default' });
-        if (!res.ok) return null;
-        buf = await res.arrayBuffer();
-      }
-      const b = new Uint8Array(buf);
-      if (b.length < 4 || b[0] !== 0x50 || b[1] !== 0x4b) return null; // pas une archive : pas encore publiÃ©
-      if (settled && !kept) void keepFinal(url, buf.slice(0));
-      return parseLenex(await unzipFirst(buf));
-    })();
-    p.catch(() => lenexCache.delete(key));
-    // Une seule lecture en direct gardÃ©e par compÃ©tition : les prÃ©cÃ©dentes (toutes les 5 minutes) sont oubliÃ©es
-    for (const k of lenexCache.keys()) if (k !== key && k.startsWith(`${id}@`)) lenexCache.delete(k);
-    lenexCache.set(key, p);
-  }
-  return p;
-}
-
-/* ------------------------------------------------------------------------ */
-/* Feuilles PDF (quand l'organisateur ne publie pas le fichier LENEX)        */
-/* ------------------------------------------------------------------------ */
-
-export interface MeetDocs {
-  /** RÃ©sultats par Ã©preuve : numÃ©ro d'Ã©preuve â†’ fichier. */
-  results: Map<number, string>;
-  /** Listes de dÃ©part par Ã©preuve. */
-  starts: Map<number, string>;
-  stats?: string;
-  /** Sessions (jour, heure de dÃ©but, Ã©preuves dans l'ordre), si la page les donne. */
-  schedule?: MeetSession[];
-  /** Programme complet (Ã©preuve, catÃ©gorie d'Ã¢ge, tour, heure), si la page le donne. */
-  program?: ProgramEvent[];
-  /** Liste de dÃ©part de toute la compÃ©tition (Â« StartList_1col.pdf Â»), lue s'il n'y a pas de feuille par Ã©preuve. */
-  startList?: string;
-  /** Â« DerniÃ¨re actualisation Â» de la page (heure belge) : publication des derniers rÃ©sultats, au plus tard. */
-  updated?: DayTime;
-}
-
-/** Feuilles publiÃ©es sur la page d'une compÃ©tition (ResultList_N.pdf, StartList_N.pdfâ€¦). */
-export function parseMeetDocs(html: string): MeetDocs {
-  const docs: MeetDocs = { results: new Map(), starts: new Map() };
-  for (const m of html.matchAll(/href="((ResultList|StartList)_(\d+)\.pdf)"/g)) {
-    (m[2] === 'ResultList' ? docs.results : docs.starts).set(Number(m[3]), m[1]);
-  }
-  if (/href="EntryStatistics\.pdf"/.test(html)) docs.stats = 'EntryStatistics.pdf';
-  const whole = wholeStartList(html);
-  if (whole) docs.startList = whole;
-  const schedule = parseMeetSchedule(html);
-  if (schedule.length) docs.schedule = schedule;
-  const program = parseMeetProgram(html);
-  if (program.length) docs.program = program;
-  const updated = pageUpdatedAt(html);
-  if (updated) docs.updated = updated;
-  return docs;
-}
-
-
-/** Texte des feuilles dÃ©jÃ  lues : une feuille inchangÃ©e (mÃªme version publiÃ©e) n'est pas relue. */
-const pdfMemo = new Map<string, { tag: string; text: string }>();
-
-/**
- * Texte d'une feuille PDF. `keep` : feuille dÃ©finitive, lue une seule fois puis gardÃ©e sur l'appareil (le texte,
- * pas le PDF). `version` (copie de livetiming) : empreinte de la feuille, chaque version n'est lue qu'une fois.
- */
-export async function pdfText(url: string, fresh: boolean, keep = false, version?: string): Promise<string> {
-  const key = version ? `${url}?v=${version}&texte` : `${url}?texte`;
-  const kept = keep || version ? await readFinal(key) : null;
-  if (kept) return kept.text();
-  const res = await fetch(version ? `${url}?v=${version}` : url, { cache: fresh && !version ? 'no-cache' : 'default' });
-  if (!res.ok) return '';
-  // Version de la feuille : pendant une compÃ©tition, seules les feuilles modifiÃ©es sont relues
-  const tag = [res.headers.get('etag'), res.headers.get('last-modified'), res.headers.get('content-length')].filter(Boolean).join(' ');
-  const memo = pdfMemo.get(url);
-  if (tag && memo?.tag === tag) {
-    void res.body?.cancel().catch(() => {});
-    return memo.text;
-  }
-  const { pdfLines } = await import('./pdfText');
-  const text = (await pdfLines(await res.arrayBuffer())).join('\n');
-  if ((keep || version) && text) void keepFinal(key, text);
-  if (tag && text) {
-    pdfMemo.delete(url);
-    pdfMemo.set(url, { tag, text });
-    if (pdfMemo.size > 300) pdfMemo.delete(pdfMemo.keys().next().value!);
-  }
-  return text;
-}
-
-type PdfSwim = ImportReport['swims'][number];
-
-/**
- * RÃ©sultats (feuilles Â« Liste rÃ©sultats Â») et, Ã  dÃ©faut, programme (Â« Liste
- * des sÃ©ries Â» : sÃ©rie, ligne, temps d'engagement) des nageurs, lus dans les
- * PDF de la compÃ©tition. `complete` : tous les rÃ©sultats sont publiÃ©s.
- */
-export async function readMeetPdfs(
-  m: LiveMeet,
-  swimmers: Swimmer[],
-  club?: RegExp,
-  members?: RegExp,
-): Promise<{ found: Map<string, PdfSwim[]>; complete: boolean; candidates: ClubCandidate[] } | null> {
-  const fresh = m.status !== 'finished';
-  const keep = settledMeet(m);
-  const docs = await loadMeetDocs(m.id, fresh);
-  if (!docs) return null;
-  if (!docs.results.size && !docs.starts.size && !docs.startList) return null;
-  // TerminÃ© : tous les rÃ©sultats sont lÃ  (ou la compÃ©tition date de plus de 3 jours : Ã©preuves annulÃ©es, relaisâ€¦)
-  const old = (m.endDate ?? m.startDate ?? '') < new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
-  const complete = m.status === 'finished' && docs.results.size > 0 && (docs.results.size >= docs.starts.size || old);
-  const found = new Map<string, PdfSwim[]>();
-  const candidates: ClubCandidate[] = [];
-  // Aucun nageur du club inscrit : rien Ã  lire (feuille illisible, vide : on lit les Ã©preuves)
-  const stats = club && docs.stats ? await pdfText(liveUrl(m.id, docs.stats), fresh, keep, docs.versions?.[docs.stats]) : '';
-  // (ni l'ESN ni une sÃ©lection, oÃ¹ des nageurs du club peuvent Ãªtre engagÃ©s)
-  if (club && stats && !club.test(stats) && !CLUB.team.test(stats)) return { found, complete: m.status === 'finished', candidates };
-  // Une feuille n'a pas pu Ãªtre lue (rÃ©seau, serveur, lecteur PDF) : la compÃ©tition n'est pas complÃ¨te, on rÃ©essaiera
-  let failed = false;
-  // Pas encore de feuille par Ã©preuve : liste de dÃ©part de toute la compÃ©tition, coupÃ©e par Ã©preuve
-  let whole = new Map<number, string>();
-  if (!docs.starts.size && docs.startList) {
-    const text = await pdfText(liveUrl(m.id, docs.startList), fresh, keep, docs.versions?.[docs.startList]).catch(() => '');
-    if (text) whole = splitByEvent(text);
-    else failed = true;
-  }
-  const events = [...new Set([...docs.results.keys(), ...docs.starts.keys(), ...whole.keys()])].sort((a, b) => a - b);
-  const course = m.course ?? 'SCM';
-  const texts = new Map<number, string>();
-  await mapLimit(events, 4, async (no) => {
-    const isResult = docs.results.has(no);
-    const file = (isResult ? docs.results : docs.starts).get(no);
-    if (!file) {
-      texts.set(no, whole.get(no)!);
-      return;
-    }
-    const text = await pdfText(liveUrl(m.id, file), fresh && !isResult, keep, docs.versions?.[file]).catch(() => '');
-    if (text) texts.set(no, text);
-    else failed = true;
-  });
-  // Jour et heure de chaque Ã©preuve d'aprÃ¨s les sessions de la page (feuilles sans heure) : dÃ©but de la session
-  // plus la durÃ©e des Ã©preuves qui prÃ©cÃ¨dent, lue sur leur liste des sÃ©ries. Celle d'une Ã©preuve dÃ©jÃ  classÃ©e
-  // reste en ligne Ã  cÃ´tÃ© des rÃ©sultats : elle est lue aussi (une fois, elle ne change plus), sinon l'heure des
-  // Ã©preuves suivantes de la session disparaÃ®trait dÃ¨s les premiers rÃ©sultats. Liste des sÃ©ries illisible ou
-  // retirÃ©e : le jour seulement pour la suite de la session (l'heure estimÃ©e auparavant est gardÃ©e)
-  const starts = new Map([...texts].filter(([no]) => !docs.results.has(no)));
-  if (docs.schedule && fresh) {
-    const open = docs.schedule.filter((s) => s.events.some((e) => !docs.results.has(e.no)));
-    const settledStarts = open.flatMap((s) => s.events.map((e) => e.no)).filter((no) => docs.results.has(no) && docs.starts.has(no));
-    await mapLimit(settledStarts, 4, async (no) => {
-      const file = docs.starts.get(no)!;
-      const text = await pdfText(liveUrl(m.id, file), false, keep, docs.versions?.[file]).catch(() => '');
-      if (text) starts.set(no, text);
-    });
-  }
-  const unknown = (no: number) => !starts.has(no) && (docs.starts.has(no) || docs.results.has(no));
-  // RecalÃ© sur la fin de la derniÃ¨re Ã©preuve terminÃ©e aujourd'hui : premiÃ¨re lecture de son classement par
-  // l'application, ou mise Ã  jour de la page si elle est antÃ©rieure (comme le robot des notifications)
-  const today = todayISO();
-  const done = (no: number) => docs.results.has(no);
-  const seen = resultSeen(m.id, docs.results.keys());
-  const lastDone = fresh && docs.schedule ? lastDoneEvent(docs.schedule, done, today) : undefined;
-  const seenAt = lastDone != null ? seen.get(lastDone) : null;
-  const doneAt = [seenAt != null ? dayTime(seenAt) : null, docs.updated].filter((x): x is DayTime => x?.date === today).sort((a, b) => a.minutes - b.minutes)[0] ?? null;
-  const plan = docs.schedule ? livePlan(docs.schedule, starts, done, unknown, doneAt) : null;
-  if (plan && fresh) keepPlan(m.id, today, new Map([...plan.events].flatMap(([no, e]) => (e.time && e.date === today ? [[no, e.time] as const] : []))), plan.progress);
-  for (const no of events) {
-    const text = texts.get(no);
-    if (!text) continue;
-    const isResult = docs.results.has(no);
-    const flat = normName(text);
-    const header = parseSheetHeader([text]);
-    if (!header.distance || !header.stroke || !isValidEvent(header.distance, header.stroke, course)) continue;
-    const eventNo = header.eventNo ?? no;
-    const slot = plan?.events.get(eventNo);
-    // Heure prÃ©vue de l'Ã©preuve (imprimÃ©e sur sa feuille, sinon estimÃ©e), puis recalÃ©e sur l'avancement
-    const plannedStart = header.startTime ?? plan?.planned.get(eventNo)?.time;
-    const eventStart = plannedStart && plan ? plan.shift(eventNo, plannedStart) : plannedStart;
-    // CatÃ©gorie d'Ã¢ge du classement oÃ¹ la place est donnÃ©e (Â« benjamine Â», Â« minime Â») : deux nageurs du club
-    // peuvent avoir la mÃªme place dans deux catÃ©gories. Feuille relue une fois par Ã©preuve, Ã  la demande.
-    let groups: EventSheet['results'] | undefined;
-    const groupOf = (r: SheetResult, birthYear?: number) => (r.place == null ? undefined : placeCategory((groups ??= parseResultSheet(text).results), r, birthYear));
-    if (members) candidates.push(...clubRows(text, isResult, header.gender, members));
-    for (const sw of swimmers) {
-      // Son nom, puis ses autres noms de la liste du club
-      const names = swimmerNames(sw);
-      // Tri rapide (nom ou prÃ©nom sur la feuille) ; la lecture de la ligne tolÃ¨re une lettre d'Ã©cart dans le nom
-      if (!names.some((n) => flat.includes(normName(n.lastName)) || flat.includes(normName(n.firstName))) || (header.gender && header.gender !== sw.gender)) continue;
-      const base = {
-        eventNo,
-        distance: header.distance,
-        stroke: header.stroke,
-        course,
-        round: header.round,
-        date: header.date ?? slot?.date,
-        startTime: eventStart,
-      };
-      let swim: PdfSwim | null = null;
-      // Sa ligne sous le nom de l'ESN (ou de l'Ã©quipe du district) ; sinon sous une autre Ã©quipe, son annÃ©e de
-      // naissance imprimÃ©e : sÃ©lection (compte pour le club) ou autre club (temps personnel). Jamais un ancien membre.
-      const team = (line: string) => memberRow(line, { birthYear: sw.birthYear, former: sw.former || !sw.member });
-      const other = (line: string) => (team(line) === 'other' ? { otherClub: rowClub(line, sw.birthYear!) } : {});
-      if (isResult) {
-        const ok = (x: SheetResult | null): x is SheetResult => !!x && (x.timeCs != null || x.status !== 'OK');
-        const own = names.map((n) => findSwimmerResult([text], n, header, CLUB.lines)).find(ok);
-        const r = own ?? names.map((n) => findSwimmerResult([text], n, header)).find((x) => ok(x) && !!team(x.line));
-        const ageGroup = r ? groupOf(r, sw.birthYear) : undefined;
-        if (r) swim = { ...base, timeCs: r.timeCs, status: r.status, place: r.place, ...(ageGroup ? { ageGroup } : {}), points: r.points, splits: lapsToSplits(r.laps), ...(own ? {} : other(r.line)) };
-      } else {
-        const own = names.map((n) => findSwimmerEntry(text, n, CLUB.lines)).find(Boolean);
-        const e = own ?? names.map((n) => findSwimmerEntry(text, n)).find((x) => !!x && !!team(x.line));
-        // Heure de passage : dÃ©part estimÃ© de sa sÃ©rie
-        const sheet = parseStartSheet(text);
-        const heatPlanned = e?.heat ? estimateHeatStarts({ ...sheet, header: { ...sheet.header, startTime: plannedStart } }, header.distance).heats.find((h) => h.heat === e.heat)?.start : undefined;
-        const heatStart = heatPlanned && plan ? plan.shift(eventNo, heatPlanned) : heatPlanned;
-        if (e) swim = { ...base, startTime: heatStart ?? base.startTime, status: 'OK', entryCs: e.entryCs, heat: e.heat, lane: e.lane, ...(own ? {} : other(e.line)) };
-      }
-      if (swim) found.set(sw.id, [...(found.get(sw.id) ?? []), swim]);
-    }
-  }
-  return { found, complete: complete && !failed, candidates };
-}
-
-/* ------------------------------------------------------------------------ */
-/* Feuille complÃ¨te d'une Ã©preuve (sÃ©ries et classement), Ã  la demande       */
-/* ------------------------------------------------------------------------ */
-
-const sheetCache = new Map<string, { at: number; p: Promise<EventSheet | null> }>();
-
-/** SÃ©ries et classement d'une Ã©preuve d'aprÃ¨s le fichier LENEX. */
-export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): EventSheet | null {
-  // SÃ©ries et finales portent le mÃªme numÃ©ro d'Ã©preuve dans le fichier : une seule manche Ã  la fois
-  // (celle demandÃ©e, sinon les sÃ©ries), pour ne pas mÃªler la finale A Ã  la sÃ©rie 1
-  const rounds = new Set(l.athletes.flatMap((a) => a.swims.filter((s) => s.eventNo === eventNo).map((s) => s.round)));
-  const want: Round | undefined =
-    round && rounds.has(round) ? round : (['HEAT', 'TIM', 'SEMI', 'FINAL'] as Round[]).find((r) => rounds.has(r));
-  const rows: (SheetRow & { heat?: number; group?: string; groupMin?: number; official?: number })[] = [];
-  let ref: LenexMeet['athletes'][number]['swims'][number] | undefined;
-  for (const a of l.athletes) {
-    for (const s of a.swims) {
-      if (s.eventNo !== eventNo || s.round !== want) continue;
-      ref ??= s;
-      rows.push({
-        heat: s.heat,
-        lane: s.lane,
-        status: s.status,
-        name: `${a.lastName.toUpperCase()}, ${a.firstName}`,
-        yy: a.birthYear ? String(a.birthYear % 100).padStart(2, '0') : undefined,
-        club: a.club,
-        entryCs: s.entryCs,
-        timeCs: s.status === 'OK' ? s.timeCs : undefined,
-        ...(s.status !== 'OK' && s.timeCs != null ? { swumCs: s.timeCs } : {}),
-        ...(s.status === 'DSQ' && s.comment ? { reason: s.comment } : {}),
-        ...(s.splits?.length ? { splits: s.splits, splitStep: s.distance === 50 ? 25 : 50 } : {}),
-        points: s.points,
-        group: s.ageGroup,
-        groupMin: s.ageMin,
-        official: s.place,
-      });
-    }
-  }
-  if (!ref) return null;
-  const heats = [...new Set(rows.map((r) => r.heat ?? 1))]
-    .sort((a, b) => a - b)
-    .map((heat, _i, all) => ({ heat, total: all.length, rows: rows.filter((r) => (r.heat ?? 1) === heat).sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0)) }));
-  const done = rows.filter((r) => r.timeCs != null || r.status !== 'OK');
-  const byTime = (a: SheetRow, b: SheetRow) => (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity);
-  let results: EventSheet['results'];
-  if (done.some((r) => r.group)) {
-    // Classement officiel de chaque catÃ©gorie d'Ã¢ge (places du fichier), catÃ©gories dans l'ordre des Ã¢ges
-    const groups = [...new Set(done.map((r) => r.group ?? 'Autres'))];
-    const minOf = (g: string) => done.find((r) => (r.group ?? 'Autres') === g)?.groupMin ?? 999;
-    groups.sort((a, b) => minOf(a) - minOf(b));
-    results = groups.map((g) => {
-      const inG = done.filter((r) => (r.group ?? 'Autres') === g);
-      const placed = inG.filter((r) => r.official != null).sort((a, b) => a.official! - b.official! || byTime(a, b));
-      const rest = inG.filter((r) => r.official == null).sort(byTime);
-      return { category: g, rows: [...placed, ...rest].map(({ group: _g, groupMin: _m, official, heat: _h, ...r }) => ({ ...r, place: official })) };
-    });
-  } else {
-    const ranked = done
-      .slice()
-      .sort(byTime)
-      .map((r, _i, arr) => ({ ...r, place: r.timeCs != null ? arr.findIndex((x) => x.timeCs === r.timeCs) + 1 : undefined }));
-    results = ranked.length ? [{ category: 'Tous Ã¢ges', rows: ranked }] : [];
-  }
-  const sheet: EventSheet = {
-    header: { round: ref.round, eventNo, distance: ref.distance, stroke: ref.stroke, date: ref.date, startTime: ref.startTime },
-    heats,
-    results,
-  };
-  return estimateHeatStarts(sheet, ref.distance);
-}
-
-/**
- * SÃ©ries (tous les nageurs, ligne, club, engagement, heure estimÃ©e) et
- * classement d'une Ã©preuve : fichier LENEX s'il est publiÃ©, sinon feuilles PDF.
- * `live` : compÃ©tition en cours, relue toutes les 2 minutes au plus.
- * `settled` : rÃ©sultats dÃ©finitifs ; le classement est gardÃ© sur l'appareil aprÃ¨s la premiÃ¨re lecture.
- */
-export function loadEventSheet(liveId: string, eventNo: number, live: boolean, settled = false, round?: Round): Promise<EventSheet | null> {
-  const key = `${liveId}/${eventNo}/${round ?? ''}`;
-  const cached = sheetCache.get(key);
-  // En direct : relue au bout de 50 secondes (rafraÃ®chissement de l'Ã©cran toutes les minutes)
-  if (cached && (!live || Date.now() - cached.at < 50000)) return cached.p;
-  // Copie gardÃ©e par manche (les anciennes, qui mÃªlaient sÃ©ries et finales, ne sont plus relues)
-  const kept = liveUrl(liveId, `epreuve-${eventNo}-${(round ?? 'tout').toLowerCase()}.json`);
-  const p = (async () => {
-    const saved = settled ? await readFinal(kept) : null;
-    if (saved) return (await saved.json()) as EventSheet;
-    const sheet = await readEventSheet(liveId, eventNo, live, settled, round);
-    // Classement publiÃ© d'une compÃ©tition terminÃ©e : plus besoin de relire le fichier ni les feuilles
-    if (settled && sheet?.results.length) void keepFinal(kept, JSON.stringify(sheet));
-    return sheet;
-  })();
-  sheetCache.set(key, { at: Date.now(), p });
-  p.catch(() => sheetCache.delete(key));
-  return p;
-}
-
-async function readEventSheet(liveId: string, eventNo: number, live: boolean, settled: boolean, round?: Round): Promise<EventSheet | null> {
-  const l = await fetchLiveResults(liveId, live, settled).catch(() => null);
-  const fromLenex = l ? sheetFromLenex(l, eventNo, round) : null;
-  if (fromLenex) return { ...fromLenex, source: liveUrl(liveId) };
-  const docs = await meetDocs(liveId, live);
-  if (!docs) return null;
-  const startFile = docs.starts.get(eventNo);
-  const resultFile = docs.results.get(eventNo);
-  const [st, rs] = await Promise.all([
-    startFile ? pdfText(liveUrl(liveId, startFile), live, settled, docs.versions?.[startFile]) : Promise.resolve(''),
-    resultFile ? pdfText(liveUrl(liveId, resultFile), live, settled, docs.versions?.[resultFile]) : Promise.resolve(''),
-  ]);
-  if (!st && !rs) return null;
-  const start = st ? parseStartSheet(st) : null;
-  const result = rs ? parseResultSheet(rs) : null;
-  const header = start?.header ?? result!.header;
-  const file = resultFile ?? startFile;
-  const sheet: EventSheet = {
-    header,
-    title: start?.title ?? result?.title,
-    heats: start?.heats ?? [],
-    results: result?.results ?? [],
-    ...(result?.unreadable ? { unreadable: true } : {}),
-    ...(result?.provisional ? { provisional: true } : {}),
-    ...(file ? { source: liveUrl(liveId, file) } : {}),
-  };
-  return header.distance ? estimateHeatStarts(sheet, header.distance) : sheet;
-}
-
-function liveMeetReport(m: LiveMeet): ReportMeet | null {
-  return m.startDate ? { name: m.name, city: m.city, course: m.course ?? 'SCM', startDate: m.startDate, endDate: m.endDate, liveId: m.id } : null;
-}
-
-function toImport(l: LenexMeet, a: LenexAthlete) {
-  return {
-    meet: l.meet,
-    swims: a.swims.map((s) => ({
-      ...s,
-      notes: s.comment ? `${s.status === 'DSQ' ? 'Disqualification' : 'Remarque'} : ${s.comment}` : undefined,
-    })),
-  };
-}
-
-/** Le nageur nage-t-il pour l'ESN dans cette compÃ©tition (club indiquÃ© dans le fichier de rÃ©sultats) ? */
-export { swimsForClub } from './clubLine';
-
-async function mapLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<void>, onDone?: () => void) {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const it = items[next++];
-        try {
-          await fn(it);
-        } catch {
-          /* compÃ©tition ignorÃ©e */
-        }
-        onDone?.();
-      }
-    }),
-  );
-}
-
-/* ------------------------------------------------------------------------ */
-/* Synchronisation automatique                                               */
-/* ------------------------------------------------------------------------ */
-
-export interface LiveSyncResult {
-  /** RÃ©sultats ajoutÃ©s (temps, disqualificationsâ€¦). */
-  added: number;
-  /** Ã‰preuves au programme ajoutÃ©es (listes de dÃ©part). */
-  entries: number;
-  /** Nageurs du club trouvÃ©s dans les compÃ©titions et ajoutÃ©s Ã  la liste. */
-  newMembers: Swimmer[];
-  entrySwimmers: { swimmer: Swimmer; added: number }[];
-  pbs: number;
-  swimmers: { swimmer: Swimmer; added: number }[];
-}
-
-let running: Promise<LiveSyncResult> | null = null;
-
-/** Ã‰tat observable de la recherche en cours (bandeau Â« Recherche des rÃ©sultatsâ€¦ Â»). */
-export const syncStatus = {
-  value: null as Progress | null,
-  listeners: new Set<() => void>(),
-  set(v: Progress | null) {
-    this.value = v;
-    this.listeners.forEach((l) => l());
-  },
-  subscribe(l: () => void) {
-    syncStatus.listeners.add(l);
-    return () => {
-      syncStatus.listeners.delete(l);
-    };
-  },
-};
-
-export const isSyncing = () => running != null;
-
-/** Nageurs dont on cherche les rÃ©sultats. Anciens membres : leur historique au club suffit (pas de recherche de leurs rÃ©sultats actuels, souvent ailleurs). */
-const searchedSwimmers = (s: { swimmers: Swimmer[] }) => s.swimmers.filter((sw) => !sw.former);
-
-export function syncLive(opts: { force?: boolean; onProgress?: (p: Progress) => void } = {}): Promise<LiveSyncResult> {
-  if (!running) {
-    syncStatus.set({ done: 0, total: 0 });
-    running = doSync({
-      ...opts,
-      onProgress: (p) => {
-        syncStatus.set(p);
-        opts.onProgress?.(p);
-      },
-    }).finally(() => {
-      running = null;
-      syncStatus.set(null);
-    });
-  }
-  return running;
-}
-
-async function doSync({ force, onProgress }: { force?: boolean; onProgress?: (p: Progress) => void }): Promise<LiveSyncResult> {
-  const result: LiveSyncResult = { added: 0, entries: 0, entrySwimmers: [], newMembers: [], pbs: 0, swimmers: [] };
-  const state = getState();
-  const cfg = state.settings.liveSync;
-  if ((!cfg.enabled && !force) || !state.swimmers.length) return result;
-
-  const today = todayISO();
-  // live.swimrankings.net indisponible : les compÃ©titions copiÃ©es avec le site sont quand mÃªme lues
-  const [live, mirrored] = await Promise.all([listLiveMeets().catch((e: unknown) => e as Error), listMirroredMeets(today)]);
-  if (live instanceof Error && !mirrored.length) throw live;
-  // Feuilles copiÃ©es lues par cette recherche (les mÃªmes empreintes, gardÃ©es 50 secondes)
-  const signature = await mirroredSignature(mirrored);
-  const all = mergeMeetLists(live instanceof Error ? [] : live, mirrored).map((m) => withDateStatus(m, today));
-  const meets = all.filter((m) => m.status !== 'upcoming' && (!m.startDate || m.startDate <= today));
-  // Nouvelle version de la recherche : toutes les compÃ©titions sont relues (sans doublon)
-  const start: Record<string, string[]> = (cfg.engine ?? 1) < SYNC_ENGINE ? {} : cfg.processed;
-  const processed = { ...start };
-  const swimmers = searchedSwimmers(state);
-  // Nageurs du club : on lit aussi les feuilles PDF (compÃ©titions rÃ©centes sans fichier LENEX, programmes Ã  venir)
-  const club = swimmers.some((s) => s.member) ? CLUB.lines : undefined;
-  const soon = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
-  const recent = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const upcoming = club ? all.filter((m) => m.status === 'upcoming' && m.startDate && m.startDate <= soon) : [];
-  const todo = [
-    ...meets.filter((m) => m.status === 'live' || swimmers.some((s) => !processed[m.id]?.includes(s.id))),
-    ...upcoming,
-  ];
-  const found = new Map<string, ImportReport[]>();
-  const candidates: ClubCandidate[] = [];
-  const profile = new Map<string, Partial<Swimmer>>();
-  let done = 0;
-  onProgress?.({ done, total: todo.length });
-
-  await mapLimit(
-    todo,
-    3,
-    async (m) => {
-      const pending = m.status === 'finished' ? swimmers.filter((s) => !processed[m.id]?.includes(s.id)) : swimmers;
-      const l = m.status === 'upcoming' ? null : await fetchLiveResults(m.id, m.status === 'live', settledMeet(m));
-      if (!l) {
-        // Pas de fichier LENEX : feuilles PDF (nageurs du club, compÃ©titions rÃ©centes ou Ã  venir)
-        const report = liveMeetReport(m);
-        if (!club || !report || report.startDate < recent) return;
-        const pdf = await readMeetPdfs(m, pending, club, CLUB.member);
-        if (!pdf) return; // rien de publiÃ© : on rÃ©essaiera
-        // Programme ou rÃ©sultats de nageurs du club : signalÃ©s au robot des notifications (dÃ¨s la publication)
-        if (!isMirrored(m.id) && (pdf.found.size > 0 || pdf.candidates.length > 0)) reportLiveMeet(m.id);
-        candidates.push(...pdf.candidates);
-        for (const [id, swims] of pdf.found) found.set(id, [...(found.get(id) ?? []), { meet: report, swims }]);
-        if (pdf.complete) processed[m.id] = [...new Set([...(processed[m.id] ?? []), ...pending.map((s) => s.id)])];
-        return;
-      }
-
-      // Nageurs du club pas encore dans la liste
-      if (club)
-        for (const a of l.athletes)
-          if (a.gender && CLUB.member.test((a.club ?? '').trim()))
-            candidates.push({ firstName: a.firstName, lastName: a.lastName.toUpperCase(), birthYear: a.birthYear, gender: a.gender, swimrankingsId: a.swrid });
-      // Index des nageurs de la compÃ©tition (des centaines) : recherche directe par nom
-      const index = new Map<string, LenexAthlete[]>();
-      for (const x of l.athletes) for (const k of nameKeys(x)) index.set(k, [...(index.get(k) ?? []), x]);
-      let ours = l.athletes.some((a) => CLUB.member.test((a.club ?? '').trim()));
-      for (const sw of pending) {
-        // Nom identique (le sien, puis ses autres noms de la liste du club), sinon Ã  une lettre prÃ¨s
-        // (Â« VERBRUGGEN Â» / Â« VERBRUGEN Â») avec mÃªme prÃ©nom et mÃªme annÃ©e, sous le nom de l'ESN. Sous une autre
-        // Ã©quipe (sÃ©lection, autre club) : nom identique et mÃªme annÃ©e, membre actuel de la liste du club
-        // seulement (jamais un ancien membre, ni un nageur suivi hors du club)
-        const names = swimmerNames(sw);
-        const who = (n: { birthYear?: number }) => ({ birthYear: n.birthYear ?? sw.birthYear, former: sw.former || !sw.member });
-        const a =
-          names.map((n) => (index.get(nameKeys(n)[0]) ?? []).find((x) => sameSwimmer(x, n) && memberLine(x, who(n)))).find(Boolean) ??
-          l.athletes.find((x) => swimsForClub(x) && names.some((n) => closeSwimmer(x, n)));
-        if (!a) continue;
-        ours = true;
-        const line = memberLine(a, who(sw));
-        const report = toImport(l, a);
-        // Autre club : temps personnels, hors records et statistiques du club (comme dans l'historique)
-        const swims = line === 'other' ? report.swims.map((x) => ({ ...x, otherClub: otherClubName(a) })) : report.swims;
-        found.set(sw.id, [...(found.get(sw.id) ?? []), { ...report, swims, meet: { ...report.meet, liveId: m.id } }]);
-        const patch: Partial<Swimmer> = { ...profile.get(sw.id) };
-        if (!sw.birthYear && a.birthYear) patch.birthYear = a.birthYear;
-        if (!sw.club && a.club && line === 'club') patch.club = a.club;
-        // Fiche swimrankings reliÃ©e automatiquement (identifiant prÃ©sent dans les rÃ©sultats officiels)
-        if (!sw.swimrankingsId && a.swrid) patch.swimrankingsId = a.swrid;
-        if (Object.keys(patch).length) profile.set(sw.id, patch);
-      }
-      // CompÃ©tition en direct avec des nageurs du club (sous le nom de l'ESN ou d'une autre Ã©quipe) : signalÃ©e au robot des notifications
-      if (m.status === 'live' && !isMirrored(m.id) && ours) reportLiveMeet(m.id);
-      if (m.status === 'finished') processed[m.id] = [...new Set([...(processed[m.id] ?? []), ...pending.map((s) => s.id)])];
-    },
-    () => onProgress?.({ done: ++done, total: todo.length }),
-  );
-
-  const added: Swim[] = [];
-  // Nouveaux nageurs du club : ajoutÃ©s Ã  la liste ; leurs rÃ©sultats sont cherchÃ©s Ã  la recherche suivante
-  if (club && candidates.length) result.newMembers = actions.addClubSwimmers(candidates);
-  // Nageur renommÃ© (nom ou annÃ©e) pendant la recherche : cherchÃ© sous l'ancien nom, il reste Ã  rechercher
-  const before = new Map(swimmers.map((s) => [s.id, s]));
-  const unchanged = new Set(
-    getState()
-      .swimmers.filter((x) => {
-        const sw = before.get(x.id);
-        return sw && x.firstName === sw.firstName && x.lastName === sw.lastName && x.birthYear === sw.birthYear;
-      })
-      .map((x) => x.id),
-  );
-  // Un seul enregistrement pour tous les nageurs du club
-  batch(() => {
-    for (const sw of swimmers) {
-      if (profile.has(sw.id)) actions.updateSwimmer(sw.id, profile.get(sw.id)!);
-      const reports = found.get(sw.id);
-      if (!reports?.length) continue;
-      const r = actions.importClubResults(sw.id, reports);
-      const done = r.swims.filter((x) => x.timeCs != null || x.status !== 'OK');
-      const planned = r.swims.length - done.length;
-      if (planned) {
-        result.entries += planned;
-        result.entrySwimmers.push({ swimmer: sw, added: planned });
-      }
-      if (done.length) {
-        result.added += done.length;
-        result.swimmers.push({ swimmer: sw, added: done.length });
-        added.push(...done);
-      }
-    }
-    // Liste relue Ã  la fin, et non la copie du dÃ©part : ce qui a changÃ© pendant la recherche est gardÃ© ; on n'y ajoute que ce que cette recherche a traitÃ©
-    const next: Record<string, string[]> = { ...((cfg.engine ?? 1) < SYNC_ENGINE ? {} : getState().settings.liveSync.processed) };
-    for (const [id, ids] of Object.entries(processed)) {
-      const newly = ids.filter((x) => unchanged.has(x) && !start[id]?.includes(x));
-      if (newly.length) next[id] = [...new Set([...(next[id] ?? []), ...newly])];
-    }
-    actions.updateLiveSync({ processed: next, lastCheck: Date.now(), engine: SYNC_ENGINE, nations: liveNationsKey() });
-  });
-  syncedSignature = signature;
-  if (added.length) {
-    const flags = computePbFlags(getState().swims, getState().settings.includeTraining);
-    result.pbs = added.filter((s) => flags.get(s.id)?.isPB).length;
-  }
-  return result;
-}
-
-/** `clubDay` : jour de compÃ©tition au calendrier du club (vÃ©rification toutes les 5 minutes, mÃªme avant la publication). */
-export function shouldAutoSyncLive(clubDay = false): boolean {
-  const s = getState();
-  const cfg = s.settings.liveSync;
-  if (!cfg.enabled || !s.swimmers.length) return false;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  // Application mise Ã  jour avec une nouvelle faÃ§on de chercher, ou un pays de plus Ã  lire : tout de suite
-  if ((cfg.engine ?? 1) < SYNC_ENGINE) return true;
-  if ((cfg.nations ?? 'BEL') !== liveNationsKey()) return true;
-  // Nageur ajoutÃ© (ou renommÃ©) depuis la derniÃ¨re recherche : tout de suite (seulement ceux que la recherche traite : pas les anciens membres)
-  const known = new Set(Object.values(cfg.processed).flat());
-  if (searchedSwimmers(s).some((sw) => !known.has(sw.id))) return true;
-  // Pendant un week-end de compÃ©tition, on vÃ©rifie Ã  chaque passage (toutes les 5 minutes, application ouverte)
-  const ongoing = clubDay || s.meets.some((m) => m.startDate <= todayISO() && (m.endDate ?? m.startDate) >= todayISO());
-  return Date.now() - (cfg.lastCheck ?? 0) > (ongoing ? 4 * 60 * 1000 : 3 * 3600 * 1000);
-}
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×Í4Õ:-jZ.¶›­–)Ş³V–×÷'B²4ÅT"Òg&öÒrââö6ÇV"s°Ğ¦–×÷'B²&W÷'DÆ—fTÖVWBÒg&öÒrâ÷W6‚s°Ğ¦–×÷'B²7F–öç2Â&F6‚ÂvWE7FFRÒg&öÒrââ÷7F÷&R÷7F÷&Rs°Ğ¦–×÷'BG—R²&÷VæBÂ7v–ÒÂ7v–ÖÖW"Òg&öÒrââ÷7F÷&R÷G—W2s°Ğ¦–×÷'B²Ö¶T•4òÂÖöçF„g&öÕFö¶VâÂFô•4òÂFöF”•4òÒg&öÒrâöFFW2s°Ğ¦–×÷'B²'6TÆVæW‚ÂVç¦—f—'7BÂG—RÆVæW„F†ÆWFRÂG—RÆVæW„ÖVWBÒg&öÒrâöÆVæW‚s°Ğ¦–×÷'B²6ö×WFU$fÆw2Òg&öÒrâ÷7FG2s°Ğ¦–×÷'B²6Æ÷6U7v–ÖÖW"ÂæÖT¶W—2Âæ÷&ÔæÖRÂ6ÖU7v–ÖÖW"Â7v–ÖÖW$æÖW2ÂG—R&W÷'DÖVWBÒg&öÒrâ÷&W7VÇG2s°Ğ¦–×÷'B²ÖVÖ&W$Æ–æRÂÖVÖ&W%&÷rÂ÷F†W$6ÇV$æÖRÂ&÷t6ÇV"Â7v–×4f÷$6ÇV"Òg&öÒrâö6ÇV$Æ–æRs°Ğ¦–×÷'B²f–æE7v–ÖÖW$VçG'’Âf–æE7v–ÖÖW%&W7VÇBÂÆ5Fõ7Æ—G2Â'6U6†VWD†VFW"Â7Æ—D'”WfVçBÂv†öÆU7F'DÆ—7BÂG—R6†VWE&W7VÇBÒg&öÒrâ÷&W7VÇE6†VWBs°Ğ¦–×÷'B°Ğ¢W7F–ÖFT†VE7F'G2ÀĞ¢'6TÖVWE&öw&ÒÀĞ¢'6TÖVWE66†VGVÆRÀĞ¢'6U&W7VÇE6†VWBÀĞ¢'6U7F'E6†VWBÀĞ¢Æ6T6FVv÷'’ÀĞ¢7Æ—DæÖRÀĞ¢G—RWfVçE6†VWBÀĞ¢G—RÖVWE6W76–öâÀĞ¢G—R&öw&ÔWfVçBÀĞ¢G—R6†VWE&÷rÀĞ§Òg&öÒrâö†VE6†VWBs°Ğ Ğ¦W‡÷'B²'6TÖVWE66†VGVÆRÓ°Ğ Ğ¢ò¢¢ævWW"GR6ÇV"&W:—,:’Fç2VæR6ö×:—F—F–öââ¢ğĞ¦W‡÷'B–çFW&f6R6ÇV$6æF–FFR°Ğ¢f—'7DæÖS¢7G&–æs°Ğ¢Æ7DæÖS¢7G&–æs°Ğ¢&—'F…–V#ó¢çVÖ&W#°Ğ¢vVæFW#¢7v–ÖÖW%²vvVæFW"uÓ°Ğ¢7v–×&æ¶–æw4–Có¢7G&–æs°Ğ§ĞĞ Ğ¦6öç7B–V$öbÒ‡—“ó¢7G&–ær’Óâ‡—’ò„çVÖ&W"‡—’’ÂCò#¢“’²çVÖ&W"‡—’’¢VæFVf–æVB“°Ğ Ğ¢ò¢¢ævWW'2GR6ÇV"Fç2VæRfWV–ÆÆR†Æ—7FRFW2<:—&–W2÷R,:—7VÇFG2’â¢ğĞ¦gVæ7F–öâ6ÇV%&÷w2‡FW‡C¢7G&–ærÂ—5&W7VÇC¢&ööÆVâÂvVæFW#¢7v–ÖÖW%²vvVæFW"uÒÂVæFVf–æVBÂ6ÇV#¢&VtW‡“¢6ÇV$6æF–FFUµÒ°Ğ¢–b‚vVæFW"’&WGW&âµÓ°Ğ¢6öç7B&÷w2Ò—5&W7VÇBò'6U&W7VÇE6†VWB‡FW‡B’ç&W7VÇG2æfÆDÖ‚†r’Óârç&÷w2’¢'6U7F'E6†VWB‡FW‡B’æ†VG2æfÆDÖ‚†‚’Óâ‚ç&÷w2“°Ğ¢6öç7B÷WC¢6ÇV$6æF–FFUµÒÒµÓ°Ğ¢f÷"†6öç7B"öb&÷w2’°Ğ¢–b‚6ÇV"çFW7B‚‡"æ6ÇV"óòrr’çG&–Ò‚’’’6öçF–çVS°Ğ¢6öç7BâÒ7Æ—DæÖR‡"ææÖR“°Ğ¢òò,:–æöÒ,:–GV—B:Âv–æ—F–ÆR†æöÒÆöær6÷W:’7W"ÆfWV–ÆÆR¢*²EUôåBÔÄÔ$U%BÂRâ+²’¢2VæRæ÷WfVÆÆRf–6†PĞ¢–b†âbbâæf—'7DæÖRç&WÆ6R‚õ²åÇ5ÒörÂrr’æÆVæwF‚â’÷WBçW6‚‡²ââæâÂ&—'F…–V#¢–V$öb‡"ç—’’ÂvVæFW"Ò“°Ğ¢ĞĞ¢&WGW&â÷WC°Ğ§ĞĞ¦–×÷'B²—5fÆ–DWfVçBÒg&öÒrâöWfVçG2s°Ğ¦–×÷'B²Æ7DFöæTWfVçBÂÆ—fUÆâÂvUWFFVDBÂG—RF•F–ÖRÂG—RÖVWE&öw&W72Òg&öÒrâöÆ—fU&öw&W72s°Ğ¦–×÷'BG—R²–×÷'E&W÷'BÒg&öÒrââ÷7F÷&R÷7F÷&Rs°Ğ Ğ¦W‡÷'B²6ÖU7v–ÖÖW"Ó°Ğ Ğ¦W‡÷'B–çFW&f6R&öw&W72°Ğ¢FöæS¢çVÖ&W#°Ğ¢F÷FÃ¢çVÖ&W#°Ğ§ĞĞ Ğ¢ò¢ Ğ¢¢,:—7VÇFG2V&Æœ:—2VâF—&V7B"ÆW2÷&væ—6FWW'2…7Æ6‚ÖVWBÖævW"(i Ğ¢¢Æ—fRç7v–×&æ¶–æw2ææWB’âÆR6—FRWF÷&—6RW‡Æ–6—FVÖVçBÆÆV7GW&R Ğ¢¢BvWG&W2Æ–6F–öç2„4õ%2’WB6W2,:†vÆW2‡&ö&÷G2çG‡B’W&ÖWGFVçBÂv6<:‡0Ğ¢¢W‚vW2FW26ö×:—F—F–öç2WBW‚f–6†–W'2FR,:—7VÇFG2ÄTäU‚‚æÇ†b’àĞ¢¢ğĞ¦W‡÷'B6öç7BÄ•dUô$4RÒv‡GG3¢òöÆ—fRç7v–×&æ¶–æw2ææWBs°Ğ Ğ¢ò¢ Ğ¢¢Æ—fWF–Ö–ærV&Æœ:’–ÆÆWW'2‡âW‚â6VÇV’FRÆl:–L:—&F–öâÂ&W7VÇFG2ævÇ&öBæ&R’¢6W26—FW2æPĞ¢¢W&ÖWGFVçB2ÆÆV7GW&RFWV—2ÂvÆ–6F–öââÆRL:—Æö–VÖVçBVâV&Æ–RVæR6÷–RfV2ÆR6—FRÀĞ¢¢6÷W2Æ—fRóÆ–Câò‡67&—G2öÖ—'&÷"ÖÆ—fRæÖ§2’ÂF÷WFW2ÆW2RÖ–çWFW2ÆW2¦÷W'2FR6ö×:—F—F–öâGR6ÇV"àĞ¢¢ğĞ¦W‡÷'B6öç7B—4Ö—'&÷&VBÒ†–C¢7G&–ær’Óâ–Bç7F'G5v—F‚‚vW‡BÒr“°Ğ Ğ¢ò¢¢G&W76RBwVâf–6†–W"BwVæR6ö×:—F—F–öâ‡vRFRÆ6ö×:—F—F–öâ6’f–ÆVW7Bf–FR’â¢ğĞ¦W‡÷'BgVæ7F–öâÆ—fUW&Â†–C¢7G&–ærÂf–ÆRÒrr“¢7G&–ær°Ğ¢&WGW&â—4Ö—'&÷&VB†–B’òâöÆ—fRòG¶–GÒòG¶f–ÆRÇÂv–æFW‚æ‡FÖÂwÖ¢G´Ä•dUô$4WÒòG¶–GÒòG¶f–ÆWÖ°Ğ§ĞĞ Ğ¢ò¢¢"¢ÆV7GW&RFW2fWV–ÆÆW2Db‡,:—7VÇFG2WBÆ—7FW2FRL:—'B’â¢ğĞ¦W‡÷'B6öç7B5”ä5ôTät”äRÒ²òò2¢f–6†R7v–×&æ¶–æw2&VÆœ:–R²B¢<:—&–W2VâF—&V7B²R¢æ÷WfVW‚ævWW'2GR6ÇV"²b¢æö×2:VæRÆWGG&R,:‡2²r¢Æ6W2¦÷WL:–W2W‚6÷W'6W2L:–¬:6öæçVW2††—7F÷&—VR’²‚¢ÖVÖ'&W2Væv|:—2fV2Î(	œ:—V—RGRF—7G&–7BÂÆ—7FW27W"FWW‚6öÆöææW2²’¢ÖVÖ'&W26÷W2F÷WFRWG&R:—V—R‡<:–ÆV7F–öâÂWG&R6ÇV"’²¢6L:–v÷&–RN(	œ:&vRFR6†VRÆ6PĞ Ğ¦W‡÷'B–çFW&f6RÆ—fTÖVWB°Ğ¢–C¢7G&–æs°Ğ¢7FGW3¢vÆ—fRrÂvf–æ—6†VBrÂwW6öÖ–ærs°Ğ¢æÖS¢7G&–æs°Ğ¢6—G“ó¢7G&–æs°Ğ¢6÷W'6Só¢u44ÒrÂtÄ4Òs°Ğ¢7F'DFFSó¢7G&–æs°Ğ¢VæDFFSó¢7G&–æs°Ğ§ĞĞ Ğ¦gVæ7F–öâ7G&—†‡FÖÃ¢7G&–ær“¢7G&–ær°Ğ¢&WGW&â‡FÖÀĞ¢ç&WÆ6R‚óÅµãåÒ³âörÂrrĞ¢ç&WÆ6R‚òf×²örÂrbrĞ¢ç&WÆ6R‚òb3ó3“·Âf÷3²örÂ"r"Ğ¢ç&WÆ6R‚ògV÷C²örÂr"rĞ¢ç&WÆ6R‚òfæ'7²örÂrrĞ¢ç&WÆ6R‚õÇ2²örÂrrĞ¢çG&–Ò‚“°Ğ§ĞĞ Ğ¢ò¢¢*²2ÒRæ÷b##b+²Â*²3ö7BÒæ÷b##b+²Â*²‚æ÷b##b+²(i"FFW2•4ò¢ğĞ¦W‡÷'BgVæ7F–öâ'6TÆ—fTFFW2‡FW‡C¢7G&–ær“¢²7F'Có¢7G&–æs²VæCó¢7G&–ærÒ°Ğ¢6öç7BBÒFW‡BçG&–Ò‚“°Ğ¢6öç7B—6òÒ†C¢7G&–ærÂÓ¢7G&–ærÂ“¢7G&–ær’Óâ°Ğ¢6öç7BÖòÒÖöçF„g&öÕFö¶Vâ†Ò“°Ğ¢&WGW&âÖòòÖ¶T•4ò‚·’ÂÖòÂ¶B’óòVæFVf–æVB¢VæFVf–æVC°Ğ¢Ó°Ğ¢ÆWBÒÒõâ…ÆG³Ã'Ò•Ç2¢ÕÇ2¢…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2²…ÆG³GÒ’BòæW†V2‡B“°Ğ¢–b†Ò’&WGW&â²7F'C¢—6ò†Õ³ÒÂÕ³5ÒÂÕ³EÒ’ÂVæC¢—6ò†Õ³%ÒÂÕ³5ÒÂÕ³EÒ’Ó°Ğ¢ÒÒõâ…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2¢ÕÇ2¢…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2²…ÆG³GÒ’BòæW†V2‡B“°Ğ¢–b†Ò’&WGW&â²7F'C¢—6ò†Õ³ÒÂÕ³%ÒÂÕ³UÒ’ÂVæC¢—6ò†Õ³5ÒÂÕ³EÒÂÕ³UÒ’Ó°Ğ¢ÒÒõâ…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2²…ÆG³GÒ•Ç2¢ÕÇ2¢…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2²…ÆG³GÒ’BòæW†V2‡B“°Ğ¢–b†Ò’&WGW&â²7F'C¢—6ò†Õ³ÒÂÕ³%ÒÂÕ³5Ò’ÂVæC¢—6ò†Õ³EÒÂÕ³UÒÂÕ³eÒ’Ó°Ğ¢ÒÒõâ…ÆG³Ã'Ò•Ç2²…´Õ¦×¬:œ;²åÒ²•Ç2²…ÆG³GÒ’BòæW†V2‡B“°Ğ¢–b†Ò’&WGW&â²7F'C¢—6ò†Õ³ÒÂÕ³%ÒÂÕ³5Ò’Ó°Ğ¢&WGW&â·Ó°Ğ§ĞĞ Ğ¢ò¢¢Æ—7FRFW26ö×:—F—F–öç2BwVâ—2ÂFVÆÆRRvff–6Œ:–R7W"ÆvRBv67VV–ÂGR6—FRâ¢ğĞ¦W‡÷'BgVæ7F–öâ'6TÖVWDÆ—7B†‡FÖÃ¢7G&–ær“¢Æ—fTÖVWEµÒ°Ğ¢6öç7B÷WC¢Æ—fTÖVWEµÒÒµÓ°Ğ¢6öç7B&÷u&RÒóÇG"6Æ73Ò"…µâ%Ò¢’#â…µÇ5Å5Ò£ò“ÅÂ÷G#âös°Ğ¢ÆWBÓ¢&VtW‡W†V4'&’ÂçVÆÃ°Ğ¢v†–ÆR‚†ÒÒ&÷u&RæW†V2†‡FÖÂ’’’°Ğ¢6öç7B&÷rÒÕ³%Ó°Ğ¢6öç7B–BÒö‡&VcÒ%Âò…ÆB²•Âò"òæW†V2‡&÷r“òå³Ó°Ğ¢–b‚–B’6öçF–çVS°Ğ¢6öç7B6VÆÂÒ†6Ç3¢7G&–ær’ÓâæWr&VtW‡†ÇFB6Æ73Ò"G¶6Ç7Ò%µãåÒ£â…µÅÇ5ÅÅ5Ò£ò“Â÷FCæ’æW†V2‡&÷r“òå³Òóòrs°Ğ¢6öç7B&FvRÒ7G&—‚óÇ7â6Æ73Ò&&FvUµâ%Ò¢%µãåÒ£â…µÇ5Å5Ò£ò“ÅÂ÷7ãâòæW†V2†6VÆÂ‚wFE7FGW2r’“òå³Òóòrr’çFôÆ÷vW$66R‚“°Ğ¢6öç7BFFTÆöærÒ7G&—‚óÇ7â6Æ73Ò&FFTÆöær#â…µÇ5Å5Ò£ò“ÅÂ÷7ãâòæW†V2†6VÆÂ‚wFDFFRr’“òå³Òóòrr“°Ğ¢6öç7BæÖRÒ7G&—‚óÇ7â6Æ73Ò&æÖR#â…µÇ5Å5Ò£ò“ÅÂ÷7ãâòæW†V2†6VÆÂ‚wFDæÖRr’“òå³Òóòrr“°Ğ¢òò*²	øz	øz¢C3cr7&—6ì:–R$TÂ+²Â*²CS2ÒVÖ&÷W&r+²(i"*²7&—6ì:–R+²Â*²VÖ&÷W&r+°Ğ¢6öç7B6—G’Ò7G&—†6VÆÂ‚wFD6—G’r’Ğ¢ç&WÆ6R‚õÇ2¥Æ%´Õ¥×³7ÒBòÂrrĞ¢ç&WÆ6R‚õåµåÇ´ÇÕÆEÒ²÷RÂrrĞ¢ç&WÆ6R‚õåÆG³BÃWÕÇ2¢ÓõÇ2¢òÂrrĞ¢çG&–Ò‚“°Ğ¢6öç7B6÷W'6RÒóSÒòçFW7B‡7G&—†6VÆÂ‚wFD6÷W'6Rr’’’òtÄ4Òr¢ó#VÒòçFW7B‡7G&—†6VÆÂ‚wFD6÷W'6Rr’’’òu44Òr¢VæFVf–æVC°Ğ¢6öç7BBÒ'6TÆ—fTFFW2†FFTÆöær“°Ğ¢6öç7B7FGW3¢Æ—fTÖVWE²w7FGW2uÒÒöÆ—fRòçFW7B†&FvR²Õ³Ò’òvÆ—fRr¢öf–æ—6‡ÇFW&Ö–çÆf–æ’òçFW7B†&FvR²Õ³Ò’òvf–æ—6†VBr¢wW6öÖ–ærs°Ğ¢–b†æÖR’÷WBçW6‚‡²–BÂ7FGW2ÂæÖRÂ6—G“¢6—G’ÇÂVæFVf–æVBÂ6÷W'6RÂ7F'DFFS¢Bç7F'BÂVæDFFS¢BæVæBÒ“°Ğ¢ĞĞ¢&WGW&â÷WC°Ğ§ĞĞ Ğ¢ò¢¢—2ÇW2"Æ&V6†W&6†RÂ6÷W2Æf÷&ÖRv&L:–RFç2ÆW2,:–vÆvW2Œ*²$TÂÄÅU‚+²’â¢ğĞ¦W‡÷'B6öç7BÆ—fTæF–öç4¶W’Ò†æF–öç3¢&VFöæÇ’7G&–æuµÒÒ4ÅT"æÆ—fTæF–öç2’ÓâæF–öç2æ¦ö–â‚rÂr“°Ğ Ğ¦7–æ2gVæ7F–öâÆ—7DæF–öäÖVWG2†æF–öã¢7G&–ær“¢&öÖ—6SÄÆ—fTÖVWEµÓâ°Ğ¢6öç7B&W2Òv—BfWF6‚†G´Ä•dUô$4WÒóöæF–öãÒG¶Væ6öFUU$”6ö×öæVçB†æF–öâ—ÖÂ²66†S¢væòÖ66†RrÒ“°Ğ¢–b‚&W2æö²’F‡&÷ræWrW'&÷"†Æ—7FRFW26ö×:—F—F–öç2–æF—7öæ–&ÆR‚G·&W2ç7FGW7Ò–“°Ğ¢&WGW&â'6TÖVWDÆ—7B†v—B&W2çFW‡B‚’“°Ğ§ĞĞ Ğ¢ò¢ Ğ¢¢6ö×:—F—F–öç2FR6†VR—27V—f’„4ÅT"æÆ—fTæF–öç2’Â6ç2F÷V&ÆöââVâ—2FöçBÆÆ—7FRæR,:—öæ@Ğ¢¢2W7B6WL:’†ÆW2WG&W26öçBÇW2’²W'&WW"6WVÆVÖVçB6’V7VæRÆ—7FRâvR:§G&RÇVRàĞ¢¢ğĞ¦W‡÷'B7–æ2gVæ7F–öâÆ—7DÆ—fTÖVWG2†æF–öç3¢&VFöæÇ’7G&–æuµÒÒ4ÅT"æÆ—fTæF–öç2“¢&öÖ—6SÄÆ—fTÖVWEµÓâ°Ğ¢6öç7BÆ—7G2Òv—B&öÖ—6RæÆÅ6WGFÆVB†æF–öç2æÖ†Æ—7DæF–öäÖVWG2’“°Ğ¢6öç7Bö²ÒÆ—7G2æf–ÇFW"‚†Â“¢Â—2&öÖ—6TgVÆf–ÆÆVE&W7VÇCÄÆ—fTÖVWEµÓâÓâÂç7FGW2ÓÓÒvgVÆf–ÆÆVBr“°Ğ¢–b‚ö²æÆVæwF‚’°Ğ¢6öç7Bf–ÆVBÒÆ—7G2æf–æB‚†Â“¢Â—2&öÖ—6U&V¦V7FVE&W7VÇBÓâÂç7FGW2ÓÓÒw&V¦V7FVBr“°Ğ¢F‡&÷rf–ÆVCòç&V6öâ–ç7Fæ6VöbW'&÷"òf–ÆVBç&V6öâ¢æWrW'&÷"‚tÆ—7FRFW26ö×:—F—F–öç2–æF—7öæ–&ÆRr“°Ğ¢ĞĞ¢6öç7B6VVâÒæWr6WCÇ7G&–æsâ‚“°Ğ¢&WGW&âö²æfÆDÖ‚†Â’ÓâÂçfÇVR’æf–ÇFW"‚†Ò’Óâ6VVâæ†2†Òæ–B’bb6VVâæFB†Òæ–B’“°Ğ§ĞĞ Ğ¢ò¢¢8—FBBwVæR6ö×:—F—F–öâBv,:‡26W2FFW2â¢ğĞ¦gVæ7F–öâ7FGW4öâ†Ó¢–6³ÄÆ—fTÖVWBÂw7F'DFFRrÂvVæDFFRsâÂFöF“¢7G&–ær“¢Æ—fTÖVWE²w7FGW2uÒ°Ğ¢–b‚Òç7F'DFFRÇÂFöF’ÂÒç7F'DFFR’&WGW&âwW6öÖ–ærs°Ğ¢&WGW&âFöF’ÃÒ†ÒæVæDFFRóòÒç7F'DFFR’òvÆ—fRr¢vf–æ—6†VBs°Ğ§ĞĞ Ğ¢ò¢¢6ö×:—F—F–öç2FöçBÆRÆ—fWF–Ö–ærW7B6÷œ:’fV2ÆR6—FR†Æ—fRöÖVWG2æ§6öâ’â¢ğĞ¦W‡÷'B7–æ2gVæ7F–öâÆ—7DÖ—'&÷&VDÖVWG2‡FöF’ÒFöF”•4ò‚’“¢&öÖ—6SÄÆ—fTÖVWEµÓâ°Ğ¢G'’°Ğ¢6öç7B&W2Òv—BfWF6‚‚râöÆ—fRöÖVWG2æ§6öârÂ²66†S¢væòÖ66†RrÒ“°Ğ¢–b‚&W2æö²’&WGW&âµÓ°Ğ¢6öç7BFFÒ†v—B&W2æ§6öâ‚’’2²ÖVWG3ó¢öÖ—CÄÆ—fTÖVWBÂw7FGW2såµÒÓ°Ğ¢&WGW&â†FFæÖVWG2óòµÒ’æf–ÇFW"‚†Ò’Óâ—4Ö—'&÷&VB†Òæ–B’bbÒææÖR’æÖ‚†Ò’Óâ‡²ââæÒÂ7FGW3¢7FGW4öâ†ÒÂFöF’’Ò’“°Ğ¢Ò6F6‚°Ğ¢&WGW&âµÓ°Ğ¢ĞĞ§ĞĞ Ğ¢ò¢ Ğ¢¢6ö×:—F—F–öâ2Væ6÷&R6öÖÖVæ<:–RBv,:‡26W2FFW2¢:fVæ—"ÂÜ:¦ÖR6’ÆÆ—7FRÂvææöæ6RL:–¬:*²Æ—fR+°Ğ¢¢†F—&V7B÷WfW'BfçBÆR&VÖ–W"¦÷W"ÂÆ—7FW2FRL:—'BV&Æœ:–W2’â6ç26VÆÂVÆÆRâ|:—F—BÇVRæ’6öÖÖPĞ¢¢6ö×:—F—F–öâVâ6÷W'2‡2Væ6÷&R6öÖÖVæ<:–R’æ’6öÖÖR6ö×:—F—F–öâ:fVæ—"Œ:—F—VWGFR*²Æ—fR+²’àĞ¢¢ğĞ¦W‡÷'BgVæ7F–öâv—F„FFU7FGW2†Ó¢Æ—fTÖVWBÂFöF“¢7G&–ær“¢Æ—fTÖVWB°Ğ¢&WGW&âÒç7F'DFFRbbFöF’ÂÒç7F'DFFRbbÒç7FGW2ÓÒwW6öÖ–ærrò²ââæÒÂ7FGW3¢wW6öÖ–ærrÒ¢Ó°Ğ§ĞĞ Ğ¢ò¢¢ÆW2FWW‚Æ—7FW2²VæR6ö×:—F—F–öâ6÷œ:–RV’&:çBW76’7W"Æ—fRç7v–×&æ¶–æw2ææWBâvW7BÇVRRwVæRfö—2â¢ğĞ¦W‡÷'BgVæ7F–öâÖW&vTÖVWDÆ—7G2†Æ—fS¢Æ—fTÖVWEµÒÂÖ—'&÷&VC¢Æ—fTÖVWEµÒ“¢Æ—fTÖVWEµÒ°Ğ¢6öç7B6ÖRÒ†¢Æ—fTÖVWBÂ#¢Æ—fTÖVWB’Óâç7F'DFFRÓÓÒ"ç7F'DFFRbbæ÷&ÔæÖR†ææÖR’ÓÓÒæ÷&ÔæÖR†"ææÖR“°Ğ¢&WGW&â²ââæÆ—fRÂââæÖ—'&÷&VBæf–ÇFW"‚†Ò’ÓâÆ—fRç6öÖR‚†Â’Óâ6ÖR†ÂÂÒ’’•Ó°Ğ§ĞĞ Ğ¢ò¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒ¢ğĞ¢ò¢6ö×:—F—F–öç2FW&Ö–ì:–W2¢Fö7VÖVçG2v&L:—27W"Âv&V–Â¢ğĞ¢ò¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒ¢ğĞ Ğ¢ò Ğ¢¢ÆW2,:—7VÇFG2BwVæR6ö×:—F—F–öâFW&Ö–ì:–RFWV—2ÇW2FR"¦÷W'26öçBfÆ–L:—2WBæR6†ævVçBÇW2 Ğ¢¢ÆRf–6†–W"FR,:—7VÇFG2ÂÆW2fWV–ÆÆW2DbWBÆR6Æ76VÖVçBFR6†VR:—&WWfR6öçBv&L:—27W Ğ¢¢Âv&V–Â„66†R7F÷&vR’WBæR6öçBÇW2¦Ö—2&WL:–Ì:–6†&|:—2âÆW26ö×:—F—F–öç2Vâ6÷W'2Â:fVæ— Ğ¢¢÷RFW&Ö–ì:–W2FWV—2Öö–ç2FR"¦÷W'2†6÷'&V7F–öç2÷76–&ÆW2’6öçBF÷V¦÷W'2&VÇVW27W"–çFW&æWBàĞ¢¢ğĞ¦6öç7Bd”äÅô44„RÒvW6â×&W7VÇFG2×cs°Ğ¢ò¢¢RÖFVÌ:ÂÆW2Fö7VÖVçG2v&L:—2FWV—2ÆRÇW2ÆöæwFV×26öçBVff<:—2â¢ğĞ¦6öç7Bd”äÅôÔ‚ÒC°Ğ Ğ¢ò¢¢6ö×:—F—F–öâf–æ–RFWV—2ÇW2FR"¦÷W'2†FFRFRf–â’¢,:—7VÇFG2L:–f–æ—F–g2â¢ğĞ¦W‡÷'BgVæ7F–öâ—56WGFÆVB†VæDFFS¢7G&–ærÂVæFVf–æVBÂFöF’ÒFöF”•4ò‚’“¢&ööÆVâ°Ğ¢–b‚VæDFFR’&WGW&âfÇ6S°Ğ¢&WGW&âVæDFFRÂæWrFFR„FFRç'6R‡FöF’’Ò"¢ƒcC’çFô•4õ7G&–ær‚’ç6Æ–6RƒÂ“°Ğ§ĞĞ Ğ¦6öç7B6WGFÆVDÖVWBÒ†Ó¢Æ—fTÖVWB’ÓâÒç7FGW2ÓÓÒvf–æ—6†VBrbb—56WGFÆVB†ÒæVæDFFRóòÒç7F'DFFR“°Ğ Ğ¦7–æ2gVæ7F–öâf–æÄ66†R‚“¢&öÖ—6SÄ66†RÂçVÆÃâ°Ğ¢G'’°Ğ¢&WGW&âG—Vöb66†W2ÓÓÒwVæFVf–æVBròçVÆÂ¢v—B66†W2æ÷Vâ„d”äÅô44„R“°Ğ¢Ò6F6‚°Ğ¢&WGW&âçVÆÃ°Ğ¢ĞĞ§ĞĞ Ğ¢ò¢¢Fö7VÖVçBL:–f–æ—F–bL:–¬:7W"Âv&V–Ââ¢ğĞ¦W‡÷'B7–æ2gVæ7F–öâ&VDf–æÂ†¶W“¢7G&–ær“¢&öÖ—6SÅ&W7öç6RÂçVÆÃâ°Ğ¢G'’°Ğ¢&WGW&â†v—B†v—Bf–æÄ66†R‚’“òæÖF6‚†¶W’’’óòçVÆÃ°Ğ¢Ò6F6‚°Ğ¢&WGW&âçVÆÃ°Ğ¢ĞĞ§ĞĞ Ğ¢ò¢¢v&FRVâFö7VÖVçBL:–f–æ—F–b7W"Âv&V–Â†Vâ'&œ:‡&R×ÆâÂ6ç2¦Ö—2&Æ÷VW"æ’:–6†÷VW"’â¢ğĞ¦W‡÷'BgVæ7F–öâ¶VWf–æÂ†¶W“¢7G&–ærÂ&öG“¢&öG”–æ—B“¢&öÖ—6SÇfö–Câ°Ğ¢&WGW&â†7–æ2‚’Óâ°Ğ¢6öç7B66†RÒv—Bf–æÄ66†R‚“°Ğ¢–b‚66†R’&WGW&ã°Ğ¢v—B66†RçWB†¶W’ÂæWr&W7öç6R†&öG’’“°Ğ¢6öç7B¶W—2Òv—B66†Ræ¶W—2‚“°Ğ¢f÷"†6öç7B²öb¶W—2ç6Æ–6RƒÂÖF‚æÖ‚ƒÂ¶W—2æÆVæwF‚Òd”äÅôÔ‚’’’v—B66†RæFVÆWFR†²“°Ğ¢Ò’‚’æ6F6‚‚‚’Óâ·Ò“°Ğ§ĞĞ Ğ¦6öç7BÆVæW„66†RÒæWrÖÇ7G&–ærÂ&öÖ—6SÄÆVæW„ÖVWBÂçVÆÃãâ‚“°Ğ Ğ¢ò¢¢V×&V–çFW2FW2fWV–ÆÆW2BwVæR6÷–RFRÆ—fWF–Ö–ær†f–ÆW2æ§6öâ’Âv&L:–W2S6V6öæFW2†Ö„vV’¢&VÇVW2:6†VR&g&:æ6†—76VÖVçBBwVæRÖ–çWFRâ¢ğĞ¦6öç7BfW'6–öç466†RÒæWrÖÇ7G&–ærÂ²C¢çVÖ&W#²¢&öÖ—6SÅ&V6÷&CÇ7G&–ærÂ7G&–æsâÂçVÆÃâÓâ‚“°Ğ¦gVæ7F–öâÖ—'&÷&VEfW'6–öç2†–C¢7G&–ærÂÖ„vRÒS“¢&öÖ—6SÅ&V6÷&CÇ7G&–ærÂ7G&–æsâÂçVÆÃâ°Ğ¢6öç7B2ÒfW'6–öç466†RævWB†–B“°Ğ¢–b†2bbFFRææ÷r‚’Ò2æBÂÖ„vR’&WGW&â2ç°Ğ¢6öç7BÒfWF6‚†Æ—fUW&Â†–BÂvf–ÆW2æ§6öâr’Â²66†S¢væòÖ66†RrÒĞ¢çF†Vâ‚‡"’Óâ‡"æö²ò‡"æ§6öâ‚’2&öÖ—6SÇ²f–ÆW3ó¢&V6÷&CÇ7G&–ærÂ7G&–æsâÓâ’¢çVÆÂ’Ğ¢çF†Vâ‚†B’ÓâCòæf–ÆW2óòçVÆÂĞ¢æ6F6‚‚‚’ÓâçVÆÂ“°Ğ¢fW'6–öç466†Rç6WB†–BÂ²C¢FFRææ÷r‚’ÂÒ“°Ğ¢&WGW&â°Ğ§ĞĞ Ğ¢ò¢¢V×&V–çFRFW2fWV–ÆÆW2FW26ö×:—F—F–öç26÷œ:–W2Vâ6÷W'2†çVÆÂ¢VæRÆ—7FR–ÆÆ—6–&ÆR’â¢ğĞ¦7–æ2gVæ7F–öâÖ—'&÷&VE6–væGW&R†ÖVWG3¢Æ—fTÖVWEµÒÂÖ„vSó¢çVÖ&W"“¢&öÖ—6SÇ7G&–ærÂçVÆÃâ°Ğ¢6öç7B'G3¢7G&–æuµÒÒµÓ°Ğ¢f÷"†6öç7BÒöbÖVWG2’°Ğ¢–b‚—4Ö—'&÷&VB†Òæ–B’ÇÂÒç7FGW2ÓÒvÆ—fRr’6öçF–çVS°Ğ¢6öç7BbÒv—BÖ—'&÷&VEfW'6–öç2†Òæ–BÂÖ„vR“°Ğ¢–b‚b’&WGW&âçVÆÃ°Ğ¢'G2çW6‚†G¶Òæ–GÓ¢G´ö&¦V7Bæ¶W—2‡b’ç6÷'B‚’æÖ‚†b’ÓâG¶gÓÒG·e¶e×Ö’æ¦ö–â‚rÂr—Ö“°Ğ¢ĞĞ¢&WGW&â'G2æ¦ö–â‚wÂr“°Ğ§ĞĞ Ğ¢ò¢¢V×&V–çFRFW2fWV–ÆÆW2ÇVW2"ÆFW&æœ:‡&R&V6†W&6†Râ¢ğĞ¦ÆWB7–æ6VE6–væGW&S¢7G&–ærÂçVÆÂÒçVÆÃ°Ğ Ğ¢ò¢ Ğ¢¢6ö×:—F—F–öâ6÷œ:–RfV2ÆR6—FRVâ6÷W'2¢VæRfWV–ÆÆR×BÖVÆÆR:—L:’V&Æœ:–R†÷R6÷'&–|:–R’FWV—2ÆFW&æœ:‡&PĞ¢¢&V6†W&6†Ròl:—&–f–6F–öâÌ:–|:‡&R†Æ—7FRFW2V×&V–çFW2ÂVVÇVW2¶òÂ6÷WfVçB–æ6†æ|:–R’Âf—FRF÷WFW2ÆW0Ğ¢¢Ö–çWFW2FçBVRÂvÆ–6F–öâW7B:Â|:–7&â¢Vâ,:—7VÇFBW7BÇRL:‡266÷–RÂ6ç2GFVæG&RRÖ–çWFW2àĞ¢¢ğĞ¦W‡÷'B7–æ2gVæ7F–öâÖ—'&÷&VD6†ævVB‡FöF’ÒFöF”•4ò‚’“¢&öÖ—6SÆ&ööÆVãâ°Ğ¢6öç7B6–rÒv—BÖ—'&÷&VE6–væGW&R†v—BÆ—7DÖ—'&÷&VDÖVWG2‡FöF’’Â“°Ğ¢&WGW&â6–rbb6–rÓÒ7–æ6VE6–væGW&S°Ğ§ĞĞ Ğ¢ò¢ Ğ¢¢fWV–ÆÆW2V&Æœ:–W2÷W"VæR6ö×:—F—F–öââ6÷–RFRÆ—fWF–Ö–ær¢Bv,:‡2ÆÆ—7FRFW2V×&V–çFW2‡2ÆĞ¢¢vRÂÆ÷W&FR’ÂfV2ÆfW'6–öâFR6†VRfWV–ÆÆR÷W"æRÆ—&RVR6VÆÆW2V’öçB6†æ|:’àĞ¢¢ğĞ¦7–æ2gVæ7F–öâÆöDÖVWDFö72†–C¢7G&–ærÂg&W6ƒ¢&ööÆVâ“¢&öÖ—6SÂ„ÖVWDFö72b²fW'6–öç3ó¢&V6÷&CÇ7G&–ærÂ7G&–æsâÒ’ÂçVÆÃâ°Ğ¢–b†—4Ö—'&÷&VB†–B’’°Ğ¢6öç7BfW'6–öç2Òv—BÖ—'&÷&VEfW'6–öç2†–B“°Ğ¢–b‚fW'6–öç2’&WGW&âçVÆÃ°Ğ¢&WGW&â²ââç'6TÖVWDFö72„ö&¦V7Bæ¶W—2‡fW'6–öç2’æÖ‚†b’Óâ‡&VcÒ"G¶gÒ&’æ¦ö–â‚rr’’ÂfW'6–öç2Ó°Ğ¢ĞĞ¢6öç7B&W2Òv—BfWF6‚†Æ—fUW&Â†–B’Â²66†S¢g&W6‚òvæòÖ66†Rr¢vFVfVÇBrÒ“°Ğ¢–b‚&W2æö²’&WGW&âçVÆÃ°Ğ¢&WGW&â'6TÖVWDFö72†v—B&W2çFW‡B‚’“°Ğ§ĞĞ Ğ¢ò¢¢vRFRÆ6ö×:—F—F–öâv&L:–RVæRÖ–çWFR¢÷Wg&—"ÇW6–WW'2:—&WWfW2GR&öw&ÖÖRæRÆ&VÆ—B2:6†VRfÿ4Ó[h‘éì¶»§q«^uRY\™]]™KIÙ]™[›ßKIÊ›İ[™ÏÈ	İİ]	ÊKÓİÙ\Ø\ÙJ
+_KšœÛÛ˜
+NÃBˆÛÛœİH
+\Ş[˜È
+
+HOˆÃBˆÛÛœİØ]™YHÙ]YÈ]ØZ]™XYš[˜[
+Ù\
+Hˆ[ÃBˆYˆ
+Ø]™Y
+H™]\›ˆ
+]ØZ]Ø]™YšœÛÛŠ
+JH\È]™[ÚY]ÃBˆÛÛœİÚY]H]ØZ]™XY]™[ÚY]
+]™RY]™[›Ë]™KÙ]Y›İ[™
+NÃBˆËÈÛ\ÜÙ[Y[X›pêH	İ[™HÛÛ\0ê]][Ûˆ\›Z[°êYHˆ\È™\ÛÚ[ˆH™[\™HHšXÚY\ˆšH\È™]Z[\ÃBˆYˆ
+Ù]Y	‰ˆÚY]Ëœ™\İ[Ë›[™İ
+H›ÚYÙY\š[˜[
+Ù\”ÓÓ‹œİš[™ÚYJÚY]
+JNÃBˆ™]\›ˆÚY]ÃBˆJJ
+NÃBˆÚY]ØXÚKœÙ]
+Ù^KÈ]ˆ]K››İÊ
+KJNÃBˆ˜Ø]Ú
+
+
+HOˆÚY]ØXÚK™[]JÙ^JJNÃBˆ™]\›ˆÃBŸCBƒB˜\Ş[˜È[˜İ[Ûˆ™XY]™[ÚY]
+]™RYˆİš[™Ë]™[›Îˆ[X™\‹]™Nˆ›ÛÛX[‹Ù]Yˆ›ÛÛX[‹›İ[™Îˆ›İ[™
+Nˆ›ÛZ\ÙO]™[ÚY][ˆÃBˆÛÛœİH]ØZ]™]Ú]™T™\İ[Ê]™RY]™KÙ]Y
+K˜Ø]Ú
+
+
+HOˆ[
+NÃBˆÛÛœİœ›ÛS[™^HÈÚY]œ›ÛS[™^
+]™[›Ë›İ[™
+Hˆ[ÃBˆYˆ
+œ›ÛS[™^
+H™]\›ˆÈ‹‹™œ›ÛS[™^Ûİ\˜ÙNˆ]™U\›
+]™RY
+HNÃBˆÛÛœİØÜÈH]ØZ]YY]ØÜÊ]™RY]™JNÃBˆYˆ
+YØÜÊH™]\›ˆ[ÃBˆÛÛœİİ\š[HHØÜËœİ\Ë™Ù]
+]™[›ÊNÃBˆÛÛœİ™\İ[š[HHØÜËœ™\İ[Ë™Ù]
+]™[›ÊNÃBˆÛÛœİÜİœ×HH]ØZ]›ÛZ\ÙK˜[
+ÃBˆİ\š[HÈ•^
+]™U\›
+]™RYİ\š[JK]™KÙ]YØÜË™\œÚ[ÛœÏË–Üİ\š[WJHˆ›ÛZ\ÙKœ™\ÛÛ™J	ÉÊKBˆ™\İ[š[HÈ•^
+]™U\›
+]™RY™\İ[š[JK]™KÙ]YØÜË™\œÚ[ÛœÏË–Ü™\İ[š[WJHˆ›ÛZ\ÙKœ™\ÛÛ™J	ÉÊKBˆJNÃBˆYˆ
+\İ	‰ˆ\œÊH™]\›ˆ[ÃBˆÛÛœİİ\HİÈ\œÙTİ\ÚY]
+İ
+Hˆ[ÃBˆÛÛœİ™\İ[HœÈÈ\œÙT™\İ[ÚY]
+œÊHˆ[ÃBˆÛÛœİXY\ˆHİ\ËšXY\ˆÏÈ™\İ[KšXY\ÃBˆÛÛœİš[HH™\İ[š[HÏÈİ\š[NÃBˆÛÛœİÚY]ˆ]™[ÚY]HÃBˆXY\‹Bˆ]Nˆİ\Ë]HÏÈ™\İ[Ë]KBˆX]Îˆİ\ËšX]ÈÏÈ×KBˆ™\İ[Îˆ™\İ[Ëœ™\İ[ÈÏÈ×KBˆ‹‹Š™\İ[Ë[œ™XYX›HÈÈ[œ™XYX›NˆYHHˆßJKBˆ‹‹Š™\İ[Ëœ›İš\Ú[Û˜[ÈÈ›İš\Ú[Û˜[ˆYHHˆßJKBˆ‹‹Šš[HÈÈÛİ\˜ÙNˆ]™U\›
+]™RYš[JHHˆßJKBˆNÃBˆ™]\›ˆXY\‹™\İ[˜ÙHÈ\İ[X]RX]İ\ÊÚY]XY\‹™\İ[˜ÙJHˆÚY]ÃBŸCBƒB™[˜İ[Ûˆ]™SYY]™\Ü
+Nˆ]™SYY]
+Nˆ™\ÜYY][ÃBˆ™]\›ˆKœİ\]HÈÈ˜[YNˆK›˜[YKÚ]NˆK˜Ú]KÛİ\œÙNˆK˜Ûİ\œÙHÏÈ	ÔĞÓIËİ\]NˆKœİ\]K[™]NˆK™[™]K]™RYˆKšYHˆ[ÃBŸCBƒB™[˜İ[ÛˆÒ[\Ü
+ˆ[™^YY]Nˆ[™^]]JHÃBˆ™]\›ˆÃBˆYY]ˆ›YY]BˆİÚ[\ÎˆKœİÚ[\Ë›X\
+
+ÊHOˆ
+ÃBˆ‹‹œËBˆ›İ\ÎˆË˜ÛÛ[Y[È	ÜËœİ]\ÈOOH	ÑÔIÈÈ	Ñ\Ü]X[YšXØ][Û‰Èˆ	Ô™[X\œ]YIßHˆ	ÜË˜ÛÛ[Y[Xˆ[™Yš[™YBˆJJKBˆNÃBŸCBƒB‹ÊŠˆH˜YÙ]\ˆ˜YÙK]Z[İ\ˆ	ÑTÓˆ[œÈÙ]HÛÛ\0ê]][Ûˆ
+ÛXˆ[™\]pêH[œÈHšXÚY\ˆH°ê\İ[]ÊHÈ
+‹ÃB™^ÜÈİÚ[\Ñ›ÜÛXˆHœ›ÛH	Ë‹ØÛX“[™IÎÃBƒB˜\Ş[˜È[˜İ[ÛˆX\[Z]Š][\Îˆ×K[Z]ˆ[X™\‹›ˆ
+ˆ
+HOˆ›ÛZ\ÙO›ÚY‹Û‘Û™OÎˆ
+
+HOˆ›ÚY
+HÃBˆ]™^HÃBˆ]ØZ]›ÛZ\ÙK˜[
+Bˆ\œ˜^K™œ›ÛJÈ[™İˆX]›Z[Š[Z]][\Ë›[™İ
+HK\Ş[˜È
+
+HOˆÃBˆÚ[H
+™^][\Ë›[™İ
+HÃBˆÛÛœİ]H][\ÖÛ™^
+Ê×NÃBˆHÃBˆ]ØZ]›Š]
+NÃBˆHØ]ÚÃBˆÊˆÛÛ\0ê]][ÛˆYÛ›Ü°êYH
+‹ÃBˆCBˆÛ‘Û™OËŠ
+NÃBˆCBˆJKBˆ
+NÃBŸCBƒB‹ÊˆKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKH
+‹ÃB‹ÊˆŞ[˜Ú›Ûš\Ø][Ûˆ]]ÛX]\]YH
+‹ÃB‹ÊˆKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKH
+‹ÃBƒB™^Ü[\™˜XÙH]™TŞ[˜Ô™\İ[ÃBˆÊŠˆ°ê\İ[]ÈZ›İ]0ê\È
+[\Ë\Ü]X[YšXØ][Ûœø )ŠKˆ
+‹ÃBˆYYˆ[X™\ÃBˆÊŠˆ0â\™]]™\È]H›ÙÜ˜[[YHZ›İ]0êY\È
+\İ\ÈH0ê\\
+Kˆ
+‹ÃBˆ[šY\Îˆ[X™\ÃBˆÊŠˆ˜YÙ]\œÈHÛXˆ›İ]°ê\È[œÈ\ÈÛÛ\0ê]][ÛœÈ]Z›İ]0ê\È0èH\İKˆ
+‹ÃBˆ™]ÓY[X™\œÎˆİÚ[[Y\–×NÃBˆ[TİÚ[[Y\œÎˆÈİÚ[[Y\ˆİÚ[[Y\ÈYYˆ[X™\ˆV×NÃBˆœÎˆ[X™\ÃBˆİÚ[[Y\œÎˆÈİÚ[[Y\ˆİÚ[[Y\ÈYYˆ[X™\ˆV×NÃBŸCBƒB›][›š[™Îˆ›ÛZ\ÙO]™TŞ[˜Ô™\İ[ˆ[H[ÃBƒB‹ÊŠˆ0â]]ØœÙ\˜X›HHH™XÚ\˜ÚH[ˆÛİ\œÈ
+˜[™X]H0ªÈ™XÚ\˜ÚH\È°ê\İ[]ø )ˆ0®ÊKˆ
+‹ÃB™^ÜÛÛœİŞ[˜Ôİ]\ÈHÃBˆ˜[YNˆ[\È›ÙÜ™\ÜÈ[Bˆ\İ[™\œÎˆ™]ÈÙ]
+
+HOˆ›ÚYŠ
+KBˆÙ]
+ˆ›ÙÜ™\ÜÈ[
+HÃBˆ\Ë˜[YHHÃBˆ\Ë›\İ[™\œË™›Ü‘XXÚ
+
+
+HOˆ
+
+JNÃBˆKBˆİXœØÜšX™Jˆ
+
+HOˆ›ÚY
+HÃBˆŞ[˜Ôİ]\Ë›\İ[™\œË˜Y
+
+NÃBˆ™]\›ˆ
+
+HOˆÃBˆŞ[˜Ôİ]\Ë›\İ[™\œË™[]J
+NÃBˆNÃBˆKBŸNÃBƒB™^ÜÛÛœİ\ÔŞ[˜Ú[™ÈH
+
+HOˆ[›š[™ÈOH[ÃBƒB‹ÊŠˆ˜YÙ]\œÈÛÛˆÚ\˜ÚH\È°ê\İ[]Ëˆ[˜ÚY[œÈY[Xœ™\Èˆ]\ˆ\İÜš\]YH]HÛXˆİY™š]
+\ÈH™XÚ\˜ÚHH]\œÈ°ê\İ[]ÈXİY[ËÛİ]™[Z[]\œÊKˆ
+‹ÃB˜ÛÛœİÙX\˜ÚYİÚ[[Y\œÈH
+ÎˆÈİÚ[[Y\œÎˆİÚ[[Y\–×HJHOˆËœİÚ[[Y\œË™š[\Š
+İÊHOˆ\İË™›Ü›Y\ŠNÃBƒB™^Ü[˜İ[ÛˆŞ[˜Ó]™JÜÎˆÈ›Ü˜ÙOÎˆ›ÛÛX[ÈÛ”›ÙÜ™\ÜÏÎˆ
+ˆ›ÙÜ™\ÜÊHOˆ›ÚYHHßJNˆ›ÛZ\ÙO]™TŞ[˜Ô™\İ[ˆÃBˆYˆ
+\[›š[™ÊHÃBˆŞ[˜Ôİ]\ËœÙ]
+ÈÛ™Nˆİ[ˆJNÃBˆ[›š[™ÈHÔŞ[˜ÊÃBˆ‹‹›ÜËBˆÛ”›ÙÜ™\ÜÎˆ
+
+HOˆÃBˆŞ[˜Ôİ]\ËœÙ]
+
+NÃBˆÜË›Û”›ÙÜ™\ÜÏËŠ
+NÃBˆKBˆJK™š[˜[J
+
+HOˆÃBˆ[›š[™ÈH[ÃBˆŞ[˜Ôİ]\ËœÙ]
+[
+NÃBˆJNÃBˆCBˆ™]\›ˆ[›š[™ÎÃBŸCBƒB˜\Ş[˜È[˜İ[ÛˆÔŞ[˜ÊÈ›Ü˜ÙKÛ”›ÙÜ™\ÜÈNˆÈ›Ü˜ÙOÎˆ›ÛÛX[ÈÛ”›ÙÜ™\ÜÏÎˆ
+ˆ›ÙÜ™\ÜÊHOˆ›ÚYJNˆ›ÛZ\ÙO]™TŞ[˜Ô™\İ[ˆÃBˆÛÛœİ™\İ[ˆ]™TŞ[˜Ô™\İ[HÈYYˆ[šY\Îˆ[TİÚ[[Y\œÎˆ×K™]ÓY[X™\œÎˆ×KœÎˆİÚ[[Y\œÎˆ×HNÃBˆÛÛœİİ]HHÙ]İ]J
+NÃBˆÛÛœİÙ™ÈHİ]KœÙ][™ÜË›]™TŞ[˜ÎÃBˆYˆ
+
+XÙ™Ë™[˜X›Y	‰ˆY›Ü˜ÙJH\İ]KœİÚ[[Y\œË›[™İ
+H™]\›ˆ™\İ[ÃBƒBˆÛÛœİÙ^HHÙ^RTÓÊ
+NÃBˆËÈ]™KœİÚ[\˜[šÚ[™ÜË›™][™\ÜÛšX›Hˆ\ÈÛÛ\0ê]][ÛœÈÛÜpêY\È]™XÈHÚ]HÛÛ]X[™pê›YHY\ÃBˆÛÛœİÛ]™KZ\œ›Ü™YHH]ØZ]›ÛZ\ÙK˜[
+Û\İ]™SYY]Ê
+K˜Ø]Ú
+
+Nˆ[šÛ›İÛŠHOˆH\È\œ›ÜŠK\İZ\œ›Ü™YYY]ÊÙ^JWJNÃBˆYˆ
+]™H[œİ[˜Ù[Ùˆ\œ›Üˆ	‰ˆ[Z\œ›Ü™Y›[™İ
+H›İÈ]™NÃBˆËÈ™]Z[\ÈÛÜpêY\ÈY\È\ˆÙ]H™XÚ\˜ÚH
+\Èpê›Y\È[\™Z[\ËØ\™0êY\ÈLÙXÛÛ™\ÊCBˆÛÛœİÚYÛ˜]\™HH]ØZ]Z\œ›Ü™YÚYÛ˜]\™JZ\œ›Ü™Y
+NÃBˆÛÛœİ[HY\™ÙSYY]\İÊ]™H[œİ[˜Ù[Ùˆ\œ›ÜˆÈ×Hˆ]™KZ\œ›Ü™Y
+K›X\
+
+JHOˆÚ]]Tİ]\ÊKÙ^JJNÃBˆÛÛœİYY]ÈH[™š[\Š
+JHOˆKœİ]\ÈOOH	İ\ÛÛZ[™ÉÈ	‰ˆ
+[Kœİ\]HKœİ\]HHÙ^JJNÃBˆËÈ›İ]™[H™\œÚ[ÛˆHH™XÚ\˜ÚHˆİ]\È\ÈÛÛ\0ê]][ÛœÈÛÛ™[Y\È
+Ø[œÈİX›ÛŠCBˆÛÛœİİ\ˆ™XÛÜ™İš[™Ëİš[™Ö×OˆH
+Ù™Ë™[™Ú[™HÏÈJHÖS×ÑS‘ÒS‘HÈßHˆÙ™Ëœ›ØÙ\ÜÙYÃBˆÛÛœİ›ØÙ\ÜÙYHÈ‹‹œİ\NÃBˆÛÛœİİÚ[[Y\œÈHÙX\˜ÚYİÚ[[Y\œÊİ]JNÃBˆËÈ˜YÙ]\œÈHÛXˆˆÛˆ]]\ÜÚH\È™]Z[\Èˆ
+ÛÛ\0ê]][ÛœÈ°êXÙ[\ÈØ[œÈšXÚY\ˆS‘V›ÙÜ˜[[Y\È0è™[š\ŠCBˆÛÛœİÛXˆHİÚ[[Y\œËœÛÛYJ
+ÊHOˆË›Y[X™\ŠHÈÓP‹›[™\Èˆ[™Yš[™YÃBˆÛÛœİÛÛÛˆH™]È]J]K››İÊ
+H
+ÈŒH
+ˆ
+KÒTÓÔİš[™Ê
+KœÛXÙJL
+NÃBˆÛÛœİ™XÙ[H™]È]J]K››İÊ
+HHÌ
+ˆ
+KÒTÓÔİš[™Ê
+KœÛXÙJL
+NÃBˆÛÛœİ\ÛÛZ[™ÈHÛXˆÈ[™š[\Š
+JHOˆKœİ]\ÈOOH	İ\ÛÛZ[™ÉÈ	‰ˆKœİ\]H	‰ˆKœİ\]HHÛÛÛŠHˆ×NÃBˆÛÛœİÙÈHÃBˆ‹‹›YY]Ë™š[\Š
+JHOˆKœİ]\ÈOOH	Û]™IÈİÚ[[Y\œËœÛÛYJ
+ÊHOˆ\›ØÙ\ÜÙYÛKšYOËš[˜ÛY\ÊËšY
+JJKBˆ‹‹\ÛÛZ[™ËBˆNÃBˆÛÛœİ›İ[™H™]ÈX\İš[™Ë[\Ü™\Ü×OŠ
+NÃBˆÛÛœİØ[™Y]\ÎˆÛXØ[™Y]V×HH×NÃBˆÛÛœİ›Ùš[HH™]ÈX\İš[™Ë\X[İÚ[[Y\Š
+NÃBˆ]Û™HHÃBˆÛ”›ÙÜ™\ÜÏËŠÈÛ™Kİ[ˆÙË›[™İJNÃBƒBˆ]ØZ]X\[Z]
+BˆÙËBˆËBˆ\Ş[˜È
+JHOˆÃBˆÛÛœİ[™[™ÈHKœİ]\ÈOOH	Ùš[š\ÚY	ÈÈİÚ[[Y\œË™š[\Š
+ÊHOˆ\›ØÙ\ÜÙYÛKšYOËš[˜ÛY\ÊËšY
+JHˆİÚ[[Y\œÎÃBˆÛÛœİHKœİ]\ÈOOH	İ\ÛÛZ[™ÉÈÈ[ˆ]ØZ]™]Ú]™T™\İ[ÊKšYKœİ]\ÈOOH	Û]™IËÙ]YYY]
+JJNÃBˆYˆ
+[
+HÃBˆËÈ\ÈHšXÚY\ˆS‘Vˆ™]Z[\Èˆ
+˜YÙ]\œÈHÛX‹ÛÛ\0ê]][ÛœÈ°êXÙ[\ÈİH0è™[š\ŠCBˆÛÛœİ™\ÜH]™SYY]™\Ü
+JNÃBˆYˆ
+XÛXˆ\™\Ü™\Üœİ\]H™XÙ[
+H™]\›ÃBˆÛÛœİˆH]ØZ]™XYYY]œÊK[™[™ËÛX‹ÓP‹›Y[X™\ŠNÃBˆYˆ
+\ŠH™]\›ÈËÈšY[ˆHX›pêHˆÛˆ°êY\ÜØZY\˜CBˆËÈ›ÙÜ˜[[YHİH°ê\İ[]ÈH˜YÙ]\œÈHÛXˆˆÚYÛ˜[0ê\È]H›Ø›İ\È›İYšXØ][ÛœÈ
+0êÈHX›XØ][ÛŠCBˆYˆ
+Z\ÓZ\œ›Ü™Y
+KšY
+H	‰ˆ
+‹™›İ[™œÚ^™Hˆ‹˜Ø[™Y]\Ë›[™İˆ
+JH™\Ü]™SYY]
+KšY
+NÃBˆØ[™Y]\Ëœ\Ú
+‹‹œ‹˜Ø[™Y]\ÊNÃBˆ›Üˆ
+ÛÛœİÚYİÚ[\×HÙˆ‹™›İ[™
+H›İ[™œÙ]
+YË‹‹Š›İ[™™Ù]
+Y
+HÏÈ×JKÈYY]ˆ™\ÜİÚ[\ÈWJNÃBˆYˆ
+‹˜ÛÛ\]JH›ØÙ\ÜÙYÛKšYHHË‹‹›™]ÈÙ]
+Ë‹‹Š›ØÙ\ÜÙYÛKšYHÏÈ×JK‹‹œ[™[™Ë›X\
+
+ÊHOˆËšY
+WJWNÃBˆ™]\›ÃBˆCBƒBˆËÈ˜YÙ]\œÈHÛXˆ\È[˜ÛÜ™H[œÈH\İCBˆYˆ
+ÛXŠCBˆ›Üˆ
+ÛÛœİHÙˆ˜]]\ÊCBˆYˆ
+K™Ù[™\ˆ	‰ˆÓP‹›Y[X™\‹\İ
+
+K˜ÛXˆÏÈ	ÉÊKš[J
+JJCBˆØ[™Y]\Ëœ\Ú
+Èš\œİ˜[YNˆK™š\œİ˜[YK\İ˜[YNˆK›\İ˜[YKÕ\\Ø\ÙJ
+Kš\YX\ˆK˜š\YX\‹Ù[™\ˆK™Ù[™\‹İÚ[\˜[šÚ[™ÜÒYˆKœİÜšYJNÃBˆËÈ[™^\È˜YÙ]\œÈHHÛÛ\0ê]][Ûˆ
+\ÈÙ[Z[™\ÊHˆ™XÚ\˜ÚH\™XİH\ˆ›ÛCBˆÛÛœİ[™^H™]ÈX\İš[™Ë[™^]]V×OŠ
+NÃBˆ›Üˆ
+ÛÛœİÙˆ˜]]\ÊH›Üˆ
+ÛÛœİÈÙˆ˜[YRÙ^\Ê
+JH[™^œÙ]
+ËË‹‹Š[™^™Ù]
+ÊHÏÈ×JKJNÃBˆ]İ\œÈH˜]]\ËœÛÛYJ
+JHOˆÓP‹›Y[X™\‹\İ
+
+K˜ÛXˆÏÈ	ÉÊKš[J
+JJNÃBˆ›Üˆ
+ÛÛœİİÈÙˆ[™[™ÊHÃBˆËÈ›ÛHY[\]YH
+HÚY[‹Z\ÈÙ\È]]™\È›Û\ÈHH\İHHÛXŠKÚ[›Ûˆ0è[™H]™H°êÃBˆËÈ
+0ªÈ‘T”•QÑÑSˆ0®ÈÈ0ªÈ‘T”•QÑSˆ0®ÊH]™XÈpê›YH°ê[›ÛH]pê›YH[›°êYKÛİ\ÈH›ÛHH	ÑTÓ‹ˆÛİ\È[™H]]™CBˆËÈ0ê\]Z\H
+ğê[Xİ[Û‹]]™HÛXŠHˆ›ÛHY[\]YH]pê›YH[›°êYKY[Xœ™HXİY[HH\İHHÛXƒBˆËÈÙ][[Y[
+˜[XZ\È[ˆ[˜ÚY[ˆY[Xœ™KšH[ˆ˜YÙ]\ˆİZ]šHÜœÈHÛXŠCBˆÛÛœİ˜[Y\ÈHİÚ[[Y\“˜[Y\ÊİÊNÃBˆÛÛœİÚÈH
+ˆÈš\YX\Îˆ[X™\ˆJHOˆ
+Èš\YX\ˆ‹˜š\YX\ˆÏÈİË˜š\YX\‹›Ü›Y\ˆİË™›Ü›Y\ˆ\İË›Y[X™\ˆJNÃBˆÛÛœİHCBˆ˜[Y\Ë›X\
+
+ŠHOˆ
+[™^™Ù]
+˜[YRÙ^\ÊŠVÌJHÏÈ×JK™š[™
+
+
+HOˆØ[YTİÚ[[Y\ŠŠH	‰ˆY[X™\“[™JÚÊŠJJJK™š[™
+›ÛÛX[ŠHÏÃBˆ˜]]\Ë™š[™
+
+
+HOˆİÚ[\Ñ›ÜÛXŠ
+H	‰ˆ˜[Y\ËœÛÛYJ
+ŠHOˆÛÜÙTİÚ[[Y\ŠŠJJNÃBˆYˆ
+XJHÛÛ[YNÃBˆİ\œÈHYNÃBˆÛÛœİ[™HHY[X™\“[™JKÚÊİÊJNÃBˆÛÛœİ™\ÜHÒ[\Ü
+JNÃBˆËÈ]]™HÛXˆˆ[\È\œÛÛ›™[ËÜœÈ™XÛÜ™È]İ]\İ\]Y\ÈHÛXˆ
+ÛÛ[YH[œÈ	Ú\İÜš\]YJCBˆÛÛœİİÚ[\ÈH[™HOOH	Ûİ\‰ÈÈ™\ÜœİÚ[\Ë›X\
+
+
+HOˆ
+È‹‹İ\ÛXˆİ\ÛX“˜[YJJHJJHˆ™\ÜœİÚ[\ÎÃBˆ›İ[™œÙ]
+İËšYË‹‹Š›İ[™™Ù]
+İËšY
+HÏÈ×JKÈ‹‹œ™\ÜİÚ[\ËYY]ˆÈ‹‹œ™\Ü›YY]]™RYˆKšYHWJNÃBˆÛÛœİ]Úˆ\X[İÚ[[Y\ˆHÈ‹‹œ›Ùš[K™Ù]
+İËšY
+HNÃBˆYˆ
+\İË˜š\YX\ˆ	‰ˆK˜š\YX\ŠH]Ú˜š\YX\ˆHK˜š\YX\ÃBˆYˆ
+\İË˜ÛXˆ	‰ˆK˜ÛXˆ	‰ˆ[™HOOH	ØÛX‰ÊH]Ú˜ÛXˆHK˜ÛXÃBˆËÈšXÚHİÚ[\˜[šÚ[™ÜÈ™[pêYH]]ÛX]\]Y[Y[
+Y[YšX[°ê\Ù[[œÈ\È°ê\İ[]ÈÙ™šXÚY[ÊCBˆYˆ
+\İËœİÚ[\˜[šÚ[™ÜÒY	‰ˆKœİÜšY
+H]ÚœİÚ[\˜[šÚ[™ÜÒYHKœİÜšYÃBˆYˆ
+Øš™XİšÙ^\Ê]Ú
+K›[™İ
+H›Ùš[KœÙ]
+İËšY]Ú
+NÃBˆCBˆËÈÛÛ\0ê]][Ûˆ[ˆ\™Xİ]™XÈ\È˜YÙ]\œÈHÛXˆ
+Ûİ\ÈH›ÛHH	ÑTÓˆİH	İ[™H]]™H0ê\]Z\JHˆÚYÛ˜[0êYH]H›Ø›İ\È›İYšXØ][ÛœÃBˆYˆ
+Kœİ]\ÈOOH	Û]™IÈ	‰ˆZ\ÓZ\œ›Ü™Y
+KšY
+H	‰ˆİ\œÊH™\Ü]™SYY]
+KšY
+NÃBˆYˆ
+Kœİ]\ÈOOH	Ùš[š\ÚY	ÊH›ØÙ\ÜÙYÛKšYHHË‹‹›™]ÈÙ]
+Ë‹‹Š›ØÙ\ÜÙYÛKšYHÏÈ×JK‹‹œ[™[™Ë›X\
+
+ÊHOˆËšY
+WJWNÃBˆKBˆ
+
+HOˆÛ”›ÙÜ™\ÜÏËŠÈÛ™Nˆ
+ÊÙÛ™Kİ[ˆÙË›[™İJKBˆ
+NÃBƒBˆÛÛœİYYˆİÚ[V×HH×NÃBˆËÈ›İ]™X]^˜YÙ]\œÈHÛXˆˆZ›İ]0ê\È0èH\İHÈ]\œÈ°ê\İ[]ÈÛÛÚ\˜Ú0ê\È0èH™XÚ\˜ÚHİZ]˜[CBˆYˆ
+ÛXˆ	‰ˆØ[™Y]\Ë›[™İ
+H™\İ[›™]ÓY[X™\œÈHXİ[ÛœË˜YÛX”İÚ[[Y\œÊØ[™Y]\ÊNÃBˆËÈ˜YÙ]\ˆ™[›Û[pêH
+›ÛHİH[›°êYJH[™[H™XÚ\˜ÚHˆÚ\˜Ú0êHÛİ\È	Ø[˜ÚY[ˆ›ÛK[™\İH0è™XÚ\˜Ú\ƒBˆÛÛœİ™Y›Ü™HH™]ÈX\
+İÚ[[Y\œË›X\
+
+ÊHOˆÜËšY×JJNÃBˆÛÛœİ[˜Ú[™ÙYH™]ÈÙ]
+BˆÙ]İ]J
+CBˆœİÚ[[Y\œË™š[\Š
+
+HOˆÃBˆÛÛœİİÈH™Y›Ü™K™Ù]
+šY
+NÃBˆ™]\›ˆİÈ	‰ˆ™š\œİ˜[YHOOHİË™š\œİ˜[YH	‰ˆ›\İ˜[YHOOHİË›\İ˜[YH	‰ˆ˜š\YX\ˆOOHİË˜š\YX\ÃBˆJCBˆ›X\
+
+
+HOˆšY
+KBˆ
+NÃBˆËÈ[ˆÙ][[œ™YÚ\İ™[Y[İ\ˆİ\È\È˜YÙ]\œÈHÛXƒBˆ˜]Ú
+
+
+HOˆÃBˆ›Üˆ
+ÛÛœİİÈÙˆİÚ[[Y\œÊHÃBˆYˆ
+›Ùš[Kš\ÊİËšY
+JHXİ[ÛœË\]TİÚ[[Y\ŠİËšY›Ùš[K™Ù]
+İËšY
+HJNÃBˆÛÛœİ™\ÜÈH›İ[™™Ù]
+İËšY
+NÃBˆYˆ
+\™\ÜÏË›[™İ
+HÛÛ[YNÃBˆÛÛœİˆHXİ[ÛœËš[\ÜÛX”™\İ[ÊİËšY™\ÜÊNÃBˆÛÛœİÛ™HH‹œİÚ[\Ë™š[\Š
+
+HOˆ[YPÜÈOH[œİ]\ÈOOH	ÓÒÉÊNÃBˆÛÛœİ[›™YH‹œİÚ[\Ë›[™İHÛ™K›[™İÃBˆYˆ
+[›™Y
+HÃBˆ™\İ[™[šY\È
+ÏH[›™YÃBˆ™\İ[™[TİÚ[[Y\œËœ\Ú
+ÈİÚ[[Y\ˆİËYYˆ[›™YJNÃBˆCBˆYˆ
+Û™K›[™İ
+HÃBˆ™\İ[˜YY
+ÏHÛ™K›[™İÃBˆ™\İ[œİÚ[[Y\œËœ\Ú
+ÈİÚ[[Y\ˆİËYYˆÛ™K›[™İJNÃBˆYYœ\Ú
+‹‹™Û™JNÃBˆCBˆCBˆËÈ\İH™[YH0èHš[‹]›ÛˆHÛÜYHH0ê\\ˆÙH]ZHHÚ[™ğêH[™[H™XÚ\˜ÚH\İØ\™0êHÈÛˆ‰ŞHZ›İ]H]YHÙH]YHÙ]H™XÚ\˜ÚHH˜Z]0êCBˆÛÛœİ™^ˆ™XÛÜ™İš[™Ëİš[™Ö×OˆHÈ‹‹Š
+Ù™Ë™[™Ú[™HÏÈJHÖS×ÑS‘ÒS‘HÈßHˆÙ]İ]J
+KœÙ][™ÜË›]™TŞ[˜Ëœ›ØÙ\ÜÙY
+HNÃBˆ›Üˆ
+ÛÛœİÚYY×HÙˆØš™Xİ™[šY\Ê›ØÙ\ÜÙY
+JHÃBˆÛÛœİ™]ÛHHYË™š[\Š
+
+HOˆ[˜Ú[™ÙYš\Ê
+H	‰ˆ\İ\ÚYOËš[˜ÛY\Ê
+JNÃBˆYˆ
+™]ÛK›[™İ
+H™^ÚYHHË‹‹›™]ÈÙ]
+Ë‹‹Š™^ÚYHÏÈ×JK‹‹›™]ÛWJWNÃBˆCBˆXİ[ÛœË\]S]™TŞ[˜ÊÈ›ØÙ\ÜÙYˆ™^\İÚXÚÎˆ]K››İÊ
+K[™Ú[™NˆÖS×ÑS‘ÒS‘K˜][ÛœÎˆ]™S˜][ÛœÒÙ^J
+HJNÃBˆJNÃBˆŞ[˜ÙYÚYÛ˜]\™HHÚYÛ˜]\™NÃBˆYˆ
+YY›[™İ
+HÃBˆÛÛœİ›YÜÈHÛÛ\]T‘›YÜÊÙ]İ]J
+KœİÚ[\ËÙ]İ]J
+KœÙ][™ÜËš[˜ÛYU˜Z[š[™ÊNÃBˆ™\İ[œœÈHYY™š[\Š
+ÊHOˆ›YÜË™Ù]
+ËšY
+OËš\ÔŠK›[™İÃBˆCBˆ™]\›ˆ™\İ[ÃBŸCBƒB‹ÊŠˆÛX‘^Xˆ›İ\ˆHÛÛ\0ê]][Ûˆ]HØ[[™šY\ˆHÛXˆ
+°ê\šYšXØ][Ûˆİ]\È\ÈHZ[]\Ëpê›YH]˜[HX›XØ][ÛŠKˆ
+‹ÃB™^Ü[˜İ[ÛˆÚİ[]]ÔŞ[˜Ó]™JÛX‘^HH˜[ÙJNˆ›ÛÛX[ˆÃBˆÛÛœİÈHÙ]İ]J
+NÃBˆÛÛœİÙ™ÈHËœÙ][™ÜË›]™TŞ[˜ÎÃBˆYˆ
+XÙ™Ë™[˜X›Y\ËœİÚ[[Y\œË›[™İ
+H™]\›ˆ˜[ÙNÃBˆYˆ
+\[Ùˆ˜]šYØ]ÜˆOOH	İ[™Yš[™Y	È	‰ˆ˜]šYØ]Ü‹›Û“[™HOOH˜[ÙJH™]\›ˆ˜[ÙNÃBˆËÈ\XØ][ÛˆZ\ÙH0è›İ\ˆ]™XÈ[™H›İ]™[H˜péÛÛˆHÚ\˜Ú\‹İH[ˆ^\ÈH\È0è\™Hˆİ]HİZ]CBˆYˆ
+
+Ù™Ë™[™Ú[™HÏÈJHÖS×ÑS‘ÒS‘JH™]\›ˆYNÃBˆYˆ
+
+Ù™Ë›˜][ÛœÈÏÈ	Ğ‘S	ÊHOOH]™S˜][ÛœÒÙ^J
+JH™]\›ˆYNÃBˆËÈ˜YÙ]\ˆZ›İ]0êH
+İH™[›Û[pêJH\Z\ÈH\›špê™H™XÚ\˜ÚHˆİ]HİZ]H
+Ù][[Y[Ù]^]YHH™XÚ\˜ÚH˜Z]Hˆ\È\È[˜ÚY[œÈY[Xœ™\ÊCBˆÛÛœİÛ›İÛˆH™]ÈÙ]
+Øš™Xİ˜[Y\ÊÙ™Ëœ›ØÙ\ÜÙY
+K™›]
+
+JNÃBˆYˆ
+ÙX\˜ÚYİÚ[[Y\œÊÊKœÛÛYJ
+İÊHOˆZÛ›İÛ‹š\ÊİËšY
+JJH™]\›ˆYNÃBˆËÈ[™[[ˆÙYZËY[™HÛÛ\0ê]][Û‹Ûˆ°ê\šYšYH0èÚ\]YH\ÜØYÙH
+İ]\È\ÈHZ[]\Ë\XØ][Ûˆİ]™\JCBˆÛÛœİÛ™ÛÚ[™ÈHÛX‘^HË›YY]ËœÛÛYJ
+JHOˆKœİ\]HHÙ^RTÓÊ
+H	‰ˆ
+K™[™]HÏÈKœİ\]JHHÙ^RTÓÊ
+JNÃBˆ™]\›ˆ]K››İÊ
+HH
+Ù™Ë›\İÚXÚÈÏÈ
+Hˆ
+Û™ÛÚ[™ÈÈ
+ˆŒ
+ˆLˆÈ
+ˆÍŒ
+ˆL
+NÃBŸCB

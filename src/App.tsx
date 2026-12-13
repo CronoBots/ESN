@@ -36,7 +36,7 @@ const TABS: Tab[] = [
   { id: 'home', path: '/', label: 'Mon espace', icon: 'person' },
   { id: 'club', path: '/esn', label: 'Club', icon: 'users' },
   { id: 'meets', path: '/meets', label: 'Compétitions', icon: 'calendar' },
-  { id: 'records', path: '/records', label: 'Records', icon: 'trophy' },
+  { id: 'records', path: '/records', label: 'Performances', icon: 'trophy' },
   { id: 'settings', path: '/settings', label: 'Réglages', icon: 'gear' },
 ];
 

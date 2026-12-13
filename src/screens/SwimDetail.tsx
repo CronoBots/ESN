@@ -12,6 +12,7 @@ import { HeatPanel } from '../components/HeatPanel';
 import { navigate } from '../router';
 import { capitalize } from '../lib/text';
 import { DeskPair, useWide } from '../components/Desk';
+import { disqualificationReason } from '../lib/swimNotes';
 
 export function SwimDetail({ id }: { id: string }) {
   const data = useData();
@@ -37,6 +38,7 @@ export function SwimDetail({ id }: { id: string }) {
   const pb = pbFlags.get(swim.id);
   const pts = pointsFor(swim, swimmer);
   const t = swim.timeCs;
+  const dsqReason = swim.status === 'DSQ' ? disqualificationReason(swim.notes) : undefined;
 
   // Analyse des passages : temps par tronçon
   const laps: { from: number; to: number; cs: number }[] = [];
@@ -249,11 +251,15 @@ export function SwimDetail({ id }: { id: string }) {
                 {t != null && <Row title="Chronométrage" value={swim.timing === 'manual' ? 'Manuel' : 'Électronique'} />}
                 <Row title="Source" value={swim.source === 'swimrankings' ? 'swimrankings.net' : swim.source === 'live' ? 'Résultats officiels (organisateur)' : swim.source === 'club' ? 'Résultats du club' : 'Saisie manuelle'} />
               </div>
-              {swim.notes && (
+              {dsqReason ? (
+                <div className="card pad dsq-reason-card" style={{ marginTop: 10, whiteSpace: 'pre-wrap', fontSize: 15 }}>
+                  <b>Motif de disqualification :</b> {dsqReason}
+                </div>
+              ) : swim.notes ? (
                 <div className="card pad" style={{ marginTop: 10, whiteSpace: 'pre-wrap', fontSize: 15 }}>
                   {swim.notes}
                 </div>
-              )}
+              ) : null}
             </Section>
           }
         />

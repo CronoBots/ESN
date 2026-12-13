@@ -7,8 +7,8 @@ import { useWide } from '../components/Desk';
 import { RefreshButton } from '../components/Refresh';
 
 /**
- * Onglet Club : la vie du club, la même page pour tous. La compétition en cours, le dernier week-end,
- * tous les nageurs de l'ESN, puis les coordonnées du club (le partage de l'application est dans Réglages).
+ * Onglet Club : la vie du club, la même page pour tous. Le direct et l'annuaire donnent les accès les plus rapides,
+ * puis viennent le dernier week-end et les coordonnées du club (le partage de l'application est dans Réglages).
  * Les compétitions (calendrier, résultats) sont dans l'onglet Compétitions, les records et les
  * classements de l'ESN dans l'onglet Records (« Tout le club »).
  */
@@ -44,8 +44,8 @@ export function ClubHome() {
         ) : (
           <>
             <LiveBanner />
-            <ClubWeekendCard />
             <ClubDirectory />
+            <ClubWeekendCard />
             {info}
           </>
         )}
