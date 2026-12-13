@@ -6,12 +6,13 @@
     <title>ESN Compétition</title>
     <meta name="description" content="ESN Compétition — l’application compétition gratuite des nageurs de l’Ecole Seraing Natation : résultats officiels, records, progression, programme des compétitions et objectifs." />
     <meta name="theme-color" content="#f4f4f5" />
+    <meta name="theme-color" content="#081426" media="(max-width: 899px)" />
     <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="ESN Compétition" />
     <meta name="application-name" content="ESN Compétition" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png" />
@@ -30,6 +31,9 @@
       #splash img { width: min(62vw, 280px); height: auto; animation: splash-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
       #splash.hide { opacity: 0; pointer-events: none; }
       @keyframes splash-in { from { opacity: 0; transform: scale(0.94); } }
+      @media (max-width: 899px) {
+        html, #splash { background: #081426; }
+      }
       @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
     </style>
     <!-- Sans JavaScript, l'écran d'ouverture ne serait jamais retiré et cacherait le message ci-dessous -->
