@@ -72,12 +72,12 @@ interface LevelGoal {
 }
 
 /** Niveaux d'un nageur sur toutes ses épreuves (meilleur temps de chaque bassin). */
-export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], includeTraining: boolean) {
+export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], _includeTraining: boolean) {
   return useMemo(() => {
     const year = levelYear();
     const all: LevelGoal[] = [];
     if (swimmer) {
-      for (const best of personalBests(swims, swimmer.id, includeTraining).values()) {
+      for (const best of personalBests(swims, swimmer.id, false).values()) {
         const status = levelStatus(swimmer, best.course, best.distance, best.stroke, year, best.timeCs);
         if (status) all.push({ course: best.course, distance: best.distance, stroke: best.stroke, bestCs: best.timeCs!, status });
       }
@@ -86,7 +86,7 @@ export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], inclu
     const next = all.filter((g) => g.status.next).sort((a, b) => relativeGap(a.status)! - relativeGap(b.status)!);
     const reached = Object.fromEntries(LEVELS.map((l) => [l, all.filter((g) => g.status.reached === l).length])) as Record<Level, number>;
     return { next, reached };
-  }, [swimmer, swims, includeTraining]);
+  }, [swimmer, swims]);
 }
 
 /** Fiche : le prochain niveau de chaque épreuve, les plus proches d'abord. */
