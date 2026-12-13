@@ -9,7 +9,7 @@ import type { OfficialRecordsList } from '../src/lib/officialRecords';
  * sans mention de vérification ni de doute. Rendu côté serveur ; noms et temps fictifs.
  */
 
-const h = vi.hoisted(() => ({ state: null as unknown }));
+const h = vi.hoisted(() => ({ state: null as unknown, query: new URLSearchParams() }));
 vi.mock('../src/store/store', async (orig) => ({ ...(await orig<object>()), useData: () => h.state }));
 vi.mock('../src/router', () => ({
   navigate: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('../src/router', () => ({
   isLayerAbove: () => false,
   pushLayer: () => 'couche',
   popLayer: vi.fn(),
-  useRoute: () => ({ path: '/', query: new URLSearchParams() }),
+  useRoute: () => ({ path: '/', query: h.query }),
   href: (p: string) => p,
 }));
 
@@ -50,5 +50,30 @@ describe('records du club : liste officielle', () => {
     expect(page).not.toContain('Non vérifié');
     expect(page).not.toContain('À vérifier');
     expect(page).not.toContain('raison de test');
+  });
+
+  it('ouverte depuis la ligne d’un record : catégorie d’âge du record et épreuve repérée', () => {
+    const list: OfficialRecordsList = {
+      ...LIST,
+      records: [
+        { section: 'all', gender: 'F', distance: 400, stroke: 'FREE', timeCs: 25787, holder: 'DURAND P.' },
+        { section: '11', gender: 'F', distance: 400, stroke: 'FREE', timeCs: 30840, holder: 'MARTIN Lina' },
+        { section: '11', gender: 'F', distance: 200, stroke: 'IM', timeCs: 16879, holder: 'MARTIN Lina' },
+      ],
+    };
+    h.state = normalizeData({ swimmers: [member('ana', 'Ana', 'MARTIN')], meets: [], swims: [], officialRecords: list } as Partial<AppData>);
+    h.query = new URLSearchParams('vue=liste&sexe=F&cat=11&epreuve=400-FREE');
+    try {
+      const page = renderToStaticMarkup(createElement(ClubRecords));
+      // Liste « 11 ans » ouverte, pas « Toutes catégories »
+      expect(page).toMatch(/class="chip active" aria-pressed="true">11 ans/);
+      expect(page).toContain('Lina MARTIN');
+      expect(page).not.toContain('DURAND');
+      // L'épreuve du record est surlignée, pas les autres
+      expect(page).toMatch(/id="rec-400-FREE" class="row record-row target"/);
+      expect(page).toMatch(/id="rec-200-IM" class="row record-row"/);
+    } finally {
+      h.query = new URLSearchParams();
+    }
   });
 });
