@@ -95,7 +95,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const held = useMemo(() => (swimmer.member ? clubRecordsHeld(data.swims, data.swimmers, swimmer, data.officialRecords) : []), [data.swims, data.swimmers, swimmer, data.officialRecords]);
   const seasons = useMemo(() => seasonsSummary(mine, swimmer, pbFlags), [mine, swimmer, pbFlags]);
   const ranks = useMemo(() => topRanks(data.rankings, id), [data.rankings, id]);
-  const { reached } = useLevelGoals(swimmer, mine, false);
+  const { reached } = useLevelGoals(swimmer, mine);
   const levelTotal = LEVELS.reduce((a, l) => a + reached[l], 0);
 
   // Comme la liste ouverte par « Toutes les courses » : temps, forfaits et abandons (sans le programme à venir)
@@ -671,7 +671,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
         </div>
 
         <div className="col">
-          {!swimmer.former && <LevelGoals swimmer={swimmer} swims={mine} includeTraining={include} />}
+          {!swimmer.former && <LevelGoals swimmer={swimmer} swims={mine} />}
 
           {!swimmer.former && <QualifyingGoals swimmer={swimmer} swims={mine} />}
 

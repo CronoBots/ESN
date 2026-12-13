@@ -60,7 +60,7 @@ export function LevelsScreen() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
   const mine = swimsOf(data.swims, swimmer?.id);
-  const { reached } = useLevelGoals(swimmer, mine, include);
+  const { reached } = useLevelGoals(swimmer, mine);
   const year = levelYear();
 
   const rowsBy = useMemo(() => {
