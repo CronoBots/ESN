@@ -6,7 +6,7 @@ import { usePbFlags } from '../store/hooks';
 import { navigate } from '../router';
 import { fetchLiveResults, isMirrored, isSettled, liveUrl, loadEventSheet, loadMeetProgram } from '../lib/liveResults';
 import type { MeetEvent, MeetOverview } from '../lib/lenex';
-import { medalTable, meetEventLabel, programFocus, programSessions, programTime, programWindow } from '../lib/meetOverview';
+import { medalTable, meetEventLabel, programDayStart, programFocus, programSessions, programTime, programWindow } from '../lib/meetOverview';
 import { ageRanking, eventInProgress, heatsWithTimes, overallRanking, podiumGap, sheetFigures, type EventSheet, type OverallRow, type SheetRow } from '../lib/heatSheet';
 import { addDays, formatLongDay, todayISO } from '../lib/dates';
 import { ROUND_LABEL } from '../lib/events';
@@ -320,10 +320,11 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   const [scope, setScopeState] = useProgramScope();
   const onlyEsn = scope === 'esn' && esnCount > 0;
   // Épreuves précédentes et suite du programme demandées ; repartent de l'épreuve en cours à chaque changement de filtre
-  const [more, setMore] = useState<{ earlier: number; rest: boolean }>({ earlier: 0, rest: false });
+  // `past` : épreuves des jours précédents dépliées (le lendemain, samedi est replié)
+  const [more, setMore] = useState<{ earlier: number; rest: boolean; past: boolean }>({ earlier: 0, rest: false, past: false });
   const setScope = (v: ProgramScope) => {
     setScopeState(v);
-    setMore({ earlier: 0, rest: false });
+    setMore({ earlier: 0, rest: false, past: false });
   };
   const today = todayISO();
   // Épreuve en cours (feuilles PDF) : celle qui suit la dernière épreuve classée du jour, gardée pour se situer
@@ -339,7 +340,12 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
       (e.no != null && (program ? program.results.has(e.no) : esnOf.get(e)!.length > 0 && esnOf.get(e)!.every(swum)));
     return programFocus(listed, { current, done, live });
   }, [listed, current, today, program, esnOf, live]);
-  const { from, to } = programWindow(listed.length, focus, more);
+  // Le lendemain : le programme commence aux épreuves du jour, celles des jours précédents repliées
+  const dayStart = programDayStart(listed, focus, today);
+  const { from, to } = programWindow(listed.length, focus, { ...more, dayStart });
+  /** Jours précédents repliés (« samedi », « vendredi et samedi »), à déplier d'un coup. */
+  const prevDays = dayStart != null ? [...new Set(listed.slice(0, dayStart).flatMap((e) => (e.date ? [e.date] : [])))].sort() : [];
+  const prevDay = prevDays.length && prevDays.length <= 2 ? prevDays.map((d) => formatLongDay(d).split(' ')[0]).join(' et ') : undefined;
   const sessions = useMemo(() => {
     const shown = new Set(listed.slice(from, to));
     return programSessions(allEvents, keep, (e) => shown.has(e));
@@ -380,13 +386,28 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
           <Icon name="chevronDown" />
         </button>
       )}
-      {/* Épreuves d'avant : ajoutées juste au-dessus de celles déjà affichées, sans déplacer la page */}
-      {from > 0 && (
-        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, earlier: m.earlier + EARLIER_STEP }))}>
-          <Icon name="arrowUp" />
-          <span>Revoir les épreuves précédentes</span>
-          <span className="program-more-n tnum">{from}</span>
+      {/* Épreuves d'avant : ajoutées juste au-dessus de celles déjà affichées, sans déplacer la page. Le lendemain,
+          celles des jours précédents (repliées) se déplient d'un coup, et se replient de même */}
+      {dayStart != null && more.past ? (
+        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, past: false }))}>
+          <Icon name="chevronDown" className="program-more-up" />
+          <span>Replier {prevDay ?? 'les jours précédents'}</span>
+          <span className="program-more-n tnum">{dayStart}</span>
         </button>
+      ) : dayStart != null && from === dayStart ? (
+        <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, past: true }))}>
+          <Icon name="arrowUp" />
+          <span>Revoir {prevDay ?? 'les jours précédents'}</span>
+          <span className="program-more-n tnum">{dayStart}</span>
+        </button>
+      ) : (
+        from > 0 && (
+          <button type="button" className="program-more" onClick={() => setMore((m) => ({ ...m, earlier: m.earlier + EARLIER_STEP }))}>
+            <Icon name="arrowUp" />
+            <span>Revoir les épreuves précédentes</span>
+            <span className="program-more-n tnum">{from - (dayStart ?? 0)}</span>
+          </button>
+        )
       )}
       <div className="program-sessions">
         {sessions.map((s) => (

@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { MeetEvent } from '../src/lib/lenex';
 import type { Swim, Swimmer } from '../src/store/types';
-import { programFocus, programSessions, programTime, programWindow } from '../src/lib/meetOverview';
+import { programDayStart, programFocus, programSessions, programTime, programWindow } from '../src/lib/meetOverview';
 
 /*
  * Programme d'une compétition : seulement les épreuves où nage l'ESN (et celle en cours), l'heure de chaque
@@ -111,6 +111,27 @@ describe('programme : centré sur l’épreuve en cours', () => {
     expect(programWindow(list.length, 9, { earlier: 5 })).toEqual({ from: 2, to: 13 });
     expect(programWindow(list.length, 9, { earlier: 10 })).toEqual({ from: 0, to: 13 });
     expect(programWindow(list.length, 9, { rest: true })).toEqual({ from: 7, to: 20 });
+  });
+
+  it('le lendemain : les épreuves du jour d’abord, celles de samedi repliées, dépliées d’un coup', () => {
+    // Samedi 12 : n° 1 à 10 ; dimanche 13 : n° 11 à 20
+    const days = list.map((e) => ({ ...e, date: e.no! <= 10 ? '2026-12-12' : '2026-12-13' }));
+    // Dimanche matin, rien de nagé ce jour : la première épreuve du jour, sans les dernières de samedi
+    const f = programFocus(days, { done: (e) => e.date! < '2026-12-13', live: true });
+    expect(f).toBe(10);
+    const dayStart = programDayStart(days, f, '2026-12-13');
+    expect(dayStart).toBe(10);
+    expect(programWindow(days.length, f, { dayStart })).toEqual({ from: 10, to: 16 });
+    // Samedi entier, d'un coup, puis replié de nouveau
+    expect(programWindow(days.length, f, { dayStart, past: true })).toEqual({ from: 0, to: 16 });
+    // Plus tard dans la journée : les deux dernières classées, par cinq ensuite, sans repasser sur samedi
+    expect(programWindow(days.length, 15, { dayStart })).toEqual({ from: 13, to: 19 });
+    expect(programWindow(days.length, 15, { dayStart, earlier: 5 })).toEqual({ from: 10, to: 19 });
+    // Samedi soir (programme de dimanche pas commencé) : les derniers résultats de samedi restent visibles
+    expect(programDayStart(days, f, '2026-12-12')).toBeUndefined();
+    // Compétition d'un jour, ou premier jour : rien à replier
+    expect(programDayStart(list, 4, '2026-12-13')).toBeUndefined();
+    expect(programDayStart(days, 3, '2026-12-12')).toBeUndefined();
   });
 
   it('séances : seule la partie affichée, le compte des épreuves de l’ESN reste celui de la séance', () => {

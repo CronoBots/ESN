@@ -6127,6 +6127,10 @@ button.pcard-tr:active {
   height: 16px;
 }
 
+.program-more-up {
+  transform: rotate(180deg);
+}
+
 .program-more-n {
   margin-left: auto;
   padding: 1px 8px;
@@ -6142,6 +6146,49 @@ button.pcard-tr:active {
 @media (hover: hover) {
   .program-more:hover {
     background: var(--fill);
+  }
+}
+
+/* Jour passé d'une compétition en cours (le lendemain) : en-tête qui replie ou déplie ses courses */
+.group-head.day-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  text-align: left;
+}
+
+.day-fold-chev {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  transition: transform 0.2s var(--ease);
+}
+
+.day-fold[aria-expanded='true'] .day-fold-chev {
+  transform: rotate(90deg);
+}
+
+.day-fold-day {
+  flex: 1;
+}
+
+/* Petit écran : le résumé passe à la ligne plutôt que d'écraser la date */
+.day-fold-n {
+  min-width: 0;
+  text-align: right;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-fold-chev {
+    transition: none;
   }
 }
 
