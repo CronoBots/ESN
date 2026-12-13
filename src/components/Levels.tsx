@@ -76,7 +76,7 @@ export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], _incl
     const year = levelYear();
     const all: LevelGoal[] = [];
     if (swimmer) {
-      for (const best of officialLevelBests(swims, swimmer.id).values()) {
+      for (const best of officialLevelBests(swims, swimmer.id, year).values()) {
         const status = levelStatus(swimmer, best.course, best.distance, best.stroke, year, best.timeCs);
         if (status) all.push({ course: best.course, distance: best.distance, stroke: best.stroke, bestCs: best.timeCs!, status });
       }
