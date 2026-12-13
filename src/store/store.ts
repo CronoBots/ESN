@@ -1068,6 +1068,7 @@ export const actions = {
     setState((s) => {
       const meets = [...s.meets];
       const newSwims: Swim[] = [];
+      const enrichedSwims = new Map<string, Swim>();
       // Courses du nageur rangées par épreuve et temps : le contrôle des doublons ne parcourt que celles-là
       const byTime = new Map<string, Swim[]>();
       const timeKey = (x: Pick<Swim, 'course' | 'distance' | 'stroke' | 'timeCs'>) => `${x.course}|${x.distance}|${x.stroke}|${x.timeCs}`;
@@ -1087,6 +1088,15 @@ export const actions = {
           ? withStatus.some((x) => sameStatus(x, p))
           : isDuplicate(byTime.get(timeKey(p)) ?? [], { ...p, timeCs: p.timeCs, status: 'OK', meetId: undefined });
         if (dup) {
+          // Une course déjà importée en direct peut recevoir son motif plus tard via l'historique SwimRankings.
+          // Ne pas perdre ce commentaire officiel en rejetant simplement le doublon.
+          if (p.status) {
+            const existing = withStatus.find((x) => sameStatus(x, p));
+            const notes = historyNote(p);
+            const current = existing && (enrichedSwims.get(existing.id) ?? existing);
+            if (current && notes && notes !== current.notes)
+              enrichedSwims.set(current.id, { ...current, notes, updatedAt: Date.now() });
+          }
           skipped++;
           continue;
         }
@@ -1163,11 +1173,13 @@ export const actions = {
         added++;
       }
       // Rien de nouveau (historique déjà lu) : aucune copie des données
-      if (!newSwims.length && !select) return s;
+      if (!newSwims.length && !enrichedSwims.size && !select) return s;
       return {
         ...s,
         meets: newSwims.length ? meets.map((m) => ({ ...m })) : s.meets,
-        swims: newSwims.length ? [...s.swims, ...newSwims] : s.swims,
+        swims: newSwims.length || enrichedSwims.size
+          ? [...s.swims.map((swim) => enrichedSwims.get(swim.id) ?? swim), ...newSwims]
+          : s.swims,
         settings: select ? { ...s.settings, onboarded: true, selectedSwimmerId: swimmerId } : { ...s.settings, onboarded: true },
       };
     });
