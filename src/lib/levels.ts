@@ -21,8 +21,9 @@ const MAX_AGE = 24;
  * un temps d'entraînement ne doit jamais faire apparaître un niveau comme atteint,
  * même si le réglage général de l'application inclut les entraînements dans les records.
  */
-export function officialLevelBests(swims: Swim[], swimmerId: string): Map<string, Swim> {
-  return personalBests(swims, swimmerId, false);
+export function officialLevelBests(swims: Swim[], swimmerId: string, year: number): Map<string, Swim> {
+  const yearSwims = swims.filter((swim) => swim.date.slice(0, 4) === String(year));
+  return personalBests(yearSwims, swimmerId, false);
 }
 
 export interface LevelTime {
