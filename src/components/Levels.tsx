@@ -71,9 +71,9 @@ interface LevelGoal {
 }
 
 /** Niveaux d'un nageur sur toutes ses épreuves (meilleur temps de chaque bassin). */
-export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], _includeTraining: boolean) {
+export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[]) {
+  const year = levelYear();
   return useMemo(() => {
-    const year = levelYear();
     const all: LevelGoal[] = [];
     if (swimmer) {
       for (const best of officialLevelBests(swims, swimmer.id, year).values()) {
@@ -85,12 +85,12 @@ export function useLevelGoals(swimmer: Swimmer | undefined, swims: Swim[], _incl
     const next = all.filter((g) => g.status.next).sort((a, b) => relativeGap(a.status)! - relativeGap(b.status)!);
     const reached = Object.fromEntries(LEVELS.map((l) => [l, all.filter((g) => g.status.reached === l).length])) as Record<Level, number>;
     return { next, reached };
-  }, [swimmer, swims]);
+  }, [swimmer, swims, year]);
 }
 
 /** Fiche : le prochain niveau de chaque épreuve, les plus proches d'abord. */
-export function LevelGoals({ swimmer, swims, includeTraining }: { swimmer: Swimmer; swims: Swim[]; includeTraining: boolean }) {
-  const { next } = useLevelGoals(swimmer, swims, includeTraining);
+export function LevelGoals({ swimmer, swims }: { swimmer: Swimmer; swims: Swim[] }) {
+  const { next } = useLevelGoals(swimmer, swims);
   if (!next.length) return null;
   return (
     <Section
