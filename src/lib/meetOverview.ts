@@ -92,13 +92,30 @@ export const PROGRAM_AFTER = 3;
 /**
  * Partie du programme affichée, [from, to[ : autour de l'épreuve où se situer (`focus`), toujours le même nombre
  * d'épreuves (au début du programme : les premières) ; `earlier` épreuves précédentes en plus ; `rest` : jusqu'au bout.
+ * `dayStart` : première épreuve du jour, quand la compétition a commencé un jour précédent (le lendemain) ; les
+ * épreuves des jours précédents restent repliées, sauf `past` (toutes montrées).
  */
-export function programWindow(length: number, focus: number, opts: { earlier?: number; rest?: boolean } = {}): { from: number; to: number } {
-  const base = Math.max(0, focus - PROGRAM_BEFORE);
+export function programWindow(
+  length: number,
+  focus: number,
+  opts: { earlier?: number; rest?: boolean; dayStart?: number; past?: boolean } = {},
+): { from: number; to: number } {
+  const base = Math.max(0, opts.dayStart ?? 0, focus - PROGRAM_BEFORE);
   return {
-    from: Math.max(0, base - (opts.earlier ?? 0)),
+    from: opts.dayStart != null && opts.past ? 0 : Math.max(opts.dayStart ?? 0, base - (opts.earlier ?? 0)),
     to: opts.rest ? length : Math.min(length, base + PROGRAM_BEFORE + 1 + PROGRAM_AFTER),
   };
+}
+
+/**
+ * Le lendemain (compétition sur plusieurs jours) : indice de la première épreuve du jour où se situer, si des
+ * épreuves de jours précédents la précèdent ; sinon undefined (rien à replier).
+ */
+export function programDayStart(events: { date?: string }[], focus: number, today: string): number | undefined {
+  const day = events[focus]?.date;
+  if (!day || day !== today) return undefined;
+  const i = events.findIndex((e) => e.date === day);
+  return i > 0 && events.slice(0, i).every((e) => !e.date || e.date < day) ? i : undefined;
 }
 
 /**
