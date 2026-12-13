@@ -7411,3 +7411,215 @@ button.pcard-tr:active {
   .dashboard-shortcut:hover,
   .dashboard-best:hover { transform: translateY(-1px); box-shadow: var(--shadow-lg); }
 }
+
+
+/* =========================================================================
+   ESN MOBILE SPORT — expérimentation réversible
+   Portée : smartphones et tablettes uniquement. Le thème desktop reste intact.
+   Palette : bassin nuit, bleu électrique ESN, accent orange compétition.
+   ========================================================================= */
+@media (max-width: 899px) {
+  :root {
+    color-scheme: dark;
+    --bg: #081426;
+    --bg-solid: #081426;
+    --card: #102139;
+    --card-2: #142943;
+    --card-3: #1b3552;
+    --fill: rgba(224, 239, 255, 0.07);
+    --fill-2: rgba(224, 239, 255, 0.12);
+    --separator: rgba(190, 216, 245, 0.13);
+    --text: #f3f7fc;
+    --text-2: #b6c6d9;
+    --text-3: #8fa6c0;
+    --accent: #55baff;
+    --accent-fill: #1876d2;
+    --accent-ink: #06172a;
+    --accent-soft: rgba(65, 165, 255, 0.16);
+    --success: #55d995;
+    --success-soft: rgba(85, 217, 149, 0.15);
+    --danger: #ff7180;
+    --danger-soft: rgba(255, 113, 128, 0.14);
+    --warning: #ffb15c;
+    --gold: #f3c65e;
+    --bar-bg: rgba(8, 20, 38, 0.88);
+    --glass: rgba(15, 34, 57, 0.88);
+    --glass-border: rgba(191, 219, 250, 0.16);
+    --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.22);
+    --shadow: 0 0 0 1px rgba(190, 216, 245, 0.07), 0 8px 24px rgba(0, 0, 0, 0.16);
+    --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.32);
+    --brand-solid: #1768c5;
+    --chart-line: #55baff;
+    --chart-2: #ff914d;
+    --chart-3: #55d995;
+    --chart-grid: rgba(190, 216, 245, 0.14);
+    --chart-goal: #f3c65e;
+  }
+
+  html,
+  body {
+    background: var(--bg-solid);
+    color: var(--text);
+  }
+
+  .app,
+  .main {
+    background: var(--bg);
+  }
+
+  .page {
+    padding-right: calc(14px + var(--safe-right));
+    padding-left: calc(14px + var(--safe-left));
+  }
+
+  .navbar,
+  .large-head,
+  .large-title {
+    color: var(--text);
+  }
+
+  .large-subtitle,
+  .dashboard-welcome p:not(.dashboard-eyebrow) {
+    color: var(--text-2);
+  }
+
+  .dashboard-eyebrow {
+    color: #ffad68;
+  }
+
+  .dashboard-meet-card {
+    background: linear-gradient(132deg, #1768c5 0%, #104b91 58%, #102b50 100%);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .dashboard-meet-topline > b {
+    border-color: rgba(255, 177, 92, 0.48);
+    background: rgba(255, 145, 77, 0.18);
+    color: #ffe0c5;
+  }
+
+  .dashboard-stat,
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .dashboard-best,
+  .dashboard-no-meet,
+  .dashboard-empty-card {
+    border-color: var(--separator);
+    background-color: var(--card);
+    color: var(--text);
+  }
+
+  .dashboard-stat.featured {
+    border-color: rgba(85, 186, 255, 0.48);
+    background: linear-gradient(135deg, rgba(33, 117, 190, 0.28), rgba(16, 33, 57, 0.96));
+  }
+
+  .dashboard-stat-icon,
+  .dashboard-shortcut-icon,
+  .dashboard-meet-icon,
+  .dashboard-empty-icon {
+    background: rgba(85, 186, 255, 0.14);
+    color: #75c9ff;
+  }
+
+  .dashboard-profile-link {
+    border-color: var(--separator);
+    background: var(--card);
+    color: var(--text);
+  }
+
+  .dashboard-sync {
+    color: var(--text-2);
+  }
+
+  .dashboard-sync.offline .dashboard-sync-dot {
+    background: #ffb15c;
+    box-shadow: 0 0 0 3px rgba(255, 177, 92, 0.15);
+  }
+
+  .dashboard-entry-list > button:not(.dashboard-entry-more) {
+    border-bottom-color: var(--separator);
+    color: var(--text);
+  }
+
+  .dashboard-entry-time,
+  .dashboard-stat-label,
+  .dashboard-stat-note,
+  .dashboard-best-label,
+  .dashboard-best-time span,
+  .dashboard-shortcut small,
+  .dashboard-shortcut > svg {
+    color: var(--text-2);
+  }
+
+  .dashboard-shortcut {
+    border-bottom-color: var(--separator);
+    color: var(--text);
+  }
+
+  .tabbar {
+    border-color: rgba(190, 216, 245, 0.2);
+    background: rgba(12, 29, 49, 0.9);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  }
+
+  .tab {
+    color: #a9bad0;
+  }
+
+  .tab.active {
+    background: linear-gradient(135deg, rgba(47, 145, 229, 0.24), rgba(47, 145, 229, 0.1));
+    color: #78caff;
+  }
+
+  .tabbar-fade {
+    background: linear-gradient(to top, var(--bg-solid) 25%, rgba(8, 20, 38, 0));
+  }
+
+  .refresh-btn,
+  .icon-btn.filled {
+    background: rgba(85, 186, 255, 0.15);
+    color: #78caff;
+  }
+
+  .dashboard-meet-cta {
+    color: #fff;
+  }
+}
+
+@media (max-width: 520px) {
+  .tabbar {
+    min-height: 64px;
+    padding: 5px 6px;
+  }
+
+  .tab {
+    min-height: 52px;
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  .tab svg {
+    width: 23px;
+    height: 23px;
+  }
+
+  .dashboard-page {
+    --dashboard-gap: 14px;
+  }
+
+  .dashboard-welcome h1 {
+    letter-spacing: -0.035em;
+  }
+
+  .dashboard-meet-card {
+    border-radius: 20px;
+  }
+
+  .dashboard-stat,
+  .dashboard-entry-list,
+  .dashboard-shortcuts,
+  .dashboard-best {
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.14);
+  }
+}
