@@ -185,4 +185,17 @@ describe('programme : une ligne par nageur de l’ESN', () => {
     expect(out).not.toContain('série');
     expect(out).not.toContain('program-at');
   });
+
+  it('nos nageurs (enfant, nageur suivi) ressortent : ligne marquée, cœur ; les autres non', () => {
+    const mine = new Map(names);
+    mine.set('a', { ...names.get('a')!, relation: 'child' });
+    mine.set('c', { ...names.get('c')!, favorite: true });
+    const out = renderToStaticMarkup(
+      createElement(ProgramSwims, { swims: [swim('a', { heat: 5 }), swim('b', { heat: 6 }), swim('c', { heat: 6 })], round: 'TIM', names: mine, pbs: new Map() }),
+    );
+    expect(out.match(/class="program-swim fav"/g)).toHaveLength(2);
+    expect(out.match(/class="program-swim"/g)).toHaveLength(1);
+    expect(out.match(/program-fav/g)).toHaveLength(2);
+    expect(out).toContain('Suivi : </span>Alice E.');
+  });
 });

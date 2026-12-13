@@ -6300,6 +6300,33 @@ button.pcard-tr:active {
   border-top: 0.5px solid var(--separator);
 }
 
+/* Nos nageurs (enfants, nageurs suivis) : ligne blanche dans l'encadré, cœur et nom en couleur */
+.program-swim.fav {
+  margin: 3px -6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.program-swim.fav + .program-swim,
+.program-swim + .program-swim.fav {
+  border-top-color: transparent;
+}
+
+.program-swim.fav .program-who {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.program-fav {
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  color: #ff375f;
+  vertical-align: -1px;
+}
+
 /* Catégorie d'âge du classement (benjamines, minimes…) : les places se lisent par catégorie */
 .program-cat {
   padding: 8px 0 2px;
