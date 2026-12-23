@@ -22,8 +22,11 @@ de l'utilisateur. Cette procédure en tire ce qui sert aux familles et l'écrit 
 ## Étapes
 
 1. **Courriels** (connecteur Microsoft 365, boîte de l'utilisateur) : `outlook_email_search` des messages du club reçus
-   depuis `infosUpdated` (transferts du parent relais, expéditeurs du club, objets « ESN », « convocation »,
-   « entraînement », « stage », « compétition »). Lis chaque message et ses pièces jointes (`read_resource`).
+   depuis `infosUpdated` (au moins 48 heures, au plus 30 jours ; la date se lit dans le fichier en ligne
+   https://cronobots.github.io/ESN/data/club-calendar.json, sans cloner le dépôt) : transferts du parent relais,
+   expéditeurs du club, objets « ESN », « convocation », « entraînement », « stage », « compétition ». Vérifie l'adresse
+   réelle de l'expéditeur. Lis chaque message et ses pièces jointes (`read_resource`). Rien d'utile : on s'arrête là, sans
+   rien installer ni publier.
 2. **Trie** :
    | Courriel | Où dans l'application |
    |---|---|
