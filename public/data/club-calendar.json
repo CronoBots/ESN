@@ -1,10 +1,10 @@
 {
   "title": "Calendrier des compétitions de l’ESN",
   "season": "2026-2027",
-  "version": "2026-09-23",
-  "until": "2026-12-31",
-  "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Synclair" },
-  "note": "Ce calendrier peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. Il couvre la première partie de la saison, jusqu’en décembre 2026 ; la deuxième partie sera communiquée en temps utile.",
+  "version": "2026-12-15",
+  "until": "2027-06-30",
+  "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Sinclair" },
+  "note": "Calendrier de base de la saison : il peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. La deuxième partie de la saison est consacrée aux compétitions en 50\u00a0m (nouvelles règles FRBN). Le calendrier du groupe C n’est pas encore parvenu au club. Après mai, la suite sera précisée plus tard : il n’y a plus de championnats en juillet. Les sélections se font comme pour les championnats de Belgique 25\u00a0m de Bastogne.",
   "events": [
     {
       "start": "2026-10-10",
@@ -69,6 +69,139 @@
       "name": "Dernière Chance",
       "groups": ["A", "B", "C"],
       "note": "Limites d’inscription possibles"
+    },
+    {
+      "start": "2027-01-23",
+      "end": "2027-01-24",
+      "city": "Seraing",
+      "name": "Janus",
+      "groups": ["A", "B"],
+      "note": "Temps limites"
+    },
+    {
+      "start": "2027-02-06",
+      "end": "2027-02-07",
+      "city": "Seraing",
+      "name": "Championnats FFBN Jeunes",
+      "groups": ["A", "B"],
+      "note": "Temps limites"
+    },
+    {
+      "start": "2027-02-13",
+      "end": "2027-02-14",
+      "city": "Charleroi",
+      "name": "Championnats FFBN Open",
+      "groups": ["A"],
+      "note": "Temps limites"
+    },
+    {
+      "start": "2027-03-19",
+      "end": "2027-03-21",
+      "city": "Seraing",
+      "name": "Grand Prix de la Ville de Seraing",
+      "groups": ["A", "B"],
+      "note": "Temps limites"
+    },
+    {
+      "start": "2027-04-02",
+      "end": "2027-04-04",
+      "city": "Bastogne",
+      "name": "Grand Prix de la Ville de Bastogne",
+      "groups": ["A", "B", "C"],
+      "note": "Sous réserve de décision"
+    },
+    {
+      "start": "2027-04-17",
+      "end": "2027-04-18",
+      "city": "Embourg",
+      "name": "Euromeet",
+      "groups": ["B", "C"],
+      "note": "Sous réserve de décision"
+    },
+    {
+      "start": "2027-05-14",
+      "end": "2027-05-16",
+      "city": "Lieu à confirmer",
+      "name": "Championnats de Belgique Open",
+      "groups": ["A", "B"],
+      "note": "Sélection identique à celle des championnats de Belgique 25\u00a0m de Bastogne"
+    },
+    {
+      "start": "2027-05-21",
+      "end": "2027-05-23",
+      "city": "Anvers",
+      "name": "Championnats de Belgique Jeunes 50\u00a0m 11-16\u00a0ans",
+      "course": "LCM",
+      "groups": ["A", "B"],
+      "note": "Sélection identique à celle des championnats de Belgique 25\u00a0m de Bastogne ; ouverts aussi aux 15-16\u00a0ans (FRBN)"
+    },
+    {
+      "start": "2027-06-26",
+      "end": "2027-06-27",
+      "city": "Lieu à confirmer",
+      "name": "Ethias Trophy",
+      "groups": ["A", "B", "C"],
+      "note": "Participation du groupe A (Guillaume) à confirmer"
+    }
+  ],
+  "stages": [
+    {
+      "start": "2027-04-25",
+      "end": "2027-05-02",
+      "city": "Vittel",
+      "name": "Stage à Vittel",
+      "groups": [],
+      "note": "Préparation des championnats de Belgique de mai. 15\u00a0places, priorité aux nageurs qualifiés selon les normes FRBN ; le stage est obligatoire pour nager les championnats de Belgique. Un stage à Seraing est prévu en principe à la même période, s’il réunit assez de nageurs."
+    }
+  ],
+  "notices": [
+    {
+      "title": "Entraînements des fêtes au Blanc Gravier",
+      "text": "La piscine olympique de Seraing est fermée : les entraînements ont lieu à la piscine du Blanc Gravier (Sart-Tilman). Reprise à Seraing le lundi 4\u00a0janvier 2027, aux jours et heures habituels de chaque groupe.",
+      "from": "2026-12-09",
+      "until": "2027-01-04",
+      "sessions": [
+        {
+          "date": "2026-12-21",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["A", "C"]
+        },
+        {
+          "date": "2026-12-22",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["B", "C"]
+        },
+        {
+          "date": "2026-12-23",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["A", "B"]
+        },
+        {
+          "date": "2026-12-28",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["A", "B"]
+        },
+        {
+          "date": "2026-12-29",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["A", "C"]
+        },
+        {
+          "date": "2026-12-30",
+          "time": "18\u00a0h – 20\u00a0h",
+          "groups": ["A", "B"]
+        }
+      ]
+    },
+    {
+      "title": "Équipement en compétition",
+      "text": "Maillot Arena obligatoire en compétition (sponsor du club). Short, tee-shirt et bonnet du club obligatoires en compétition et sur le podium. La convocation de chaque compétition arrive par e-mail du club.",
+      "url": "https://www.nelaur.com/esn",
+      "urlLabel": "Boutique du club (Nelaur)"
+    },
+    {
+      "title": "Encadrement 2026-2027",
+      "text": "Groupe A : Guillaume, entraîneur principal, avec Martin et Katya. Groupe B : Emilie. Groupe C : Sinclair. Directeur technique de la section compétition : Martin."
     }
   ]
 }

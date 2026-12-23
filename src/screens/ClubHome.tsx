@@ -2,13 +2,14 @@ import { NavBar, Row, Section } from '../components/ui';
 import { LiveBanner } from '../components/LiveBanner';
 import { ClubWeekendCard } from './ClubWeekend';
 import { ClubDirectory } from './Club';
+import { ClubNews } from '../components/ClubNews';
 import { CLUB } from '../club';
 import { useWide } from '../components/Desk';
 import { RefreshButton } from '../components/Refresh';
 
 /**
- * Onglet Club : la vie du club, la même page pour tous. Le direct et l'annuaire donnent les accès les plus rapides,
- * puis viennent le dernier week-end et les coordonnées du club (le partage de l'application est dans Réglages).
+ * Onglet Club : la vie du club, la même page pour tous. Le direct, les infos du club en cours (horaires exceptionnels,
+ * stages) et l'annuaire donnent les accès les plus rapides, puis viennent le dernier week-end et les coordonnées du club (le partage de l'application est dans Réglages).
  * Les compétitions (calendrier, résultats) sont dans l'onglet Compétitions, les records et les
  * classements de l'ESN dans l'onglet Records (« Tout le club »).
  */
@@ -37,6 +38,7 @@ export function ClubHome() {
             </div>
             <aside className="desk-side" aria-label="Vie du club">
               <LiveBanner />
+              <ClubNews />
               <ClubWeekendCard />
               {info}
             </aside>
@@ -44,6 +46,7 @@ export function ClubHome() {
         ) : (
           <>
             <LiveBanner />
+            <ClubNews />
             <ClubDirectory />
             <ClubWeekendCard />
             {info}

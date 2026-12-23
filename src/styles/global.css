@@ -4650,6 +4650,113 @@ button.meet-nav-btn:active {
   text-align: left;
 }
 
+/* Onglet Club : infos pratiques du club (horaires exceptionnels, stages, équipement) */
+.club-news {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.club-news-card {
+  padding: 14px 16px;
+}
+
+.club-news-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.club-news-text {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.club-news-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.club-news-stage .tl-badges {
+  margin-top: 6px;
+}
+
+.club-sessions {
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 7px 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.club-session-when {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.club-session-when span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.club-session-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Séance du groupe d'un nageur suivi */
+.club-session.mine {
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border-top-color: transparent;
+  background: var(--accent-soft);
+}
+
+.club-session.mine + .club-session {
+  border-top-color: transparent;
+}
+
+.club-session.mine + .club-session.mine {
+  margin-top: 4px;
+}
+
+.club-news-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.club-news-link svg {
+  width: 15px;
+  height: 15px;
+}
+
 .club-event-meta {
   display: flex;
   flex-direction: column;

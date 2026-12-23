@@ -39,13 +39,42 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
 }
 ```
 
-- `groupNames` : recopie l'en-tête « Groupes concernés » du document (« A Guillaume B Emilie C Synclair »). L'application affiche « Groupes de Guillaume et d’Emilie » et, dans les badges, « Guillaume, Emilie ».
+- `groupNames` : recopie l'en-tête « Groupes concernés » du document (« A Guillaume B Emilie C Sinclair » ; le document écrit parfois « Synclair », l'orthographe retenue est « Sinclair », celle des courriels du club). L'application affiche « Groupes de Guillaume et d’Emilie » et, dans les badges, « Guillaume, Emilie ».
 - Dates au format `AAAA-MM-JJ` ; `end` absent pour une compétition d'un jour.
 - Nom en clair et en français (« Championnats FFBN 25 m Jeunes », « Dernière Chance »), sans abréviation obscure (« Champ » → « Championnats »).
 - Espace insécable ` ` entre un nombre et son unité (`25 m`, `15 ans`), pour éviter une coupure à l'écran.
 - Pas de filtre par âge : toutes les compétitions du club s'affichent pour tout le monde (décision de l'utilisateur). Une condition d'âge (« 11-16 ans ») s'écrit dans le nom ou dans `note`.
 - `live` (facultatif) : adresse du livetiming quand l'organisateur ne publie pas sur live.swimrankings.net (championnats de la fédération et district LNL : resultats.glprod.be ; lien « Livetiming » de la page de l'événement sur belswim.be). Le déploiement en copie la page et les feuilles PDF dans le site toutes les 5 minutes, de 2 jours avant à 14 jours après la compétition (scripts/mirror-live.mjs) ; l'application les lit comme live.swimrankings.net. Une page Splash Meet Manager (liens `StartList_N.pdf`, `ResultList_N.pdf`) est nécessaire. Sans `live`, le robot cherche tout seul le lien « Résultats live » que le district LNL publie peu avant sur la page de la compétition (lnl.glprod.be/publication/<n>/, rattachée par les dates et un mot du nom ou de la ville) : de 7 jours avant au dernier jour, au plus toutes les 30 minutes, jusqu'à ce qu'il soit trouvé ; le lien trouvé est gardé dans le cache du robot (pas de commit). Un `live` écrit à la main passe avant (lien publié ailleurs, ou mauvais rattachement) ; le lien `…/index.html` du district peut être recopié tel quel.
 - Deuxième partie de saison : ajoute les compétitions à la suite, mets à jour `version`, `until` et `note`.
+
+## Stages et infos du club (onglet Club, « Infos du club »)
+
+Le même fichier porte aussi, facultatifs, les stages et les infos pratiques que le club envoie aux parents par courriel
+(horaires des vacances, piscine fermée, équipement, encadrement). Jamais de nom de nageur ni de coordonnées personnelles
+(téléphone, adresse e-mail) ; les entraîneurs par leur prénom seulement.
+
+```json
+"stages": [
+  { "start": "2027-04-25", "end": "2027-05-02", "city": "Vittel", "name": "Stage à Vittel", "groups": [], "note": "Places, conditions…" }
+],
+"notices": [
+  {
+    "title": "Entraînements des fêtes au Blanc Gravier",
+    "text": "Phrase courte : quoi, où, reprise.",
+    "from": "2026-12-09",
+    "until": "2027-01-04",
+    "sessions": [{ "date": "2026-12-21", "time": "18\u00a0h – 20\u00a0h", "groups": ["A", "C"] }],
+    "url": "https://… (facultatif, https seulement)",
+    "urlLabel": "Texte du lien"
+  }
+]
+```
+
+- Un stage n'est pas une compétition : il ne va jamais dans `events` (sinon l'application attendrait un programme et des
+  résultats).
+- Une info datée (`from`, `until`) s'affiche de `from` à `until` ; ses séances passées disparaissent d'elles-mêmes. Une info
+  sans dates reste toute la saison (équipement, encadrement) : retire-la quand elle n'est plus vraie.
+- Les séances du groupe d'un enfant ou d'un nageur favori ressortent, avec son prénom (sur l'appareil, rien dans le fichier).
 
 ## Compétition hors calendrier du club
 

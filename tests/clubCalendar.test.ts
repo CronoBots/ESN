@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { eventAsMeet, groupsLabel, groupsShort, isClubCompetitionDay, parseClubCalendar, publishedMeet, upcomingClubEvents } from '../src/lib/clubCalendar';
+import { currentNotices, eventAsMeet, groupsLabel, groupsShort, isClubCompetitionDay, parseClubCalendar, publishedMeet, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -11,7 +11,7 @@ describe('calendrier du club', () => {
   it('lit le fichier publié : toutes les compétitions, dans l’ordre', () => {
     // 1re partie de la saison 2026-2027 (la suite s'ajoute quand le club la communique)
     expect(cal.events.length).toBeGreaterThanOrEqual(7);
-    expect(cal.until >= '2026-12-31').toBe(true);
+    expect(cal.until >= '2027-06-30').toBe(true);
     expect(cal.events.map((e) => e.start)).toEqual([...cal.events.map((e) => e.start)].sort());
     expect(cal.events.every((e) => e.groups.every((g) => /^[ABC]$/.test(g)))).toBe(true);
   });
@@ -53,11 +53,11 @@ describe('calendrier du club', () => {
     expect(groupsLabel(['A', 'B'])).toBe('Groupes A et B');
     expect(groupsLabel(['A', 'B', 'C'])).toBe('Groupes A, B et C');
     // Avec le prénom de l'entraîneur de chaque groupe, comme sur le calendrier du club
-    expect(cal.groupNames).toMatchObject({ A: 'Guillaume', B: 'Emilie', C: 'Synclair' });
+    expect(cal.groupNames).toMatchObject({ A: 'Guillaume', B: 'Emilie', C: 'Sinclair' });
     expect(groupsLabel(['A'], cal.groupNames)).toBe('Groupe de Guillaume');
     expect(groupsLabel(['A', 'B'], cal.groupNames)).toBe('Groupes de Guillaume et d’Emilie');
-    expect(groupsLabel(['A', 'B', 'C'], cal.groupNames)).toBe('Groupes de Guillaume, d’Emilie et de Synclair');
-    expect(groupsShort(['B', 'C'], cal.groupNames)).toBe('Emilie, Synclair');
+    expect(groupsLabel(['A', 'B', 'C'], cal.groupNames)).toBe('Groupes de Guillaume, d’Emilie et de Sinclair');
+    expect(groupsShort(['B', 'C'], cal.groupNames)).toBe('Emilie, Sinclair');
     // Prénom manquant : la lettre
     expect(groupsLabel(['A', 'D'], cal.groupNames)).toBe('Groupes A et D');
     expect(groupsShort(['A', 'D'], cal.groupNames)).toBe('Guillaume, D');
@@ -72,4 +72,37 @@ describe('calendrier du club', () => {
     expect(c.events.map((e) => e.city)).toEqual(['Liège']);
     expect(parseClubCalendar(null)).toBeNull();
   });
+
+  it('deuxième partie de la saison : après Waremme, Janus puis les championnats FFBN', () => {
+    const next = upcomingClubEvents(cal, [], '2026-12-23').slice(0, 3);
+    expect(next.map((e) => `${e.start} ${e.city}`)).toEqual(['2027-01-23 Seraing', '2027-02-06 Seraing', '2027-02-13 Charleroi']);
+    // Championnats de Belgique Jeunes en grand bassin à Anvers (information de la FRBN transmise par le club)
+    const cbj = cal.events.find((e) => e.start === '2027-05-21')!;
+    expect([cbj.city, cbj.course]).toEqual(['Anvers', 'LCM']);
+  });
+
+  it('infos du club : séances des fêtes à venir seulement, puis les infos de toute la saison', () => {
+    const n = currentNotices(cal, '2026-12-23');
+    expect(n[0].title).toMatch(/fêtes/);
+    expect(n[0].sessions!.map((x) => x.date)).toEqual(['2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30']);
+    expect(n.slice(1).every((x) => !x.until)).toBe(true);
+    // Après la reprise du 4 janvier, l'avis des fêtes disparaît
+    expect(currentNotices(cal, '2027-01-05').some((x) => /fêtes/.test(x.title))).toBe(false);
+    // Stage de Vittel affiché jusqu'à son dernier jour
+    expect(upcomingStages(cal, '2027-05-02').map((st) => st.city)).toEqual(['Vittel']);
+    expect(upcomingStages(cal, '2027-05-03')).toEqual([]);
+  });
+
+  it('infos et stages invalides écartés, lien seulement en https', () => {
+    const c = parseClubCalendar({
+      events: [],
+      stages: [{ start: '2027-04-25', end: '2027-04-01', city: 'X', name: 'Stage', groups: [] }, { start: '2027-04-25', city: 'Vittel', name: 'Stage', groups: ['A'] }],
+      notices: [{ title: '', text: 'x' }, { title: 'Info', text: 'Texte', url: 'javascript:alert(1)', sessions: [{ date: '2027-01-02', groups: ['A'] }, { date: 'demain', groups: [] }] }],
+    })!;
+    expect(c.stages!.map((st) => st.city)).toEqual(['Vittel']);
+    expect(c.notices).toEqual([{ title: 'Info', text: 'Texte', sessions: [{ date: '2027-01-02', groups: ['A'] }] }]);
+    // Calendrier sans infos ni stages (ancien fichier) : rien à afficher
+    expect(currentNotices(parseClubCalendar({ events: [] }), '2027-01-01')).toEqual([]);
+  });
 });
+

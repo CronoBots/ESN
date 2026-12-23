@@ -20,6 +20,39 @@ export interface ClubEvent {
   note?: string;
 }
 
+/** Séance d'entraînement exceptionnelle (vacances, piscine fermée) : jour, heure, groupes. */
+export interface ClubSession {
+  date: string;
+  /** « 18 h – 20 h ». */
+  time?: string;
+  groups: string[];
+}
+
+/**
+ * Info du club pour les parents (courriels du club) : horaires exceptionnels, équipement, encadrement…
+ * Affichée dans l'onglet Club de `from` à `until` (sans dates : toute la saison).
+ */
+export interface ClubNotice {
+  title: string;
+  text: string;
+  from?: string;
+  until?: string;
+  sessions?: ClubSession[];
+  url?: string;
+  /** Texte du lien (« Boutique du club »). */
+  urlLabel?: string;
+}
+
+/** Stage du club (pas une compétition : ni programme ni résultats attendus). */
+export interface ClubStage {
+  start: string;
+  end?: string;
+  city: string;
+  name: string;
+  groups: string[];
+  note?: string;
+}
+
 export interface ClubCalendar {
   title: string;
   season: string;
@@ -31,6 +64,10 @@ export interface ClubCalendar {
   groupNames: Record<string, string>;
   note?: string;
   events: ClubEvent[];
+  /** Stages du club (facultatif). */
+  stages?: ClubStage[];
+  /** Infos pratiques du club (facultatif). */
+  notices?: ClubNotice[];
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,6 +76,29 @@ function isDate(s: unknown): s is string {
   if (typeof s !== 'string' || !ISO.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+const isGroups = (g: unknown): g is string[] => Array.isArray(g) && g.every((x) => typeof x === 'string');
+const isText = (t: unknown): t is string => typeof t === 'string' && !!t.trim();
+
+function parseNotice(n: unknown): ClubNotice | null {
+  const r = n as Partial<ClubNotice> | null;
+  if (!r || !isText(r.title) || typeof r.text !== 'string') return null;
+  if ((r.from != null && !isDate(r.from)) || (r.until != null && !isDate(r.until))) return null;
+  const sessions = Array.isArray(r.sessions)
+    ? r.sessions
+        .filter((x): x is ClubSession => !!x && isDate(x.date) && isGroups(x.groups) && (x.time == null || typeof x.time === 'string'))
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    : undefined;
+  const url = typeof r.url === 'string' && /^https:\/\//.test(r.url) ? r.url : undefined;
+  return {
+    title: r.title,
+    text: r.text,
+    ...(r.from ? { from: r.from } : {}),
+    ...(r.until ? { until: r.until } : {}),
+    ...(sessions?.length ? { sessions } : {}),
+    ...(url ? { url, ...(isText(r.urlLabel) ? { urlLabel: r.urlLabel } : {}) } : {}),
+  };
 }
 
 /** Lecture du fichier publié ; une entrée invalide est écartée (jamais d'erreur affichée). */
@@ -60,7 +120,29 @@ export function parseClubCalendar(raw: unknown): ClubCalendar | null {
         : {},
     note: r.note,
     events: events.sort((a, b) => (a.start < b.start ? -1 : 1)),
+    stages: (Array.isArray(r.stages) ? r.stages : [])
+      .filter((e): e is ClubStage => !!e && isDate(e.start) && (e.end == null || (isDate(e.end) && e.end >= e.start)) && isText(e.name) && typeof e.city === 'string' && isGroups(e.groups))
+      .sort((a, b) => (a.start < b.start ? -1 : 1)),
+    notices: (Array.isArray(r.notices) ? r.notices : []).map(parseNotice).filter((n): n is ClubNotice => !!n),
   };
+}
+
+/**
+ * Infos du club à afficher aujourd'hui : celles datées d'abord (horaires exceptionnels), puis celles de toute la
+ * saison. Les séances déjà passées sont retirées ; une info datée dont toutes les séances sont passées reste
+ * jusqu'à sa date de fin (la reprise des entraînements, par exemple).
+ */
+export function currentNotices(cal: ClubCalendar | null, today: string): ClubNotice[] {
+  if (!cal) return [];
+  const shown = (cal.notices ?? [])
+    .filter((n) => (n.from ?? '') <= today && (n.until ?? '9999-12-31') >= today)
+    .map((n) => (n.sessions ? { ...n, sessions: n.sessions.filter((x) => x.date >= today) } : n));
+  return [...shown.filter((n) => n.until), ...shown.filter((n) => !n.until)];
+}
+
+/** Stages pas encore terminés, dans l'ordre. */
+export function upcomingStages(cal: ClubCalendar | null, today: string): ClubStage[] {
+  return (cal?.stages ?? []).filter((st) => (st.end ?? st.start) >= today);
 }
 
 const norm = (s: string) =>
