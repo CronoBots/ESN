@@ -21,6 +21,7 @@ import { gapLabel, LevelGoals, useLevelGoals } from './Levels';
 import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from './Qualifying';
 import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
+import { ClubReminders } from './ClubNews';
 import { useWide } from './Desk';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
@@ -493,6 +494,9 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </div>
         </Section>
       )}
+
+      {/* Rappels du club pour ce nageur : séance exceptionnelle, absence à signaler, infos pratiques, nouveautés */}
+      {!swimmer.former && <ClubReminders swimmer={swimmer} />}
 
       {/* Colonne 1 : ce qui arrive, ce qui vient de se passer, les meilleurs temps.
           Colonne 2 : objectifs, records, parcours, puis le club (sur l'accueil). */}

@@ -3,6 +3,7 @@
   "season": "2026-2027",
   "version": "2026-12-15",
   "until": "2027-06-30",
+  "infosUpdated": "2026-12-23",
   "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Sinclair" },
   "note": "Calendrier de base de la saison : il peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. La deuxième partie de la saison est consacrée aux compétitions en 50\u00a0m (nouvelles règles FRBN). Le calendrier du groupe C n’est pas encore parvenu au club. Après mai, la suite sera précisée plus tard : il n’y a plus de championnats en juillet. Les sélections se font comme pour les championnats de Belgique 25\u00a0m de Bastogne.",
   "events": [
@@ -39,9 +40,9 @@
       "city": "Bastogne",
       "name": "Championnats de Belgique 25\u00a0m 11-16\u00a0ans",
       "course": "SCM",
-      "live": "https://resultats.glprod.be/CB-bastogne26/",
       "groups": ["A", "B"],
-      "note": "11-16\u00a0ans, suivant la qualification FRBN (limites, nombre de nageurs)"
+      "note": "11-16\u00a0ans, suivant la qualification FRBN (limites, nombre de nageurs)",
+      "live": "https://resultats.glprod.be/CB-bastogne26/"
     },
     {
       "start": "2026-11-28",
@@ -75,8 +76,16 @@
       "end": "2027-01-24",
       "city": "Seraing",
       "name": "Janus",
+      "course": "LCM",
       "groups": ["A", "B"],
-      "note": "Temps limites"
+      "note": "Temps limites",
+      "venue": "Piscine olympique de Seraing, avenue des Puddleurs 51, 4100\u00a0Seraing",
+      "practical": [
+        "Samedi 23 et dimanche 24\u00a0janvier : échauffement à 6\u00a0h\u00a030, séries à 8\u00a0h ; échauffement à 13\u00a0h\u00a030, finales à 14\u00a0h\u00a030, fin vers 16\u00a0h\u00a040.",
+        "Catégories : Jeunes\u00a02 (nés en 2015-2016), Jeunes\u00a01 (2013-2014) et Open (2012 et avant).",
+        "Les Jeunes\u00a02 nagent les 50 et 100\u00a0m et le 200\u00a0m 4\u00a0nages ; l’après-midi, finale pour les 8 meilleurs temps des séries de chaque catégorie."
+      ],
+      "infoUrl": "https://www.esn-seraing.be/janus"
     },
     {
       "start": "2027-02-06",
@@ -99,8 +108,17 @@
       "end": "2027-03-21",
       "city": "Seraing",
       "name": "Grand Prix de la Ville de Seraing",
+      "course": "LCM",
       "groups": ["A", "B"],
-      "note": "Temps limites"
+      "note": "Temps limites",
+      "venue": "Piscine olympique de Seraing, avenue des Puddleurs 51, 4100\u00a0Seraing",
+      "practical": [
+        "Vendredi 19\u00a0mars : échauffement à 16\u00a0h\u00a030, séries à 18\u00a0h (200\u00a0m papillon en finale directe).",
+        "Samedi 20 et dimanche 21\u00a0mars : échauffement à 7\u00a0h, séries à 8\u00a0h\u00a030 ; échauffement à 13\u00a0h\u00a030, finales à 15\u00a0h.",
+        "Catégories : Jeunes\u00a03 (nés en 2015-2016), Jeunes\u00a02 (2013-2014), Jeunes\u00a01 (2011-2012) et Open (2010 et avant).",
+        "Compétition internationale ; finale pour les 8 meilleurs temps des séries de chaque catégorie."
+      ],
+      "infoUrl": "https://www.esn-seraing.be/grandprix"
     },
     {
       "start": "2027-04-02",
@@ -151,15 +169,18 @@
       "city": "Vittel",
       "name": "Stage à Vittel",
       "groups": [],
+      "date": "2026-10-28",
       "note": "Préparation des championnats de Belgique de mai. 15\u00a0places, priorité aux nageurs qualifiés selon les normes FRBN ; le stage est obligatoire pour nager les championnats de Belgique. Un stage à Seraing est prévu en principe à la même période, s’il réunit assez de nageurs."
     }
   ],
   "notices": [
     {
       "title": "Entraînements des fêtes au Blanc Gravier",
-      "text": "La piscine olympique de Seraing est fermée : les entraînements ont lieu à la piscine du Blanc Gravier (Sart-Tilman). Reprise à Seraing le lundi 4\u00a0janvier 2027, aux jours et heures habituels de chaque groupe.",
+      "kind": "horaires",
+      "date": "2026-12-09",
       "from": "2026-12-09",
       "until": "2027-01-04",
+      "text": "La piscine olympique de Seraing est fermée : les entraînements ont lieu à la piscine du Blanc Gravier (Sart-Tilman). Reprise à Seraing le lundi 4\u00a0janvier 2027, aux jours et heures habituels de chaque groupe.",
       "sessions": [
         {
           "date": "2026-12-21",
@@ -194,13 +215,39 @@
       ]
     },
     {
+      "title": "Calendrier de janvier à juin 2027",
+      "kind": "competition",
+      "date": "2026-12-17",
+      "from": "2026-12-17",
+      "until": "2027-01-31",
+      "text": "Les 9 compétitions de la deuxième partie de la saison, consacrée au 50\u00a0m, sont dans l’onglet Compétitions. C’est un calendrier de base, à confirmer selon les invitations ; celui du groupe C suivra.",
+      "to": "/meets",
+      "toLabel": "Voir les compétitions"
+    },
+    {
+      "title": "Absence à une compétition",
+      "kind": "regle",
+      "date": "2026-11-25",
+      "text": "L’absence à une compétition, pour maladie ou raison impérieuse, se signale par courriel au secrétariat du club au plus tard 48\u00a0heures avant son début ; chaque convocation donne l’heure limite. Passé ce délai, les frais d’inscription et l’amende pour forfait sont à charge du nageur."
+    },
+    {
       "title": "Équipement en compétition",
+      "kind": "equipement",
+      "date": "2026-09-16",
       "text": "Maillot Arena obligatoire en compétition (sponsor du club). Short, tee-shirt et bonnet du club obligatoires en compétition et sur le podium. La convocation de chaque compétition arrive par e-mail du club.",
       "url": "https://www.nelaur.com/esn",
       "urlLabel": "Boutique du club (Nelaur)"
     },
     {
+      "title": "Devenir officiel",
+      "kind": "regle",
+      "date": "2026-11-25",
+      "text": "À chaque compétition, le club doit fournir des officiels selon son nombre de nageurs inscrits (règlement FFBN) : sans eux, des nageurs ne peuvent pas être engagés. Les parents qui veulent devenir officiels le signalent au secrétariat du club, qui leur envoie les documents."
+    },
+    {
       "title": "Encadrement 2026-2027",
+      "kind": "encadrement",
+      "date": "2026-08-06",
       "text": "Groupe A : Guillaume, entraîneur principal, avec Martin et Katya. Groupe B : Emilie. Groupe C : Sinclair. Directeur technique de la section compétition : Martin."
     }
   ]

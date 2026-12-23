@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { currentNotices, eventAsMeet, groupsLabel, groupsShort, isClubCompetitionDay, parseClubCalendar, publishedMeet, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
+import { absenceOpen, clubReminders, currentNotices, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, parseClubCalendar, publishedMeet, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -85,7 +85,9 @@ describe('calendrier du club', () => {
     const n = currentNotices(cal, '2026-12-23');
     expect(n[0].title).toMatch(/fêtes/);
     expect(n[0].sessions!.map((x) => x.date)).toEqual(['2026-12-23', '2026-12-28', '2026-12-29', '2026-12-30']);
-    expect(n.slice(1).every((x) => !x.until)).toBe(true);
+    // Infos datées d'abord (fêtes, calendrier publié), puis celles de toute la saison
+    expect(n.filter((x) => x.until).map((x) => x.title)).toEqual(['Entraînements des fêtes au Blanc Gravier', 'Calendrier de janvier à juin 2027']);
+    expect(n.findIndex((x) => !x.until)).toBe(2);
     // Après la reprise du 4 janvier, l'avis des fêtes disparaît
     expect(currentNotices(cal, '2027-01-05').some((x) => /fêtes/.test(x.title))).toBe(false);
     // Stage de Vittel affiché jusqu'à son dernier jour
@@ -103,6 +105,69 @@ describe('calendrier du club', () => {
     expect(c.notices).toEqual([{ title: 'Info', text: 'Texte', sessions: [{ date: '2027-01-02', groups: ['A'] }] }]);
     // Calendrier sans infos ni stages (ancien fichier) : rien à afficher
     expect(currentNotices(parseClubCalendar({ events: [] }), '2027-01-01')).toEqual([]);
+  });
+
+  it('infos pratiques du Janus et du Grand Prix (invitations officielles du club)', () => {
+    const janus = cal.events.find((e) => e.start === '2027-01-23')!;
+    expect(janus.venue).toMatch(/Piscine olympique de Seraing/);
+    expect(janus.course).toBe('LCM');
+    expect(janus.practical!.join(' ')).toMatch(/6\u00a0h\u00a030/);
+    expect(janus.infoUrl).toMatch(/^https:\/\//);
+    // Champs mal formés écartés sans refuser la compétition
+    const c = parseClubCalendar({ events: [{ start: '2027-01-23', city: 'X', name: 'Y', groups: [], practical: 'texte', absenceBy: '2027-02-30', infoUrl: 'http://x', venue: 3 }] })!;
+    expect(c.events[0]).toEqual({ start: '2027-01-23', city: 'X', name: 'Y', groups: [] });
+  });
+
+  it('absence à signaler : jusqu’à l’heure limite de la convocation', () => {
+    const ev = { start: '2026-12-12', city: 'Waremme', name: 'Dernière Chance', groups: [], absenceBy: '2026-12-09T08:00' };
+    expect(absenceOpen(ev, { date: '2026-12-09', time: '07:59' })).toBe(true);
+    expect(absenceOpen(ev, { date: '2026-12-09', time: '08:00' })).toBe(false);
+    expect(absenceOpen({ ...ev, absenceBy: '2026-12-09' }, { date: '2026-12-09', time: '23:00' })).toBe(true);
+    expect(absenceOpen({ ...ev, absenceBy: undefined }, { date: '2026-12-01', time: '08:00' })).toBe(false);
+  });
+
+  it('« Nouveau » pendant 14 jours', () => {
+    expect(isNewInfo('2026-12-17', '2026-12-23')).toBe(true);
+    expect(isNewInfo('2026-12-17', '2026-12-31')).toBe(false);
+    expect(isNewInfo('2026-12-24', '2026-12-23')).toBe(false);
+    expect(isNewInfo(undefined, '2026-12-23')).toBe(false);
+  });
+
+  it('rappels du club pour un nageur : séance de son groupe, absence, infos pratiques, nouveautés', () => {
+    const c = parseClubCalendar({
+      groupNames: {},
+      events: [{ start: '2027-01-23', end: '2027-01-24', city: 'Seraing', name: 'Janus', groups: ['A', 'B'], venue: 'Piscine', practical: ['Échauffement 6 h 30'], absenceBy: '2027-01-20T08:00' }],
+      stages: [{ start: '2027-04-25', city: 'Vittel', name: 'Stage', groups: [], date: '2027-01-10' }],
+      notices: [
+        { title: 'Fêtes', text: 'Piscine fermée.', from: '2027-01-01', until: '2027-01-31', date: '2027-01-14', sessions: [{ date: '2027-01-16', time: '18 h', groups: ['A'] }, { date: '2027-01-18', groups: ['A'] }, { date: '2027-01-17', groups: ['C'] }] },
+        { title: 'Règle', text: 'x', date: '2027-01-10', groups: ['C'] },
+      ],
+    })!;
+    const now = { date: '2027-01-15', time: '10:00' };
+    const kinds = (sw: object) => clubReminders(c, sw, now).map((r) => r.kind);
+    // Groupe A : séance (et une autre cette semaine), absence, infos pratiques, stage nouveau ; la règle du groupe C non
+    const a = clubReminders(c, { member: true, group: 'A' }, now);
+    expect(a.map((r) => r.kind)).toEqual(['session', 'absence', 'practical', 'new']);
+    expect(a[0]).toMatchObject({ kind: 'session', more: 1 });
+    // Groupe C : pas de compétition, sa séance du 17, la règle de son groupe et le stage
+    expect(kinds({ member: true, group: 'C' })).toEqual(['session', 'new', 'new']);
+    // Groupe inconnu : rien de deviné pour les séances (l'info des fêtes, pour tous, reste une nouveauté)
+    expect(kinds({ member: true })).toEqual(['absence', 'practical', 'new', 'new']);
+    // Pas membre, ancien membre : rien
+    expect(kinds({ member: false, group: 'A' })).toEqual([]);
+    expect(kinds({ member: true, former: true, group: 'A' })).toEqual([]);
+    // Délai d'absence dépassé : plus de rappel
+    expect(clubReminders(c, { member: true, group: 'B' }, { date: '2027-01-21', time: '09:00' }).map((r) => r.kind)).toEqual(['practical', 'new', 'new']);
+  });
+
+  it('notifications : seulement les infos et stages datés d’il y a 3 jours au plus', () => {
+    expect(freshClubNews(cal, '2026-12-23')).toEqual([]);
+    const news = freshClubNews(cal, '2026-12-18');
+    expect(news.map((n) => n.title)).toEqual(['Calendrier de janvier à juin 2027']);
+    expect(news[0]).toMatchObject({ key: 'club|2026-12-17|Calendrier de janvier à juin 2027', groups: [] });
+    const c = parseClubCalendar({ events: [], notices: [{ title: 'Séances', text: 'Piscine fermée. Détail.', date: '2027-01-02', groups: ['B'], sessions: [{ date: '2027-01-03', groups: ['B'] }] }] });
+    expect(freshClubNews(c, '2027-01-03')).toEqual([{ key: 'club|2027-01-02|Séances', title: 'Séances', body: 'Piscine fermée.', groups: ['B'] }]);
+    expect(freshClubNews(c, '2027-01-06')).toEqual([]);
   });
 });
 

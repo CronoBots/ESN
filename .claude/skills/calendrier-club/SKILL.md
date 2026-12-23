@@ -33,7 +33,11 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
       "course": "SCM (25 m) ou LCM (50 m), seulement s'il est indiqué",
       "groups": ["A", "B"],
       "note": "Conditions : temps limites, sélection, limite de séries…",
-      "live": "https://resultats.glprod.be/CB-bastogne26/ (facultatif : livetiming hors live.swimrankings.net)"
+      "live": "https://resultats.glprod.be/CB-bastogne26/ (facultatif : livetiming hors live.swimrankings.net)",
+      "venue": "Piscine, adresse (facultatif : itinéraire)",
+      "practical": ["Horaires des échauffements et des sessions", "Catégories, finales…"],
+      "absenceBy": "2026-12-09T08:00 (facultatif : heure limite de la convocation pour signaler une absence)",
+      "infoUrl": "https://… (facultatif : invitation officielle de l'organisateur)"
     }
   ]
 }
@@ -46,6 +50,10 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
 - Pas de filtre par âge : toutes les compétitions du club s'affichent pour tout le monde (décision de l'utilisateur). Une condition d'âge (« 11-16 ans ») s'écrit dans le nom ou dans `note`.
 - `live` (facultatif) : adresse du livetiming quand l'organisateur ne publie pas sur live.swimrankings.net (championnats de la fédération et district LNL : resultats.glprod.be ; lien « Livetiming » de la page de l'événement sur belswim.be). Le déploiement en copie la page et les feuilles PDF dans le site toutes les 5 minutes, de 2 jours avant à 14 jours après la compétition (scripts/mirror-live.mjs) ; l'application les lit comme live.swimrankings.net. Une page Splash Meet Manager (liens `StartList_N.pdf`, `ResultList_N.pdf`) est nécessaire. Sans `live`, le robot cherche tout seul le lien « Résultats live » que le district LNL publie peu avant sur la page de la compétition (lnl.glprod.be/publication/<n>/, rattachée par les dates et un mot du nom ou de la ville) : de 7 jours avant au dernier jour, au plus toutes les 30 minutes, jusqu'à ce qu'il soit trouvé ; le lien trouvé est gardé dans le cache du robot (pas de commit). Un `live` écrit à la main passe avant (lien publié ailleurs, ou mauvais rattachement) ; le lien `…/index.html` du district peut être recopié tel quel.
 - Deuxième partie de saison : ajoute les compétitions à la suite, mets à jour `version`, `until` et `note`.
+- Infos pratiques (facultatives, tirées de l'invitation de l'organisateur ou de la convocation du club ; procédure
+  `infos-club`) : `venue` (piscine et adresse, lien Itinéraire), `practical` (lignes courtes : horaires, catégories,
+  règles du public, paiement), `absenceBy` (délai d'absence de la convocation, rappel dans Mon espace jusqu'à cette
+  heure), `infoUrl` (https). Elles s'affichent dans la fiche de la compétition, puis sur sa page une fois publiée.
 
 ## Stages et infos du club (onglet Club, « Infos du club »)
 
@@ -61,14 +69,22 @@ Le même fichier porte aussi, facultatifs, les stages et les infos pratiques que
   {
     "title": "Entraînements des fêtes au Blanc Gravier",
     "text": "Phrase courte : quoi, où, reprise.",
+    "kind": "horaires | competition | stage | equipement | encadrement | regle | info",
+    "date": "2026-12-09 (jour où le club l'a envoyée : « Nouveau » 14 jours, notification si 3 jours au plus)",
+    "groups": ["A"],
     "from": "2026-12-09",
     "until": "2027-01-04",
     "sessions": [{ "date": "2026-12-21", "time": "18\u00a0h – 20\u00a0h", "groups": ["A", "C"] }],
     "url": "https://… (facultatif, https seulement)",
-    "urlLabel": "Texte du lien"
+    "urlLabel": "Texte du lien",
+    "to": "/meets (facultatif : écran de l'application)",
+    "toLabel": "Voir les compétitions"
   }
 ]
 ```
+
+`infosUpdated` (racine du fichier) : jour de la dernière mise à jour des infos, affiché sous « Infos du club ». La procédure
+complète (courriels du club → fichier → notifications) est dans le skill `infos-club`.
 
 - Un stage n'est pas une compétition : il ne va jamais dans `events` (sinon l'application attendrait un programme et des
   résultats).

@@ -19,11 +19,11 @@ import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips'
 import { firstGroups, useProgressive } from '../components/progressive';
 import { findResultsNow, useSyncStatus } from './autoResults';
 import { capitalize, deName } from '../lib/text';
-import { ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
+import { ClubEventPractical, ClubEventRow, GroupsBadge, useClubCalendar } from '../components/ClubCalendar';
 import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
 import { ClubMeetRecap, ClubMeetSwimmers, FollowedMeetResults } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
-import { clubEventFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
+import { clubEventFor, clubEventOf, hasPractical, mapsUrl, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
 import { entryTargets } from '../lib/entryTargets';
 import { memoLast } from '../lib/memo';
 import { disqualificationReason } from '../lib/swimNotes';
@@ -419,6 +419,9 @@ export function MeetDetail({ id }: { id: string }) {
   const qualifying = useQualifying();
   // Grosse compétition (des dizaines de nageurs) : le haut de la page tout de suite, les autres nageurs juste après
   const full = useProgressive(id);
+  // Infos pratiques transmises par le club (piscine, horaires, absence à signaler) pour cette compétition
+  const cal = useClubCalendar();
+  const clubEv = meet ? clubEventOf(cal, meet) : undefined;
 
   if (!meet) {
     return (
@@ -657,6 +660,13 @@ export function MeetDetail({ id }: { id: string }) {
           )}
         </div>
 
+        {/* Avant la compétition : infos pratiques du club (piscine, horaires, absence à signaler) */}
+        {hasPractical(clubEv) && meet.startDate > today && (
+          <Section title="Infos pratiques" id="meet-practical">
+            <ClubEventPractical ev={clubEv} />
+          </Section>
+        )}
+
         {/* L'ESN à cette compétition (dès les premiers résultats) : chiffres, records, limites, podiums et finales */}
         <FollowedMeetResults meet={meet} onJump={(swimmerId) => jumpTo(`meet-sw-${swimmerId}`)} />
         <ClubMeetRecap meet={meet} onJump={(id) => jumpTo(`meet-sw-${id}`)} />
@@ -765,14 +775,14 @@ export function MeetDetail({ id }: { id: string }) {
             <Row title="Bassin" value={courseLabel(meet.course)} />
             {meet.city && <Row title="Localité" value={[meet.city, meet.nation].filter(Boolean).join('\u00a0· ')} />}
             {meet.organizer && <Row title="Organisateur" value={meet.organizer} />}
-            {meet.city && (
-              <Row
-                title="Itinéraire"
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`piscine ${meet.city}`)}`}
-                external
-              />
-            )}
+            {(clubEv?.venue || meet.city) && <Row title="Itinéraire" sub={clubEv?.venue} href={mapsUrl(clubEv?.venue ?? `piscine ${meet.city}`)} external />}
           </div>
+          {/* Pendant et après la compétition : les infos pratiques du club restent ici */}
+          {hasPractical(clubEv) && meet.startDate <= today && (
+            <div style={{ marginTop: 10 }}>
+              <ClubEventPractical ev={clubEv} />
+            </div>
+          )}
           {meet.notes && (
             <div className="card pad" style={{ marginTop: 10, whiteSpace: 'pre-wrap', fontSize: 15 }}>
               {meet.notes}

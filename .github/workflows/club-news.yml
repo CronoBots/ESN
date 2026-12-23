@@ -1,0 +1,34 @@
+name: Infos du club
+
+# À chaque publication du calendrier du club (infos, stages) : notification des nouveautés aux téléphones
+# abonnés au type « Infos du club », une fois le site déployé (scripts/notify-club.ts). Chaque info n'est
+# envoyée qu'une fois ; une info de plus de 3 jours n'est jamais envoyée.
+on:
+  push:
+    branches: [main]
+    paths: ['public/data/club-calendar.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: club-news
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx rolldown -c scripts/notify-club.rolldown.config.mjs
+      - run: node .notify-build/notify-club.mjs
+        env:
+          ESN_PUSH_TOKEN: ${{ secrets.ESN_PUSH_TOKEN }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

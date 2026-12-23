@@ -601,6 +601,10 @@ function NotificationsSection() {
           <span className="label grow">Programme, rappels et finales</span>
           <Toggle on={prefs.entries} onChange={(v) => updatePrefs({ ...prefs, entries: v })} label="Notifier le programme publié, le rappel avant chaque course et les qualifications en finale" />
         </div>
+        <div className={`field${pending}`}>
+          <span className="label grow">Infos du club</span>
+          <Toggle on={prefs.club} onChange={(v) => updatePrefs({ ...prefs, club: v })} label="Notifier les infos du club : horaires exceptionnels, stages, annonces" />
+        </div>
       </div>
       <div className={`section-foot${problem || blocked ? ' push-warn' : ''}`}>
         {busy && state !== 'on'
@@ -612,7 +616,7 @@ function NotificationsSection() {
                 ? 'Suivez d’abord un ou plusieurs nageurs pour recevoir leurs résultats.'
                 : !notified.length
                   ? 'Aucun nageur choisi : activez au moins un nageur ci-dessus pour recevoir ses notifications.'
-                  : `Pour ${names} : chaque résultat officiel (temps, place, écart à son record, course suivante) ou seulement les records perso, le programme dès sa publication (épreuves, heures, séries et couloirs, qualification en finale) et un rappel une vingtaine de minutes avant chaque course, avec l’avancement de la compétition (heures estimées). Seuls l’adresse de notification de ce téléphone et un code par nageur suivi sont enregistrés, ni nom ni e-mail ; en cas d’échec de l’activation, l’erreur (sans nom) est envoyée au club pour la corriger.`))}
+                  : `Pour ${names} : chaque résultat officiel (temps, place, écart à son record, course suivante) ou seulement les records perso, le programme dès sa publication (épreuves, heures, séries et couloirs, qualification en finale) et un rappel une vingtaine de minutes avant chaque course, avec l’avancement de la compétition (heures estimées). Infos du club : horaires exceptionnels, stages et annonces, celles d’un groupe seulement s’il est celui de l’un de vos nageurs. Seuls l’adresse de notification de ce téléphone et un code par nageur suivi sont enregistrés, ni nom ni e-mail ; en cas d’échec de l’activation, l’erreur (sans nom) est envoyée au club pour la corriger.`))}
         {problem?.detail && <span className="push-detail">Détail : {problem.detail}</span>}
       </div>
     </Section>

@@ -18,6 +18,14 @@ export interface ClubEvent {
   groups: string[];
   /** Conditions : temps limites, sélection… */
   note?: string;
+  /** Piscine : nom et adresse (invitation de l'organisateur, courriel du club). */
+  venue?: string;
+  /** Infos pratiques, sans nom de nageur : échauffements, début des sessions, catégories, accès… */
+  practical?: string[];
+  /** Heure limite pour signaler une absence au club (convocation) : « 2026-12-09T08:00 » ou « 2026-12-09 ». */
+  absenceBy?: string;
+  /** Invitation officielle de l'organisateur (programme, règlement), en https. */
+  infoUrl?: string;
 }
 
 /** Séance d'entraînement exceptionnelle (vacances, piscine fermée) : jour, heure, groupes. */
@@ -32,15 +40,27 @@ export interface ClubSession {
  * Info du club pour les parents (courriels du club) : horaires exceptionnels, équipement, encadrement…
  * Affichée dans l'onglet Club de `from` à `until` (sans dates : toute la saison).
  */
+/** Nature d'une info du club : choisit son icône. */
+export type NoticeKind = 'horaires' | 'competition' | 'stage' | 'equipement' | 'encadrement' | 'regle' | 'info';
+export const NOTICE_KINDS: NoticeKind[] = ['horaires', 'competition', 'stage', 'equipement', 'encadrement', 'regle', 'info'];
+
 export interface ClubNotice {
   title: string;
   text: string;
+  kind?: NoticeKind;
+  /** Date de l'info (courriel du club) : « Nouveau » pendant 14 jours, notification à la publication. */
+  date?: string;
+  /** Groupes concernés (vide : tout le monde). */
+  groups?: string[];
   from?: string;
   until?: string;
   sessions?: ClubSession[];
   url?: string;
   /** Texte du lien (« Boutique du club »). */
   urlLabel?: string;
+  /** Page de l'application à ouvrir (« /meets »). */
+  to?: string;
+  toLabel?: string;
 }
 
 /** Stage du club (pas une compétition : ni programme ni résultats attendus). */
@@ -51,6 +71,8 @@ export interface ClubStage {
   name: string;
   groups: string[];
   note?: string;
+  /** Date de l'info (courriel du club) : « Nouveau » pendant 14 jours, notification à la publication. */
+  date?: string;
 }
 
 export interface ClubCalendar {
@@ -68,6 +90,8 @@ export interface ClubCalendar {
   stages?: ClubStage[];
   /** Infos pratiques du club (facultatif). */
   notices?: ClubNotice[];
+  /** Dernière lecture des courriels du club (AAAA-MM-JJ). */
+  infosUpdated?: string;
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,9 +115,15 @@ function parseNotice(n: unknown): ClubNotice | null {
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     : undefined;
   const url = typeof r.url === 'string' && /^https:\/\//.test(r.url) ? r.url : undefined;
+  const to = typeof r.to === 'string' && /^\/[a-z]/.test(r.to) ? r.to : undefined;
+  const groups = isGroups(r.groups) && r.groups.length ? r.groups : undefined;
   return {
     title: r.title,
     text: r.text,
+    ...(r.kind && NOTICE_KINDS.includes(r.kind) ? { kind: r.kind } : {}),
+    ...(isDate(r.date) ? { date: r.date } : {}),
+    ...(groups ? { groups } : {}),
+    ...(to ? { to, ...(isText(r.toLabel) ? { toLabel: r.toLabel } : {}) } : {}),
     ...(r.from ? { from: r.from } : {}),
     ...(r.until ? { until: r.until } : {}),
     ...(sessions?.length ? { sessions } : {}),
@@ -101,14 +131,36 @@ function parseNotice(n: unknown): ClubNotice | null {
   };
 }
 
+/** « 2026-12-09T08:00 » ou « 2026-12-09 » (date qui existe, heure valide). */
+export function isDeadline(s: unknown): s is string {
+  if (typeof s !== 'string') return false;
+  const m = /^(\d{4}-\d{2}-\d{2})(?:T([01]\d|2[0-3]):[0-5]\d)?$/.exec(s);
+  return !!m && isDate(m[1]);
+}
+
+/** Champs facultatifs d'une compétition : gardés seulement s'ils sont bien formés. */
+function cleanEvent(e: ClubEvent): ClubEvent {
+  const { venue, practical, absenceBy, infoUrl, ...rest } = e;
+  const lines = Array.isArray(practical) ? practical.filter(isText) : [];
+  return {
+    ...rest,
+    ...(isText(venue) ? { venue } : {}),
+    ...(lines.length ? { practical: lines } : {}),
+    ...(isDeadline(absenceBy) ? { absenceBy } : {}),
+    ...(typeof infoUrl === 'string' && /^https:\/\//.test(infoUrl) ? { infoUrl } : {}),
+  };
+}
+
 /** Lecture du fichier publié ; une entrée invalide est écartée (jamais d'erreur affichée). */
 export function parseClubCalendar(raw: unknown): ClubCalendar | null {
   const r = raw as Partial<ClubCalendar> | null;
   if (!r || !Array.isArray(r.events)) return null;
-  const events = r.events.filter(
-    (e): e is ClubEvent =>
-      !!e && isDate(e.start) && (e.end == null || (isDate(e.end) && e.end >= e.start)) && typeof e.name === 'string' && typeof e.city === 'string' && Array.isArray(e.groups),
-  );
+  const events = r.events
+    .filter(
+      (e): e is ClubEvent =>
+        !!e && isDate(e.start) && (e.end == null || (isDate(e.end) && e.end >= e.start)) && typeof e.name === 'string' && typeof e.city === 'string' && Array.isArray(e.groups),
+    )
+    .map(cleanEvent);
   return {
     title: String(r.title ?? 'Calendrier du club'),
     season: String(r.season ?? ''),
@@ -124,7 +176,98 @@ export function parseClubCalendar(raw: unknown): ClubCalendar | null {
       .filter((e): e is ClubStage => !!e && isDate(e.start) && (e.end == null || (isDate(e.end) && e.end >= e.start)) && isText(e.name) && typeof e.city === 'string' && isGroups(e.groups))
       .sort((a, b) => (a.start < b.start ? -1 : 1)),
     notices: (Array.isArray(r.notices) ? r.notices : []).map(parseNotice).filter((n): n is ClubNotice => !!n),
+    ...(isDate(r.infosUpdated) ? { infosUpdated: r.infosUpdated } : {}),
   };
+}
+
+/** Jours pendant lesquels une info du club est marquée « Nouveau ». */
+export const NEW_DAYS = 14;
+/** Info du club reçue il y a moins de 14 jours. */
+export const isNewInfo = (date: string | undefined, today: string) => !!date && date <= today && daysBetween(date, today) < NEW_DAYS;
+
+/** Concerne ce groupe (sans groupe indiqué : tout le monde). */
+const forGroup = (groups: string[] | undefined, group: string | undefined) => !groups?.length || (!!group && groups.includes(group));
+
+/** Recherche Google Maps (itinéraire) d'une piscine. */
+export const mapsUrl = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+
+/** Entrée du calendrier du club qui correspond à une compétition publiée (infos pratiques). */
+export function clubEventOf(cal: ClubCalendar | null, meet: Meet): ClubEvent | undefined {
+  return cal?.events.find((e) => publishedMeet(e, [meet]));
+}
+
+/** Une compétition a des infos pratiques à montrer. */
+export const hasPractical = (ev: ClubEvent | undefined): ev is ClubEvent => !!ev && !!(ev.venue || ev.practical?.length || ev.absenceBy || ev.infoUrl);
+
+/** Délai d'absence pas encore dépassé (une date seule vaut jusqu'à la fin du jour). */
+export function absenceOpen(ev: ClubEvent, now: { date: string; time: string }): boolean {
+  if (!ev.absenceBy) return false;
+  const [d, t] = ev.absenceBy.split('T');
+  return d > now.date || (d === now.date && (!t || t > now.time));
+}
+
+/** Ce que le club rappelle à la famille d'un nageur, du plus urgent au moins urgent. */
+export type ClubReminder =
+  | { kind: 'session'; notice: ClubNotice; session: ClubSession; more: number }
+  | { kind: 'absence'; event: ClubEvent }
+  | { kind: 'practical'; event: ClubEvent }
+  | { kind: 'new'; notice?: ClubNotice; stage?: ClubStage };
+
+/**
+ * Rappels du club pour un nageur (membre actuel) : prochaine séance exceptionnelle de son groupe (7 jours),
+ * absence à signaler avant la prochaine compétition de son groupe, infos pratiques de celle-ci (10 jours),
+ * infos et stages nouveaux qui le concernent. Au plus 4.
+ */
+export function clubReminders(
+  cal: ClubCalendar | null,
+  sw: { member?: boolean; former?: boolean; group?: string },
+  now: { date: string; time: string },
+): ClubReminder[] {
+  if (!cal || !sw.member || sw.former) return [];
+  const today = now.date;
+  const out: ClubReminder[] = [];
+  const notices = currentNotices(cal, today);
+  // Séances exceptionnelles de son groupe (groupe inconnu : on ne devine pas)
+  let sessionNotice: ClubNotice | undefined;
+  if (sw.group) {
+    for (const n of notices) {
+      const mine = (n.sessions ?? []).filter((x) => x.groups.includes(sw.group!) && daysBetween(today, x.date) < 7);
+      if (mine.length) {
+        out.push({ kind: 'session', notice: n, session: mine[0], more: mine.length - 1 });
+        sessionNotice = n;
+        break;
+      }
+    }
+  }
+  // Prochaine compétition de son groupe, dans les 3 semaines
+  const next = cal.events.find((e) => (e.end ?? e.start) >= today && clubEventFor(e, sw) && daysBetween(today, e.start) <= 21);
+  if (next && absenceOpen(next, now)) out.push({ kind: 'absence', event: next });
+  if (next && daysBetween(today, next.start) <= 10 && (next.venue || next.practical?.length)) out.push({ kind: 'practical', event: next });
+  // Nouveautés qui le concernent
+  for (const n of notices) if (n !== sessionNotice && isNewInfo(n.date, today) && forGroup(n.groups, sw.group)) out.push({ kind: 'new', notice: n });
+  for (const st of upcomingStages(cal, today)) if (isNewInfo(st.date, today) && forGroup(st.groups, sw.group)) out.push({ kind: 'new', stage: st });
+  return out.slice(0, 4);
+}
+
+/**
+ * Infos et stages à annoncer par notification : datés d'il y a 3 jours au plus (une info plus ancienne,
+ * déjà connue, n'est jamais envoyée). La clé sert à ne l'envoyer qu'une fois.
+ */
+export function freshClubNews(cal: ClubCalendar | null, today: string): { key: string; title: string; body: string; groups: string[] }[] {
+  if (!cal) return [];
+  const recent = (d?: string) => !!d && d <= today && daysBetween(d, today) <= 3;
+  const notices = (cal.notices ?? [])
+    .filter((n) => recent(n.date) && (n.until ?? '9999-12-31') >= today)
+    .map((n) => {
+      const next = n.sessions?.find((x) => x.date >= today);
+      // Avec des séances à venir : la première phrase seulement (le détail est dans l'application)
+      const body = next ? (/^.*?\.(?=\s|$)/.exec(n.text)?.[0] ?? n.text) : n.text;
+      return { key: `club|${n.date}|${n.title}`, title: n.title, body, groups: n.groups ?? [] };
+    });
+  const stages = (cal.stages ?? [])
+    .filter((st) => recent(st.date) && (st.end ?? st.start) >= today)
+    .map((st) => ({ key: `club|${st.date}|${st.name}`, title: st.name, body: [st.city, st.note].filter(Boolean).join(' · '), groups: st.groups }));
+  return [...notices, ...stages];
 }
 
 /**

@@ -4682,6 +4682,145 @@ button.meet-nav-btn:active {
   gap: 12px;
 }
 
+/* Info du club : icône selon sa nature (horaires, compétitions, règles…) */
+.club-news-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.club-news-head .tl-badges {
+  margin-top: 5px;
+}
+
+.club-news-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.club-news-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.club-news-icon.small {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.club-news-icon.small svg {
+  width: 16px;
+  height: 16px;
+}
+
+.club-news-icon.kind-horaires {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.club-news-icon.kind-regle {
+  background: rgba(255, 159, 10, 0.16);
+  color: var(--warning);
+}
+
+.club-news-icon.kind-equipement,
+.club-news-icon.kind-encadrement {
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.badge.new-badge {
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* « Bon à savoir » : infos de toute la saison, une ligne repliable chacune */
+.club-faq {
+  padding: 4px 16px;
+}
+
+.club-faq-title {
+  padding: 10px 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.club-faq-item + .club-faq-item {
+  border-top: 0.5px solid var(--separator);
+}
+
+.club-faq-item summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.club-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.club-faq-chev {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-3);
+  transition: transform 0.2s var(--ease);
+}
+
+.club-faq-item[open] .club-faq-chev {
+  transform: rotate(180deg);
+}
+
+.club-faq-body {
+  padding: 0 0 12px 38px;
+}
+
+.club-faq-body .club-news-text {
+  margin-top: 0;
+}
+
+/* Infos pratiques d'une compétition (piscine, absence à signaler, horaires) */
+.club-practical {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.club-practical-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px 12px 32px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.club-event .club-practical-lines {
+  background: var(--card-2);
+  box-shadow: none;
+}
+
 .club-news-stage .tl-badges {
   margin-top: 6px;
 }
@@ -4746,6 +4885,12 @@ button.meet-nav-btn:active {
   gap: 6px;
   min-height: 44px;
   margin-top: 4px;
+  margin-right: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
   color: var(--accent);
   font-size: 15px;
   font-weight: 600;

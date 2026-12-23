@@ -1,0 +1,50 @@
+---
+name: infos-club
+description: Met à jour les infos du club ESN dans l'application ESN Compétition (onglet Club « Infos du club », « À ne pas manquer » dans Mon espace, infos pratiques des compétitions, notifications « Infos du club ») à partir des courriels que le club envoie aux parents (transférés dans la boîte Hotmail de l'utilisateur). À utiliser quand l'utilisateur dit « mets à jour les infos du club », transfère ou signale un courriel du club (horaires, piscine fermée, stage, convocation, informations utiles d'une compétition, règle du club), ou quand une tâche planifiée le demande.
+---
+
+# Infos du club : des courriels du club à l'application
+
+Le club écrit aux parents par courriel (secrétariat, entraîneurs) ; un parent du club les transfère vers la boîte Hotmail
+de l'utilisateur. Cette procédure en tire ce qui sert aux familles et l'écrit dans `public/data/club-calendar.json`
+(format : skill `calendrier-club`). Chaque publication sur `main` envoie les nouveautés en notification
+(`.github/workflows/club-news.yml`, `scripts/notify-club.ts`).
+
+## Règles
+
+- Le fichier est **public** (dépôt public, site) : jamais de nom de nageur ni d'adulte autre que le prénom d'un
+  entraîneur, jamais de téléphone, d'adresse e-mail, de montant (cotisations, prix des stages, amendes chiffrées),
+  d'IBAN ni de lien privé (formulaire d'inscription nominatif, document partagé). En cas de doute : on n'écrit pas.
+- Recopie fidèlement : n'invente ni date, ni heure, ni groupe. Une info ambiguë : demande à l'utilisateur.
+- Phrases courtes, en français, vouvoiement neutre ; espace insécable entre nombre et unité (`18\u00a0h`, `50\u00a0m`).
+- Respecte robots.txt de chaque site ; www.swimrankings.net n'est jamais ouvert (CLAUDE.md).
+
+## Étapes
+
+1. **Courriels** (connecteur Microsoft 365, boîte de l'utilisateur) : `outlook_email_search` des messages du club reçus
+   depuis `infosUpdated` (transferts du parent relais, expéditeurs du club, objets « ESN », « convocation »,
+   « entraînement », « stage », « compétition »). Lis chaque message et ses pièces jointes (`read_resource`).
+2. **Trie** :
+   | Courriel | Où dans l'application |
+   |---|---|
+   | Calendrier des compétitions (PDF) | skill `calendrier-club` (`events`) |
+   | Fichier d'inscriptions « inscription_ESN_pour_… » | skill `inscriptions-club` |
+   | Convocation à une compétition | `absenceBy` de la compétition (heure limite), lignes utiles dans `practical` |
+   | « Informations utiles » de l'organisateur, invitation | `venue`, `practical` (horaires, accès, paiement, public), `infoUrl` |
+   | Horaires changés, piscine fermée, séances des vacances | `notices` : `kind: "horaires"`, `from`/`until`, `sessions` par groupe |
+   | Stage (lieu, dates, conditions) | `stages` (avec `date`), jamais dans `events` |
+   | Règle du club (absence, officiels, certificat médical) | `notices` : `kind: "regle"`, sans dates |
+   | Équipement, boutique, encadrement de la saison | `notices` : `equipement`, `encadrement` (remplace l'ancienne) |
+   | Résultats, photos, félicitations, courriels personnels, paiements | rien |
+3. **Écris** le fichier : pour chaque info, `date` = jour d'envoi par le club (« Nouveau » 14 jours, notification
+   seulement si elle date de 3 jours au plus), `groups` si elle ne concerne que certains groupes (la notification ne
+   va alors qu'aux familles de ces groupes), `to`/`toLabel` vers l'écran utile (`/meets`, `/esn`, `/records`).
+   Retire les infos devenues fausses ; mets `infosUpdated` au jour de la mise à jour.
+4. **Contrôle** : `npx vitest run tests/clubCalendar.test.ts`, `npx vitest run`, `npm run build` ; essai des
+   notifications sans envoi : `npx rolldown -c scripts/notify-club.rolldown.config.mjs && NOTIFY_DRY=1 node .notify-build/notify-club.mjs`
+   (affiche ce qui partira et à quels groupes). Coup d'œil à l'onglet Club et à la fiche de la compétition concernée.
+5. **Publie** : vérifie l'absence de nom et de coordonnées dans le diff, commit « Infos du club (courriels du JJ/MM/AAAA) »,
+   `git pull`, push sur `main`. Le workflow « Infos du club » attend le déploiement puis envoie les nouveautés (une fois
+   chacune) aux téléphones abonnés au type « Infos du club » (Réglages, actif par défaut).
+6. **Compte rendu** à l'utilisateur, en français : ce qui a été ajouté, ce qui a été écarté (et pourquoi), ce qui manque
+   (par exemple les horaires d'entraînement habituels de chaque groupe, jamais envoyés par courriel jusqu'ici).

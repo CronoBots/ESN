@@ -1,12 +1,37 @@
 import { useMemo } from 'react';
-import { currentNotices, upcomingStages, type ClubCalendar, type ClubNotice, type ClubSession, type ClubStage } from '../lib/clubCalendar';
-import { formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
+import {
+  clubReminders,
+  currentNotices,
+  isNewInfo,
+  upcomingStages,
+  type ClubCalendar,
+  type ClubNotice,
+  type ClubReminder,
+  type ClubSession,
+  type ClubStage,
+  type NoticeKind,
+} from '../lib/clubCalendar';
+import { formatDate, formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
 import { capitalize } from '../lib/text';
+import { navigate } from '../router';
 import { useData } from '../store/store';
-import { GroupsBadge, useClubCalendar } from './ClubCalendar';
+import type { Swimmer } from '../store/types';
+import { GroupsBadge, deadlineLabel, nowClock, openClubEvent, useClubCalendar } from './ClubCalendar';
 import { DateBlock } from './MeetTimeline';
-import { Section } from './ui';
-import { Icon } from './Icon';
+import { Row, Section } from './ui';
+import { Icon, type IconName } from './Icon';
+
+/** Icône de chaque type d'info du club. */
+const KIND_ICON: Record<NoticeKind, IconName> = {
+  horaires: 'pool',
+  competition: 'calendar',
+  stage: 'flag',
+  equipement: 'shield',
+  encadrement: 'users',
+  regle: 'info',
+  info: 'info',
+};
+const iconOf = (n: ClubNotice): IconName => KIND_ICON[n.kind ?? 'info'];
 
 /** Prénoms des nageurs suivis (enfants, favoris) de chaque groupe d'entraînement : leurs séances ressortent. */
 function useMineByGroup(): Map<string, string[]> {
@@ -26,6 +51,10 @@ const dayLabel = (iso: string, today: string) => {
   return capitalize(rel === "aujourd'hui" || rel === 'demain' ? rel : formatLongDay(iso));
 };
 
+function NewBadge() {
+  return <span className="badge new-badge">Nouveau</span>;
+}
+
 function SessionRow({ s, cal, mine, today }: { s: ClubSession; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const names = [...new Set(s.groups.flatMap((g) => mine.get(g) ?? []))];
   return (
@@ -42,10 +71,41 @@ function SessionRow({ s, cal, mine, today }: { s: ClubSession; cal: ClubCalendar
   );
 }
 
+/** Liens d'une info : page du club à l'extérieur, ou page de l'application. */
+function NoticeLinks({ n }: { n: ClubNotice }) {
+  return (
+    <>
+      {n.to && (
+        <button className="club-news-link" onClick={() => navigate(n.to!)}>
+          {n.toLabel ?? 'Ouvrir'} <Icon name="chevronRight" />
+        </button>
+      )}
+      {n.url && (
+        <a className="club-news-link" href={n.url} target="_blank" rel="noopener noreferrer">
+          {n.urlLabel ?? n.url.replace(/^https:\/\//, '')} <Icon name="external" />
+        </a>
+      )}
+    </>
+  );
+}
+
 function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   return (
     <article className="card club-news-card">
-      <h3 className="club-news-title">{n.title}</h3>
+      <div className="club-news-head">
+        <span className={`club-news-icon kind-${n.kind ?? 'info'}`} aria-hidden="true">
+          <Icon name={iconOf(n)} />
+        </span>
+        <div className="grow">
+          <h3 className="club-news-title">{n.title}</h3>
+          {(isNewInfo(n.date, today) || !!n.groups?.length) && (
+            <div className="tl-badges">
+              {isNewInfo(n.date, today) && <NewBadge />}
+              {!!n.groups?.length && <GroupsBadge groups={n.groups} names={cal.groupNames} />}
+            </div>
+          )}
+        </div>
+      </div>
       {n.text && <p className="club-news-text">{n.text}</p>}
       {!!n.sessions?.length && (
         <ul className="club-sessions" aria-label="Séances">
@@ -54,11 +114,7 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
           ))}
         </ul>
       )}
-      {n.url && (
-        <a className="club-news-link" href={n.url} target="_blank" rel="noopener noreferrer">
-          {n.urlLabel ?? n.url.replace(/^https:\/\//, '')} <Icon name="external" />
-        </a>
-      )}
+      <NoticeLinks n={n} />
     </article>
   );
 }
@@ -75,6 +131,7 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
           <div className="tl-badges">
             <span className="badge first">{ongoing ? 'En cours' : capitalize(relativeDay(st.start, today))}</span>
             <span className="badge muted-badge">Stage</span>
+            {isNewInfo(st.date, today) && <NewBadge />}
             {st.groups.length > 0 && <GroupsBadge groups={st.groups} names={cal.groupNames} />}
           </div>
         </div>
@@ -84,9 +141,34 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
   );
 }
 
+/** Infos de toute la saison (équipement, règles, encadrement) : repliées, une ligne chacune. */
+function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
+  return (
+    <div className="card club-faq">
+      <div className="club-faq-title">Bon à savoir</div>
+      {list.map((n) => (
+        <details key={n.title} className="club-faq-item">
+          <summary>
+            <span className={`club-news-icon small kind-${n.kind ?? 'info'}`} aria-hidden="true">
+              <Icon name={iconOf(n)} />
+            </span>
+            <span className="grow">{n.title}</span>
+            {isNewInfo(n.date, today) && <NewBadge />}
+            <Icon name="chevronDown" className="club-faq-chev" />
+          </summary>
+          <div className="club-faq-body">
+            <p className="club-news-text">{n.text}</p>
+            <NoticeLinks n={n} />
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Onglet Club : infos pratiques transmises par le club aux parents (courriels) : horaires exceptionnels
- * (vacances, piscine fermée), stages, équipement… Rien quand il n'y a pas d'info en cours.
+ * (vacances, piscine fermée), annonces, stages, puis ce qu'il est bon de savoir toute la saison.
  */
 export function ClubNews() {
   const cal = useClubCalendar();
@@ -95,22 +177,100 @@ export function ClubNews() {
   const notices = currentNotices(cal, today);
   const stages = upcomingStages(cal, today);
   if (!cal || (!notices.length && !stages.length)) return null;
+  const dated = notices.filter((n) => n.until);
+  const lasting = notices.filter((n) => !n.until);
   return (
-    <Section title="Infos du club" id="club-news">
+    <Section
+      title="Infos du club"
+      id="club-news"
+      footer={cal.infosUpdated ? `Transmises par le club aux parents ; mises à jour le ${formatDate(cal.infosUpdated)}.` : undefined}
+    >
       <div className="club-news">
-        {notices
-          .filter((n) => n.until)
-          .map((n) => (
-            <NoticeCard key={n.title} n={n} cal={cal} mine={mine} today={today} />
-          ))}
+        {dated.map((n) => (
+          <NoticeCard key={n.title} n={n} cal={cal} mine={mine} today={today} />
+        ))}
         {stages.map((st) => (
           <StageCard key={`${st.start}-${st.name}`} st={st} cal={cal} today={today} />
         ))}
-        {notices
-          .filter((n) => !n.until)
-          .map((n) => (
-            <NoticeCard key={n.title} n={n} cal={cal} mine={mine} today={today} />
-          ))}
+        {lasting.length > 0 && <KnowHow list={lasting} today={today} />}
+      </div>
+    </Section>
+  );
+}
+
+/** Aller aux infos du club (onglet Club). */
+function openClubNews() {
+  navigate('/esn');
+  // L'onglet s'affiche puis la section est amenée à l'écran
+  setTimeout(() => document.getElementById('club-news')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+}
+
+function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; today: string }) {
+  switch (r.kind) {
+    case 'session':
+      return (
+        <Row
+          icon="pool"
+          iconBg="var(--brand-green)"
+          title={`Entraînement ${relativeDay(r.session.date, today) === 'demain' ? 'demain' : relativeDay(r.session.date, today) === "aujourd'hui" ? 'aujourd’hui' : formatLongDay(r.session.date)}${r.session.time ? ` · ${r.session.time.replace(/ – /g, '\u00a0–\u00a0')}` : ''}`}
+          sub={`${r.notice.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
+          chevron
+          onClick={openClubNews}
+        />
+      );
+    case 'absence':
+      return (
+        <Row
+          icon="bell"
+          iconBg="#ff9f0a"
+          title={`Absence à signaler avant ${deadlineLabel(r.event.absenceBy!)}`}
+          sub={`${r.event.name} · par courriel au secrétariat du club`}
+          chevron
+          onClick={() => openClubEvent(r.event, cal)}
+        />
+      );
+    case 'practical':
+      return (
+        <Row
+          icon="info"
+          iconBg="var(--accent)"
+          title={`Infos pratiques · ${r.event.name}`}
+          sub={r.event.practical?.[0] ?? r.event.venue}
+          chevron
+          onClick={() => openClubEvent(r.event, cal)}
+        />
+      );
+    case 'new': {
+      const title = r.notice?.title ?? r.stage!.name;
+      return (
+        <Row
+          icon={r.notice ? iconOf(r.notice) : 'flag'}
+          iconBg="#5e5ce6"
+          title={`Nouveau : ${title}`}
+          sub={r.stage ? [formatRange(r.stage.start, r.stage.end), r.stage.city].join(' · ') : 'Info du club'}
+          chevron
+          onClick={openClubNews}
+        />
+      );
+    }
+  }
+}
+
+/**
+ * Mon espace : ce que le club rappelle pour ce nageur (séance exceptionnelle de son groupe, absence à
+ * signaler, infos pratiques de sa prochaine compétition, nouveautés). Rien quand il n'y a rien à rappeler.
+ */
+export function ClubReminders({ swimmer }: { swimmer: Swimmer }) {
+  const cal = useClubCalendar();
+  const now = nowClock();
+  const list = clubReminders(cal, swimmer, now);
+  if (!cal || !list.length) return null;
+  return (
+    <Section title="À ne pas manquer" id="club-reminders">
+      <div className="list">
+        {list.map((r, i) => (
+          <ReminderRow key={i} r={r} cal={cal} today={now.date} />
+        ))}
       </div>
     </Section>
   );
