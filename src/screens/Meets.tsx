@@ -355,38 +355,63 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
     }
     return [...g.entries()];
   }, [past]);
-  // Plusieurs centaines de compétitions : les premières saisons tout de suite, les autres juste après
-  const full = useProgressive();
-  const seasons = firstGroups(allSeasons, ([, meets]) => meets.length, full);
+  // Des centaines de compétitions sur toutes les saisons : les deux dernières dépliées, les plus anciennes repliées
+  // sous leur en-tête (bilan de la saison), dépliées d'un toucher
+  const [opened, setOpened] = useState<string[]>([]);
   const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   if (!past.length) return null;
+  const rows = (meets: Meet[]) => (
+    <div className="list desk-rows">
+      {meets.map((m) => {
+        const r = summaries.get(m.id)!;
+        return (
+          <button key={m.id} className="row" onClick={() => navigate(`/meet/${m.id}`)}>
+            <DateBlock iso={m.startDate} accent={(m.endDate ?? m.startDate) >= today} />
+            <div className="row-body">
+              <div className="row-title">{m.name}</div>
+              <div className="row-sub">{[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}</div>
+              <div className="row-sub">
+                {[plural(r.swimmers, 'nageur'), plural(r.swum, 'course'), r.pbs ? `${plural(r.pbs, 'record')} perso` : null, r.podiums ? plural(r.podiums, 'podium') : null]
+                  .filter(Boolean)
+                  .join('\u00a0· ')}
+              </div>
+            </div>
+            <Icon name="chevronRight" className="chev" />
+          </button>
+        );
+      })}
+    </div>
+  );
   return (
     <Section title="Résultats du club">
-      {seasons.map(([season, meets]) => (
+      {allSeasons.slice(0, 2).map(([season, meets]) => (
         <Fragment key={season}>
           <div className="group-head">{seasonLabel(season)}</div>
-          <div className="list desk-rows">
-            {meets.map((m) => {
-              const r = summaries.get(m.id)!;
-              return (
-                <button key={m.id} className="row" onClick={() => navigate(`/meet/${m.id}`)}>
-                  <DateBlock iso={m.startDate} accent={(m.endDate ?? m.startDate) >= today} />
-                  <div className="row-body">
-                    <div className="row-title">{m.name}</div>
-                    <div className="row-sub">{[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}</div>
-                    <div className="row-sub">
-                      {[plural(r.swimmers, 'nageur'), plural(r.swum, 'course'), r.pbs ? `${plural(r.pbs, 'record')} perso` : null, r.podiums ? plural(r.podiums, 'podium') : null]
-                        .filter(Boolean)
-                        .join('\u00a0· ')}
-                    </div>
-                  </div>
-                  <Icon name="chevronRight" className="chev" />
-                </button>
-              );
-            })}
-          </div>
+          {rows(meets)}
         </Fragment>
       ))}
+      {allSeasons.length > 2 && (
+        <div className="season-folds">
+          {allSeasons.slice(2).map(([season, meets]) => {
+            const open = opened.includes(season);
+            const swum = meets.reduce((n, m) => n + (summaries.get(m.id)?.swum ?? 0), 0);
+            const podiums = meets.reduce((n, m) => n + (summaries.get(m.id)?.podiums ?? 0), 0);
+            return (
+              <Fragment key={season}>
+                <button type="button" className="program-fold" aria-expanded={open} onClick={() => setOpened((o) => (open ? o.filter((x) => x !== season) : [...o, season]))}>
+                  <Icon name="chevronRight" className="program-fold-chev" />
+                  <span className="program-fold-text">
+                    <b>{seasonLabel(season)}</b>
+                    <small>{[plural(meets.length, 'compétition'), plural(swum, 'course'), podiums ? plural(podiums, 'podium') : null].filter(Boolean).join('\u00a0· ')}</small>
+                  </span>
+                  <span className="program-fold-act">{open ? 'Replier' : 'Voir'}</span>
+                </button>
+                {open && rows(meets)}
+              </Fragment>
+            );
+          })}
+        </div>
+      )}
       <div className="section-foot">
         {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : {byPointer('cliquez sur l’une d’elles', 'touchez-en une')} pour le récap complet.
       </div>

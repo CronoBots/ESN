@@ -346,7 +346,9 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                 <div className="tile">
                   <div className="tile-label">Courses</div>
                   <div className="tile-value">{stats.count}</div>
-                  <div className="tile-sub">dont {stats.pbCount} record{stats.pbCount > 1 ? 's' : ''} battu{stats.pbCount > 1 ? 's' : ''}</div>
+                  <div className="tile-sub">
+                    {stats.pbCount > 0 ? `dont ${stats.pbCount} record${stats.pbCount > 1 ? 's' : ''} battu${stats.pbCount > 1 ? 's' : ''}` : stats.count === 1 ? 'premier temps sur l’épreuve' : 'pas de record battu'}
+                  </div>
                 </div>
                 {/* Allure aux 100 m : utile au-delà du 100 m seulement */}
                 {distance > 100 && (

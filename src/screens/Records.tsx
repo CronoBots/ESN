@@ -64,7 +64,7 @@ export function Records() {
   return (
     <>
       <NavBar
-        title="Records"
+        title="Performances"
         subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
         crest
         wide={wide}

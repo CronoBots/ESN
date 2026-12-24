@@ -6437,6 +6437,19 @@ button.pcard-tr:active {
   margin-bottom: 10px;
 }
 
+/* Résultats du club : saisons anciennes repliées sous leur bilan */
+.season-folds {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.season-folds .program-fold,
+.season-folds .list {
+  margin: 0;
+}
+
 .program-fold {
   display: flex;
   align-items: center;
