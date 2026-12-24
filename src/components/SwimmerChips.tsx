@@ -16,9 +16,9 @@ export function SwimmerChips({ swimmer, onAdd, min = 2 }: { swimmer: Swimmer; on
   const swimmers = mySwimmers(data.swimmers, swimmer);
   if (swimmers.length < min) return null;
   return (
-    <div className="switcher" role="tablist" aria-label="Choisir un nageur">
+    <div className="switcher" role="group" aria-label="Choisir un nageur">
       {swimmers.map((s) => (
-        <button key={s.id} role="tab" aria-selected={s.id === swimmer.id} className={s.id === swimmer.id ? 'active' : ''} onClick={() => actions.selectSwimmer(s.id)}>
+        <button key={s.id} type="button" aria-pressed={s.id === swimmer.id} className={s.id === swimmer.id ? 'active' : ''} onClick={() => actions.selectSwimmer(s.id)}>
           <Avatar swimmer={s} size={30} />
           <span className="name">{s.firstName}</span>
         </button>

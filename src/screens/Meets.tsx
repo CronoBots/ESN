@@ -214,7 +214,7 @@ export function Meets() {
         wide={wide}
         action={<RefreshButton />}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Compétitions affichées" />
         {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
 
@@ -327,7 +327,7 @@ export function Meets() {
             Les compétitions apparaissent toutes seules : programme dès les inscriptions du club ou les listes de départ, puis résultats.
           </div>
         )}
-      </main>
+      </div>
     </>
   );
 }
@@ -452,9 +452,9 @@ export function MeetDetail({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Compétition" back="/meets" large={false} />
-        <main className="page">
+        <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
-        </main>
+        </div>
       </>
     );
   }
@@ -656,7 +656,7 @@ export function MeetDetail({ id }: { id: string }) {
         wide={wide}
         action={monitoringLive ? <RefreshButton /> : undefined}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         {monitoringLive && <CompetitionSyncStatus />}
         <div className="list desk-rows">
           {/* Entraîneur au bord du bassin : l'ordre de passage de tout le club, minute par minute */}
@@ -814,7 +814,7 @@ export function MeetDetail({ id }: { id: string }) {
             </div>
           )}
         </Section>
-      </main>
+      </div>
     </>
   );
 }

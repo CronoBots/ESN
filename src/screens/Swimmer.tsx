@@ -22,9 +22,9 @@ export function SwimmerProfile({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Nageur" back large={false} />
-        <main className="page">
-          <Empty icon="person" title="Nageur introuvable" />
-        </main>
+        <div className="page">
+          <Empty level={2} icon="person" title="Nageur introuvable" />
+        </div>
       </>
     );
   }
@@ -32,9 +32,9 @@ export function SwimmerProfile({ id }: { id: string }) {
   return (
     <>
       <NavBar title={fullName(swimmer)} back large={false} wide />
-      <main className="page wide">
+      <div className="page wide">
         <SwimmerFile swimmer={swimmer} />
-      </main>
+      </div>
     </>
   );
 }
@@ -108,9 +108,9 @@ export function SwimmerHistory({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Historique" back large={false} />
-        <main className="page">
-          <Empty icon="person" title="Nageur introuvable" />
-        </main>
+        <div className="page">
+          <Empty level={2} icon="person" title="Nageur introuvable" />
+        </div>
       </>
     );
   }
@@ -118,7 +118,7 @@ export function SwimmerHistory({ id }: { id: string }) {
   return (
     <>
       <NavBar title="Historique" subtitle={fullName(swimmer)} back={`/swimmer/${id}`} wide={wide} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <div className="chips">
           <button className={`chip${stroke === 'ALL' ? ' active' : ''}`} onClick={() => setStroke('ALL')}>
             Toutes
@@ -164,7 +164,7 @@ export function SwimmerHistory({ id }: { id: string }) {
         )}
         {list.length === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
-            <Empty icon="list" title="Aucune course" text="Modifiez les filtres pour voir d’autres courses." />
+            <Empty level={2} icon="list" title="Aucune course" text="Modifiez les filtres pour voir d’autres courses." />
           </div>
         ) : (
           shown.map(([season, swims]) => (
@@ -180,7 +180,7 @@ export function SwimmerHistory({ id }: { id: string }) {
             </Section>
           ))
         )}
-      </main>
+      </div>
     </>
   );
 }

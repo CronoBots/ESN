@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { smooth } from '../lib/motion';
 import { CLUB } from '../club';
 import type { Meet, Round, Swim, Swimmer } from '../store/types';
 import { useData } from '../store/store';
@@ -493,7 +494,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         <button
           type="button"
           className="program-now"
-          onClick={() => document.getElementById('program-now')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          onClick={() => document.getElementById('program-now')?.scrollIntoView({ behavior: smooth(), block: 'center' })}
         >
           <span className="live-dot" aria-hidden />
           <span className="program-now-text">

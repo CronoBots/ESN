@@ -105,9 +105,9 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
     return (
       <>
         <NavBar title={eventLabel(distance, stroke)} back="/records" large={false} />
-        <main className="page">
+        <div className="page">
           <Empty icon="person" title="Nageur introuvable" />
-        </main>
+        </div>
       </>
     );
   }
@@ -162,7 +162,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
           </button>
         }
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <div className="stack" style={{ gap: 8 }}>
           <div className="chips">
             {distancesFor(stroke, course).map((d) => (
@@ -172,7 +172,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
             ))}
           </div>
           {otherValid && (
-            <Segmented value={course} onChange={(c) => go(c, distance)} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
+            <Segmented ariaLabel="Bassin" value={course} onChange={(c) => go(c, distance)} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
           )}
         </div>
 
@@ -386,7 +386,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
             </div>
           </Section>
         )}
-      </main>
+      </div>
     </>
   );
 }

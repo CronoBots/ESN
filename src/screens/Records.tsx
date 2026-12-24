@@ -70,7 +70,7 @@ export function Records() {
         wide={wide}
         action={<RefreshButton />}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <ScopeSwitch value={view} onChange={setView} ariaLabel="Records affichés" />
         {clubView ? (
           <ClubRecordsHub />
@@ -81,7 +81,7 @@ export function Records() {
             <SwimmerChips swimmer={swimmer} />
             <Section title="Meilleurs temps">
               <div className="stack" style={{ gap: 8 }}>
-                <Segmented
+                <Segmented ariaLabel="Bassin"
                   value={course}
                   onChange={setCourse}
                   options={COURSES.map((c) => ({
@@ -89,7 +89,7 @@ export function Records() {
                     label: `${c.long.split(' (')[0]} · ${courseCounts[c.id].size}`,
                   }))}
                 />
-                <Segmented
+                <Segmented ariaLabel="Meilleurs temps à vie ou de la saison"
                   value={scope}
                   onChange={setScope}
                   options={[
@@ -177,7 +177,7 @@ export function Records() {
             </div>
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }
@@ -252,7 +252,7 @@ export function Rankings() {
     <div className="card" style={{ padding: '12px 12px 8px' }}>
       {club && (
         <div style={{ marginBottom: 10 }}>
-          <Segmented
+          <Segmented ariaLabel="Groupe"
             value={group}
             onChange={setGroup}
             options={[{ id: 'all', label: 'Club' }, ...groups.map((g) => ({ id: g.id, label: g.name }))]}
@@ -275,8 +275,8 @@ export function Rankings() {
         ))}
       </div>
       <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-        <Segmented value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
-        <Segmented
+        <Segmented ariaLabel="Bassin" value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
+        <Segmented ariaLabel="Filles ou garçons"
           value={gender}
           onChange={setGender}
           options={[
@@ -373,7 +373,7 @@ export function Rankings() {
         back="/records"
         wide={wide}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         {wide ? (
           // Ordinateur : les filtres restent visibles à gauche, le classement à droite
           <div className="desk-split lead">
@@ -388,7 +388,7 @@ export function Rankings() {
             {result}
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }

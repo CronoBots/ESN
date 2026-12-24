@@ -1,4 +1,5 @@
 import { CLUB } from '../club';
+import { isDemo } from './demo';
 import { reportLiveMeet } from './push';
 import { actions, batch, getState } from '../store/store';
 import type { Round, Swim, Swimmer } from '../store/types';
@@ -873,6 +874,8 @@ export const isSyncing = () => running != null;
 const searchedSwimmers = (s: { swimmers: Swimmer[] }) => s.swimmers.filter((sw) => !sw.former);
 
 export function syncLive(opts: { force?: boolean; onProgress?: (p: Progress) => void } = {}): Promise<LiveSyncResult> {
+  // Démonstration : nageurs fictifs, rien à chercher en ligne
+  if (isDemo()) return Promise.resolve({ added: 0, entries: 0, newMembers: [], entrySwimmers: [], pbs: 0, swimmers: [] });
   if (!running) {
     syncStatus.set({ done: 0, total: 0 });
     running = doSync({

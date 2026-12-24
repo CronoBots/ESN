@@ -1,4 +1,5 @@
 import { Icon, type IconName } from '../components/Icon';
+import { ClubPitch, DemoInvite } from '../components/Demo';
 import { navigate } from '../router';
 import { BrandLogo } from '../components/ui';
 import { clubProblem, ensureClub } from './Club';
@@ -11,6 +12,8 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'trophy', title: 'Records et classements', text: 'Meilleurs temps à vie ou de la saison, en 25\u00a0m et en 50\u00a0m.' },
   { icon: 'calendar', title: 'Programme des compétitions', text: 'Épreuves, séries, lignes, rappels dans le calendrier.' },
   { icon: 'stopwatch', title: 'Séries et classements', text: 'Toutes les séries d’une épreuve, heure estimée et classement final.' },
+  { icon: 'bell', title: 'Notifications pendant les compétitions', text: 'Le résultat de votre enfant sur votre téléphone, sans ouvrir l’application.' },
+  { icon: 'pool', title: 'Bord de bassin', text: 'Ordre de passage du club, chambre d’appel et heure estimée de chaque course.' },
 ];
 
 export function Onboarding() {
@@ -66,6 +69,7 @@ export function Onboarding() {
         )}
         </>
         )}
+        {!loading && <DemoInvite />}
       </div>
       <div className="features">
         {FEATURES.map((f) => (
@@ -80,6 +84,7 @@ export function Onboarding() {
           </div>
         ))}
       </div>
+      <ClubPitch />
     </main>
   );
 }

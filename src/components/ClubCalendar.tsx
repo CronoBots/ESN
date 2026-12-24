@@ -148,8 +148,10 @@ function DetailSheet({ ev, cal, close }: { ev: ClubEvent; cal: ClubCalendar; clo
 /** Groupes concernés, avec le prénom de leur entraîneur (« Guillaume, Emilie »). */
 export function GroupsBadge({ groups, names }: { groups: string[]; names: Record<string, string> }) {
   return (
-    <span className="badge" aria-label={groupsLabel(groups, names)}>
-      <Icon name="users" /> {groupsShort(groups, names)}
+    <span className="badge">
+      <Icon name="users" />
+      <span aria-hidden="true"> {groupsShort(groups, names)}</span>
+      <span className="sr-only">{groupsLabel(groups, names)}</span>
     </span>
   );
 }

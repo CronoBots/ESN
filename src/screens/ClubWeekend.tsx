@@ -155,11 +155,11 @@ export function ClubWeekendScreen() {
     return (
       <>
         <NavBar title="Résultats du club" back="/" />
-        <main className="page">
+        <div className="page">
           <div className="card">
             <Empty icon="trophy" title="Pas encore de résultats" text="Les résultats des nageurs du club apparaissent ici après chaque compétition." />
           </div>
-        </main>
+        </div>
       </>
     );
   }
@@ -167,7 +167,7 @@ export function ClubWeekendScreen() {
   return (
     <>
       <NavBar title="Résultats du club" subtitle={meetsLine(w)} back="/" wide={wide} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <WeekendTiles w={w} />
         <RecordLines w={w} />
         {/* Ordinateur : les nageurs sur deux colonnes */}
@@ -205,7 +205,7 @@ export function ClubWeekendScreen() {
         <div className="section-foot" style={{ marginTop: 18 }}>
           Résultats officiels publiés par les organisateurs, pour les nageurs actuels du club.
         </div>
-      </main>
+      </div>
     </>
   );
 }

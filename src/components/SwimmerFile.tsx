@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
+import { smooth } from '../lib/motion';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, PbDelta, PlaceLabel, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
@@ -209,7 +210,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       detail: c.provisional
         ? `${events.length}${NB}limite${events.length > 1 ? 's' : ''} atteinte${events.length > 1 ? 's' : ''} · limites ${c.limitsEdition}`
         : `${swimmer.gender === 'F' ? 'Qualifiée' : 'Qualifié'} · ${events.length}${NB}épreuve${events.length > 1 ? 's' : ''}`,
-      open: () => document.getElementById('championnats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      open: () => document.getElementById('championnats')?.scrollIntoView({ behavior: smooth(), block: 'start' }),
     });
   if (closest && !quals?.qualified.length)
     palmares.push({
@@ -247,22 +248,24 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const perfsSection = topPerfs.length > 0 && (
     <section className="pcard-section" aria-label="Meilleures performances">
       <h3 className="pcard-title">Meilleures performances</h3>
-      <div className="pcard-table" role="table">
-        <div className="pcard-tr pcard-th" role="row">
-          <span role="columnheader">Épreuve</span>
-          <span role="columnheader">Temps</span>
-          <span role="columnheader">Pts</span>
-          <span role="columnheader">Rang BE</span>
+      <div className="pcard-table">
+        <div className="pcard-tr pcard-th" aria-hidden="true">
+          <span>Épreuve</span>
+          <span>Temps</span>
+          <span>Pts</span>
+          <span>Rang BE</span>
         </div>
         {topPerfs.map(({ swim: sw, points, rank }) => (
           <button
             key={sw.id}
             className="pcard-tr"
-            role="row"
             onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
-            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
           >
-            <span className="pcard-ev" role="cell">
+            {/* Lecteurs d'écran : la ligne en une phrase (les colonnes, faites pour l'œil, sont masquées) */}
+            <span className="sr-only">
+              {`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
+            </span>
+            <span className="pcard-ev" aria-hidden="true">
               <StrokeDot stroke={sw.stroke} />
               <span>
                 {eventLabel(sw.distance, sw.stroke)}
@@ -271,9 +274,13 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                 </small>
               </span>
             </span>
-            <b className="tnum" role="cell">{formatTime(sw.timeCs!)}</b>
-            <span className="tnum" role="cell">{points}</span>
-            <span className="tnum" role="cell">
+            <b className="tnum" aria-hidden="true">
+              {formatTime(sw.timeCs!)}
+            </b>
+            <span className="tnum" aria-hidden="true">
+              {points}
+            </span>
+            <span className="tnum" aria-hidden="true">
               {rank ? (
                 <>
                   {rankLabel(rank.rank)}
@@ -338,8 +345,9 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
         <header className="pcard-head">
           <Avatar swimmer={swimmer} size={84} onBrand />
           <div className="pcard-id">
-            <div className="pcard-first">{swimmer.firstName}</div>
-            <h2 className="pcard-last">{swimmer.lastName.toUpperCase()}</h2>
+            <h2 className="pcard-name">
+              <span className="pcard-first">{swimmer.firstName}</span> <span className="pcard-last">{swimmer.lastName.toUpperCase()}</span>
+            </h2>
             {club && (
               <div className="pcard-club">
                 {esn && <BrandLogo variant="mark" height={20} className="pcard-club-logo" />}

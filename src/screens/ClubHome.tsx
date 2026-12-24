@@ -38,7 +38,7 @@ export function ClubHome() {
   return (
     <>
       <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} action={<RefreshButton />} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         {wide ? (
           // Ordinateur : les nageurs au centre, la vie du club (direct, dernier week-end, coordonnées) à droite
           <div className="desk-split">
@@ -63,7 +63,7 @@ export function ClubHome() {
             {info}
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }

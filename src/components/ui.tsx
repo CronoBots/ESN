@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
 import { markPhotoFailed, photoFailed, swimmerPhotoUrls } from '../lib/photo';
 import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer } from '../router';
@@ -158,6 +159,11 @@ function canScrollInside(target: EventTarget | null, dx: number, dy: number): bo
 export function UiHost() {
   const state = useUi();
   const anyOpen = state.sheets.length > 0 || !!state.action;
+  // Fenêtre ouverte : la page derrière n'est plus atteignable au clavier ni par un lecteur d'écran
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (root) root.inert = anyOpen;
+  }, [anyOpen]);
   useEffect(() => {
     document.body.style.overflow = anyOpen ? 'hidden' : '';
     if (!anyOpen) return;
@@ -212,27 +218,75 @@ export function UiHost() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  return (
+  const top = state.sheets.filter((s) => !s.closing).at(-1)?.id;
+  return createPortal(
     <>
       {state.sheets.map((s) => (
-        <SheetFrame key={s.id} entry={s} />
+        <SheetFrame key={s.id} entry={s} covered={!!state.action || s.id !== top} />
       ))}
-      {state.action && (
+      {state.action && <ActionSheet action={state.action} />}
+      {/* Zone d'annonce toujours présente : un message qui y arrive est lu par les lecteurs d'écran */}
+      <div className="toast-wrap" role="status" aria-live="polite" aria-atomic="true">
+        {state.toast && (
+          <div className="toast" key={state.toast.id}>
+            <span className="t-icon" aria-hidden="true">
+              {state.toast.icon}
+            </span>
+            {state.toast.text}
+          </div>
+        )}
+      </div>
+      {state.confetti > 0 && <Confetti key={state.confetti} />}
+    </>,
+    document.body,
+  );
+}
+
+/** Focus donné à la fenêtre à son ouverture, rendu à ce qui l'a ouverte à sa fermeture. */
+function useDialogFocus(ref: { current: HTMLElement | null }, first?: () => HTMLElement | null | undefined) {
+  // Élément qui avait le focus avant l'ouverture, relevé au premier rendu (avant un éventuel autoFocus)
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  useEffect(() => {
+    // Champ déjà focalisé dans la fenêtre (recherche avec autoFocus : clavier de l'iPhone) : on n'y touche pas
+    if (!ref.current?.contains(document.activeElement)) (first?.() ?? ref.current)?.focus({ preventScroll: true });
+    return () => {
+      // Après le démontage, le temps que la page redevienne atteignable (root.inert retiré)
+      requestAnimationFrame(() => {
+        if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true });
+      });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+function ActionSheet({ action }: { action: NonNullable<UiState['action']> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useDialogFocus(ref, () => ref.current?.querySelector<HTMLElement>('button.cancel'));
+  return (
         <>
           <div
             className="sheet-backdrop"
             style={{ zIndex: 120 }}
-            onClick={() => dismissAction(state.action?.onCancel)}
+            onClick={() => dismissAction(action.onCancel)}
           />
-          <div className="action-sheet" role="dialog" aria-modal="true">
+          <div
+            ref={ref}
+            className="action-sheet"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={action.title ? `${id}-t` : undefined}
+            aria-describedby={action.message ? `${id}-m` : undefined}
+            aria-label={action.title ? undefined : action.cancelLabel}
+          >
             <div className="group">
-              {(state.action.title || state.action.message) && (
+              {(action.title || action.message) && (
                 <div className="msg">
-                  {state.action.title && <strong>{state.action.title}</strong>}
-                  {state.action.message}
+                  {action.title && <strong id={`${id}-t`}>{action.title}</strong>}
+                  {action.message && <span id={`${id}-m`}>{action.message}</span>}
                 </div>
               )}
-              {state.action.actions.map((a) => (
+              {action.actions.map((a) => (
                 <button
                   key={a.label}
                   className={a.destructive ? 'destructive' : ''}
@@ -245,34 +299,32 @@ export function UiHost() {
             <div className="group cancel">
               <button
                 className="cancel"
-                onClick={() => dismissAction(state.action?.onCancel)}
+                onClick={() => dismissAction(action.onCancel)}
               >
-                {state.action.cancelLabel}
+                {action.cancelLabel}
               </button>
             </div>
           </div>
         </>
-      )}
-      {state.toast && (
-        <div className="toast-wrap" role="status" aria-live="polite">
-          <div className="toast" key={state.toast.id}>
-            <span className="t-icon">{state.toast.icon}</span>
-            {state.toast.text}
-          </div>
-        </div>
-      )}
-      {state.confetti > 0 && <Confetti key={state.confetti} />}
-    </>
   );
 }
 
-function SheetFrame({ entry }: { entry: SheetEntry }) {
+function SheetFrame({ entry, covered }: { entry: SheetEntry; covered: boolean }) {
   const close = () => closeSheet(entry.id);
   const ref = useRef<HTMLDivElement>(null);
-  // Feuille avec une recherche : hauteur fixe (classe plutôt que « :has() », absent des navigateurs plus anciens)
+  // Feuille avec une recherche : hauteur fixe (classe plutôt que « :has() », absent des navigateurs plus anciens) ;
+  // la fenêtre porte le titre de sa feuille (lecteurs d'écran)
   useLayoutEffect(() => {
-    ref.current?.classList.toggle('has-search', !!ref.current.querySelector('.sheet-search'));
+    const el = ref.current;
+    if (!el) return;
+    el.classList.toggle('has-search', !!el.querySelector('.sheet-search'));
+    const title = el.querySelector<HTMLElement>('.sheet-title');
+    if (title) {
+      title.id ||= `sheet-title-${entry.id}`;
+      el.setAttribute('aria-labelledby', title.id);
+    } else el.removeAttribute('aria-labelledby');
   });
+  useDialogFocus(ref);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !ui.action && ui.sheets[ui.sheets.length - 1]?.id === entry.id) close();
@@ -284,7 +336,7 @@ function SheetFrame({ entry }: { entry: SheetEntry }) {
   return (
     <>
       <div className={`sheet-backdrop${entry.closing ? ' closing' : ''}`} onClick={close} />
-      <div ref={ref} className={`sheet${entry.closing ? ' closing' : ''}`} role="dialog" aria-modal="true">
+      <div ref={ref} className={`sheet${entry.closing ? ' closing' : ''}`} role="dialog" aria-modal="true" tabIndex={-1} inert={covered || entry.closing}>
         {entry.render(close)}
       </div>
     </>
@@ -317,7 +369,7 @@ export function SheetLayout({
             {cancelLabel}
           </button>
         </div>
-        <div className="sheet-title">{title}</div>
+        <h2 className="sheet-title">{title}</h2>
         <div style={{ textAlign: 'right' }}>
           {onDone && (
             <button className="icon-btn strong" onClick={onDone} disabled={doneDisabled} style={doneDisabled ? { opacity: 0.35 } : undefined}>
@@ -389,7 +441,7 @@ export function NavBar({
               left
             )}
           </div>
-          <div className="navbar-title">{title}</div>
+          {large ? <div className="navbar-title">{title}</div> : <h1 className="navbar-title">{title}</h1>}
           <div className="navbar-right">{right}</div>
         </div>
       </header>
@@ -506,12 +558,11 @@ export function Segmented<T extends string>({
   ariaLabel?: string;
 }) {
   return (
-    <div className="segmented" role="tablist" aria-label={ariaLabel}>
+    <div className="segmented" role="group" aria-label={ariaLabel}>
       {options.map((o) => (
         <button
           key={o.id}
-          role="tab"
-          aria-selected={o.id === value}
+          aria-pressed={o.id === value}
           className={o.id === value ? 'active' : ''}
           onClick={() => onChange(o.id)}
           type="button"
@@ -626,12 +677,13 @@ export function Row({
   return <div className={cls}>{content}</div>;
 }
 
-export function Empty({ icon, title, text, action }: { icon: IconName | string; title: string; text?: ReactNode; action?: ReactNode }) {
+export function Empty({ icon, title, text, action, level = 3 }: { icon: IconName | string; title: string; text?: ReactNode; action?: ReactNode; level?: 2 | 3 }) {
   const isIcon = icon.length > 2;
+  const H = level === 2 ? 'h2' : 'h3';
   return (
     <div className="empty">
       <span className="empty-icon">{isIcon ? <Icon name={icon as IconName} /> : icon}</span>
-      <h3>{title}</h3>
+      <H>{title}</H>
       {text && <p>{text}</p>}
       {action}
     </div>

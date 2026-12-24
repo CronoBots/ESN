@@ -102,9 +102,9 @@ export function Progression() {
     return (
       <>
         <NavBar title="Progression" />
-        <main className="page">
+        <div className="page">
           <Empty icon="chart" title="Aucun nageur" />
-        </main>
+        </div>
       </>
     );
   }
@@ -112,7 +112,7 @@ export function Progression() {
   return (
     <>
       <NavBar title="Progression" subtitle={`L’évolution ${deName(swimmer.firstName)}, compétition après compétition et nage par nage`} wide={wide} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <SwimmerChips swimmer={swimmer} />
         {timeline.length >= 2 && (
           <Section
@@ -127,7 +127,7 @@ export function Progression() {
           </Section>
         )}
         <Section title="Nage par nage">
-          <Segmented value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
+          <Segmented ariaLabel="Bassin" value={course} onChange={setCourse} options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label}` }))} />
         </Section>
 
         {events.length === 0 ? (
@@ -261,7 +261,7 @@ export function Progression() {
           <TrophyGrid trophies={trophies} />
         </Section>
         <div className="section-foot">Mis à jour le {formatDate(todayISO())}.</div>
-      </main>
+      </div>
     </>
   );
 }

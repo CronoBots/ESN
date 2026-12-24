@@ -210,9 +210,9 @@ export function Poolside({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Bord de bassin" back="/meets" large={false} />
-        <main className="page">
+        <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
-        </main>
+        </div>
       </>
     );
   }
@@ -386,7 +386,7 @@ export function Poolside({ id }: { id: string }) {
           ) : undefined
         }
       />
-      <main className={`page poolside${wide ? ' wide' : ''}`}>
+      <div className={`page poolside${wide ? ' wide' : ''}`}>
         {days.length > 1 && (
           <Segmented
             value={day}
@@ -458,7 +458,7 @@ export function Poolside({ id }: { id: string }) {
           Heures estimées d’après les listes de départ de l’organisateur, recalées sur l’épreuve en cours. « À l’appel » : série dans moins de 25
           minutes, le moment d’envoyer le nageur à la chambre d’appel.
         </div>
-      </main>
+      </div>
     </>
   );
 }

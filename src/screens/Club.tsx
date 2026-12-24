@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { isDemo } from '../lib/demo';
 import { compareFrBase } from '../lib/text';
 import { firstGroups, useProgressive } from '../components/progressive';
 import { actions, batch, getState, ROSTER_PARSER, useData } from '../store/store';
@@ -324,6 +325,7 @@ export const clubProblem = () => problem;
  * `pasted` : clé tirée d'un lien collé par le parent.
  */
 export function ensureClub(pasted?: string): Promise<boolean> {
+  if (isDemo()) return Promise.resolve(true);
   const club = getState().settings.club;
   // Nouveau lien d'invitation (autre clé que celle gardée) : on l'essaie
   const fresh = pasted ?? (LINK_KEY && !sameKey(LINK_KEY, club?.code) ? LINK_KEY : undefined);
@@ -346,6 +348,7 @@ export function ensureClub(pasted?: string): Promise<boolean> {
  * (nouveaux nageurs, changements de groupe). Renvoie le nombre de nouveaux nageurs.
  */
 export async function refreshClubRoster(): Promise<number> {
+  if (isDemo()) return 0;
   const club = getState().settings.club;
   if (!club) return 0;
   const enc = await fetchRoster();

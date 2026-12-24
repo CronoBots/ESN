@@ -80,7 +80,7 @@ export function LevelsScreen() {
 
   const [course, setCourse] = useState<Course>(() => (rowsBy.SCM.length >= rowsBy.LCM.length ? 'SCM' : 'LCM'));
   const wide = useWide();
-  if (!swimmer) return <Empty icon="person" title="Aucun nageur suivi" />;
+  if (!swimmer) return <Empty level={2} icon="person" title="Aucun nageur suivi" />;
 
   const age = rowsBy[course][0]?.status.age ?? rowsBy.SCM[0]?.status.age ?? rowsBy.LCM[0]?.status.age;
 
@@ -106,7 +106,7 @@ export function LevelsScreen() {
         )}
         {rows.length === 0 ? (
           <div className="card" style={{ marginTop: 14 }}>
-            <Empty icon="trophy" title="Pas encore d’épreuve" text={`Aucune épreuve avec un temps de référence en bassin de ${c === 'SCM' ? '25' : '50'} m.`} />
+            <Empty level={2} icon="trophy" title="Pas encore d’épreuve" text={`Aucune épreuve avec un temps de référence en bassin de ${c === 'SCM' ? '25' : '50'} m.`} />
           </div>
         ) : (
           <Section>
@@ -196,7 +196,7 @@ export function LevelsScreen() {
         back="/"
         wide={wide}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <SwimmerChips swimmer={swimmer} />
         {bothPools ? (
           // Ordinateur, deux bassins : les deux tableaux côte à côte
@@ -232,7 +232,7 @@ export function LevelsScreen() {
             {legend}
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }

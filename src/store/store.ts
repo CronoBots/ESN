@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { buildDemoData, isDemo } from '../lib/demo';
 import type { AppData, EntryRecords, Goal, LiveSyncSettings, Meet, NationalRank, Settings, Swim, Swimmer } from './types';
 import { closeSwimmer, sameSwimmer, swimmerNames, type ReportMeet, type ReportSwim } from '../lib/results';
 import type { Roster } from '../lib/roster';
@@ -120,6 +121,8 @@ export function normalizeData(raw: unknown): AppData {
 }
 
 function load(): AppData {
+  // Démonstration (nageurs fictifs) : rien n'est lu dans le stockage du téléphone
+  if (isDemo()) return normalizeData(buildDemoData());
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return normalizeData(JSON.parse(raw));
@@ -235,6 +238,8 @@ if (typeof window !== 'undefined') {
 }
 
 function persist() {
+  // Démonstration : rien n'est enregistré, les vraies données du téléphone restent intactes
+  if (isDemo()) return;
   if (backend === 'idb' && db) {
     if (writeTimer) clearTimeout(writeTimer);
     writeTimer = setTimeout(flushWrite, WRITE_DELAY);
@@ -259,6 +264,7 @@ function persist() {
  * démarre quand même et la charge dès qu'elle répond.
  */
 export async function initStore(timeoutMs = 5000): Promise<void> {
+  if (isDemo()) return;
   const opening = openDb();
   const first = await Promise.race([opening, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), timeoutMs))]);
   if (first === 'timeout') {

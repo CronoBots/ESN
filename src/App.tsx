@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { isDemo } from './lib/demo';
+import { DemoBanner } from './components/Demo';
 import { getState, useData } from './store/store';
 import { useRoute, navigate } from './router';
 import { UiHost, overlay } from './components/ui';
@@ -241,6 +243,21 @@ export function App() {
     }
   }, []);
 
+  // Changement de page : le focus (resté sur un bouton disparu) passe au titre de la nouvelle page, que
+  // les lecteurs d'écran annoncent
+  const pageKey = route.path.join('/');
+  useEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const t = setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const h = document.querySelector<HTMLElement>('.main h1');
+      if (!h) return;
+      h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pageKey]);
+
   // Fin de l'écran de bienvenue : on repart du haut de la page
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -276,9 +293,21 @@ export function App() {
   }
 
   const tab = activeTab(route.path);
+  const demo = isDemo();
 
   return (
-    <div className="app">
+    <div className={`app${demo ? ' demo' : ''}`}>
+      <button
+        type="button"
+        className="skip-link"
+        onClick={() => {
+          const h = document.querySelector<HTMLElement>('.main h1');
+          h?.setAttribute('tabindex', '-1');
+          h?.focus();
+        }}
+      >
+        Aller au contenu
+      </button>
       <nav className="sidebar" aria-label="Navigation principale">
         {TABS.map((t, i) => (
           <button
@@ -300,9 +329,10 @@ export function App() {
           Gratuit · données sur votre appareil
         </div>
       </nav>
-      <div className="main" key={route.path.join('/') || 'home'}>
+      <main className="main" id="contenu" key={route.path.join('/') || 'home'}>
+        {demo && <DemoBanner />}
         <Screen path={route.path} />
-      </div>
+      </main>
       <div className="tabbar-fade" aria-hidden="true" />
       <nav className="tabbar" aria-label="Navigation principale">
         {TABS.map((t) => (

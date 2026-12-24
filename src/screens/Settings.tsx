@@ -1,4 +1,5 @@
 import { actions, getState, useData } from '../store/store';
+import { isDemo, stopDemo } from '../lib/demo';
 import { fullName, mySwimmers, sortSwimmers } from '../store/hooks';
 import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -11,7 +12,7 @@ import { formatTime } from '../lib/time';
 import { computePbFlags } from '../lib/stats';
 import type { Swim } from '../store/types';
 import { isStandalone, promptInstall } from './Install';
-import { openShareApp } from '../components/Invite';
+import { openShareApp, openShareDemo } from '../components/Invite';
 import { syncLive } from '../lib/liveResults';
 import { useEffect, useRef, useState } from 'react';
 import { byPointer, DeskPair, useWide } from '../components/Desk';
@@ -114,7 +115,7 @@ export function Settings() {
   return (
     <>
       <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest wide={wide} action={<RefreshButton />} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         {/* Ordinateur : nageurs suivis et notifications à gauche, le reste à droite */}
         <DeskPair
           left={
@@ -173,19 +174,20 @@ export function Settings() {
                   <div className="field">
                     <span className="label">Bassin par défaut</span>
                     <div style={{ flex: 1, maxWidth: 200, marginLeft: 'auto' }}>
-                      <Segmented value={s.defaultCourse} onChange={(v) => actions.updateSettings({ defaultCourse: v })} options={COURSES.map((c) => ({ id: c.id, label: c.label }))} />
+                      <Segmented ariaLabel="Bassin par défaut" value={s.defaultCourse} onChange={(v) => actions.updateSettings({ defaultCourse: v })} options={COURSES.map((c) => ({ id: c.id, label: c.label }))} />
                     </div>
                   </div>
                   <div className="field">
                     <span className="label grow">Célébrer les records 🎉</span>
-                    <Toggle on={s.celebrate} onChange={(v) => actions.updateSettings({ celebrate: v })} label="Animation lors d’un nouveau record" />
+                    <Toggle on={s.celebrate} onChange={(v) => actions.updateSettings({ celebrate: v })} label="Célébrer les records" />
                   </div>
                 </div>
               </Section>
 
               <Section title="Application">
                 <div className="list">
-                  <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="Lien d’invitation ou QR code, pour les familles du club" chevron onClick={openShareApp} />
+                  {!isDemo() && <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="Lien d’invitation ou QR code, pour les familles du club" chevron onClick={openShareApp} />}
+                  <Row icon="sparkles" iconBg="#5856d6" title="Montrer l’application à un autre club" sub="Démo avec des nageurs fictifs, sans aucune donnée du club" chevron onClick={openShareDemo} />
                   {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
                   <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
                 </div>
@@ -193,6 +195,11 @@ export function Settings() {
 
               <Section>
                 <div className="list">
+                  {isDemo() ? (
+                    <button className="row danger" onClick={stopDemo}>
+                      <div className="row-body center">Quitter la démo</div>
+                    </button>
+                  ) : (
                   <button
                     className="row danger"
                     onClick={async () => {
@@ -210,6 +217,7 @@ export function Settings() {
                   >
                     <div className="row-body center">Effacer toutes les données</div>
                   </button>
+                  )}
                 </div>
               </Section>
             </>
@@ -221,7 +229,7 @@ export function Settings() {
           <br />
           {data.swims.length} courses · {data.meets.length} compétitions · {formatDate(todayISO())}
         </div>
-      </main>
+      </div>
     </>
   );
 }
@@ -231,7 +239,7 @@ export function About() {
   return (
     <>
       <NavBar title="À propos" back="/settings" wide={wide} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <div className="center" style={{ padding: '8px 0 6px' }}>
           <div className="muted">
             L’application compétition des nageurs de l’Ecole Seraing Natation
@@ -266,7 +274,7 @@ export function About() {
             </>
           }
         />
-      </main>
+      </div>
     </>
   );
 }
@@ -521,6 +529,11 @@ function NotificationsSection() {
   const blocked = pushAdvice(state);
   const tap = (on: boolean) => {
     if (busy) return;
+    // Démonstration : rien n'est activé sur le téléphone (ses vrais réglages restent intacts)
+    if (isDemo()) {
+      overlay.toast('Démo : les notifications arrivent avec l’application du club', '🔔');
+      return;
+    }
     if (on && blocked) {
       reportPushProblem(`bloquee-${state}`);
       // Autorisation bloquée : le guide pas à pas ; autres cas (navigateur, installation) : l'explication
@@ -542,6 +555,7 @@ function NotificationsSection() {
   const [prefs, setPrefs] = useState<PushPrefs>(() => pushPrefs());
   const updatePrefs = (p: PushPrefs) => {
     setPrefs(p);
+    if (isDemo()) return;
     void setPushPrefs(p, pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
   };
   // Choix par nageur suivi (à partir de deux) : notifications coupées pour certains
@@ -565,7 +579,7 @@ function NotificationsSection() {
           <Toggle
             on={state === 'on'}
             onChange={tap}
-            label="Recevoir des notifications pour mes nageurs suivis"
+            label="Notifications de mes nageurs"
             disabled={busy}
           />
         </div>
@@ -599,11 +613,11 @@ function NotificationsSection() {
         </div>
         <div className={`field${pending}`}>
           <span className="label grow">Programme, rappels et finales</span>
-          <Toggle on={prefs.entries} onChange={(v) => updatePrefs({ ...prefs, entries: v })} label="Notifier le programme publié, le rappel avant chaque course et les qualifications en finale" />
+          <Toggle on={prefs.entries} onChange={(v) => updatePrefs({ ...prefs, entries: v })} label="Programme, rappels et finales" />
         </div>
         <div className={`field${pending}`}>
           <span className="label grow">Infos du club</span>
-          <Toggle on={prefs.club} onChange={(v) => updatePrefs({ ...prefs, club: v })} label="Notifier les infos du club : horaires exceptionnels, stages, annonces" />
+          <Toggle on={prefs.club} onChange={(v) => updatePrefs({ ...prefs, club: v })} label="Infos du club" />
         </div>
         {/* Rappel de chaque séance annoncée pour le groupe d'un nageur suivi : même présentation que « Résultats » */}
         <div className={`field${pending}`} id="rappel-entrainements" style={{ flexWrap: 'wrap', paddingBlock: 8 }}>

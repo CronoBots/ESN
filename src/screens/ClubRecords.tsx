@@ -70,9 +70,9 @@ export function ClubRecords() {
     return (
       <>
         <NavBar title="Records du club" back="/records" />
-        <main className="page">
+        <div className="page">
           <div className="card">
-            <Empty
+            <Empty level={2}
               icon="trophy"
               title="Records du club"
               text="Les meilleurs temps de tous les nageurs de l’ESN, par épreuve et par âge. Ils s’affichent dès que la liste du club est chargée."
@@ -83,7 +83,7 @@ export function ClubRecords() {
               }
             />
           </div>
-        </main>
+        </div>
       </>
     );
   }
@@ -97,7 +97,7 @@ export function ClubRecords() {
         back="/records"
         wide={wide}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <div className="stack" style={{ gap: 8 }}>
           <Segmented
             value={shown}
@@ -108,7 +108,7 @@ export function ClubRecords() {
               ...COURSES.map((c) => ({ id: c.id as View, label: official ? `Relevés ${courseLabel(c.id)}` : c.long.split(' (')[0] })),
             ]}
           />
-          <Segmented
+          <Segmented ariaLabel="Filles ou garçons"
             value={gender}
             onChange={setGender}
             options={[
@@ -141,7 +141,7 @@ export function ClubRecords() {
           <OfficialList standings={standings} target={target} />
         ) : records.size === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
-            <Empty icon="trophy" title="Pas encore de record" text="Aucun temps dans cette sélection." />
+            <Empty level={2} icon="trophy" title="Pas encore de record" text="Aucun temps dans cette sélection." />
           </div>
         ) : (
           <DeskColumns
@@ -222,7 +222,7 @@ export function ClubRecords() {
             </>
           )}
         </div>
-      </main>
+      </div>
     </>
   );
 }
@@ -232,7 +232,7 @@ function OfficialList({ standings, target }: { standings: OfficialStanding[]; ta
   if (!standings.length)
     return (
       <div className="card" style={{ marginTop: 16 }}>
-        <Empty icon="trophy" title="Pas de record" text="La liste du club n’a pas de record dans cette catégorie." />
+        <Empty level={2} icon="trophy" title="Pas de record" text="La liste du club n’a pas de record dans cette catégorie." />
       </div>
     );
   return (

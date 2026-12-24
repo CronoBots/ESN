@@ -272,7 +272,7 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
               type="button"
               className="followed-meet-name"
               onClick={() => (onJump ? onJump(swimmer.id) : navigate(`/swimmer/${swimmer.id}`))}
-              aria-label={`Voir les courses de ${fullName(swimmer)}`}
+              title="Voir ses courses"
             >
               <Avatar swimmer={swimmer} size={30} />
               <b>{fullName(swimmer)}</b>

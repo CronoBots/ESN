@@ -233,7 +233,7 @@ export function ProgressChart({
           </g>
         )}
       </svg>
-      <div className={`chart-readout${single ? ' single' : ''}`}>
+      <div className={`chart-readout${single ? ' single' : ''}`} aria-live="polite">
         {readout.map(({ s, p, exact }) => (
           <div key={s.id} className={`readout-row${exact ? '' : ' before'}`}>
             {!single && <span className="line-key" style={{ background: s.color }} aria-hidden="true" />}

@@ -97,6 +97,8 @@
 }
 
 html {
+  /* Élément qui reçoit le focus : jamais caché sous la barre d'onglets flottante */
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--tabbar-gap) + 12px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--bg-solid);
@@ -160,6 +162,54 @@ p,
 .split .sv {
   /* Chiffres de largeur fixe : temps et scores s'alignent d'une ligne à l'autre */
   font-variant-numeric: tabular-nums;
+}
+
+/* Titre de page dans la barre du haut (pages sans grand titre), fenêtres qui prennent le focus */
+h1.navbar-title {
+  margin: 0;
+}
+
+.sheet:focus,
+.action-sheet:focus,
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Champs de saisie : contour visible au clavier (leur « outline: 0 » l'emportait) */
+.field input:focus-visible,
+.split input:focus-visible,
+.textinput:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-field:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Lien dans un paragraphe : souligné, pas seulement coloré */
+p a:not([class]),
+.section-foot a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Lien d'évitement (ordinateur) : visible seulement quand il reçoit le focus */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
 }
 
 .sr-only {
@@ -2235,7 +2285,12 @@ textarea.textinput {
 }
 
 .toggle.on {
-  background: #34c759;
+  background: #188038;
+}
+
+/* Contour du rail éteint : l'interrupteur reste visible sur une carte blanche (contraste 3:1) */
+.toggle:not(.on) {
+  box-shadow: inset 0 0 0 1.5px #86868b;
 }
 
 /* Interrupteur : zone à toucher agrandie (45 px) sans changer son dessin */
@@ -2441,6 +2496,7 @@ textarea.textinput {
 }
 
 .sheet-title {
+  margin: 0;
   padding-top: 8px;
   font-family: var(--font-display);
   font-size: 20px;
@@ -2927,6 +2983,7 @@ textarea.textinput {
   height: 34px;
 }
 
+.empty h2,
 .empty h3 {
   margin: 4px 0 0;
   font-size: 20px;
@@ -3322,9 +3379,144 @@ textarea.textinput {
   padding: 5px 10px;
   border-radius: 999px;
   background: var(--success-soft);
-  color: var(--success);
+  color: #0d6b2a;
   font-size: 13px;
   font-weight: 700;
+}
+
+/* Démonstration (nageurs fictifs) : bandeau en haut des écrans, carte de l'accueil, « Votre club aussi ? » */
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: calc(var(--safe-top) + 8px) calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left));
+  padding: 6px 6px 6px 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand-green), var(--brand-blue));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+.app.demo .navbar {
+  padding-top: 6px;
+}
+
+.demo-badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.demo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.demo-btn.quit {
+  background: #fff;
+  color: var(--brand-blue);
+}
+
+.demo-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 400px) {
+  .demo-more,
+  .demo-btn-label {
+    display: none;
+  }
+
+  .demo-btn {
+    padding: 0 10px;
+  }
+}
+
+@media (min-width: 900px) {
+  .demo-banner {
+    width: 100%;
+    max-width: 760px;
+    margin: 16px auto 0;
+    box-sizing: border-box;
+  }
+}
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 14px;
+  border: 1px dashed var(--separator, rgba(60, 60, 67, 0.29));
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.demo-card b {
+  display: block;
+  font-size: 15px;
+}
+
+.demo-card span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.club-pitch {
+  margin-top: 4px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--success-soft), var(--accent-soft));
+}
+
+.club-pitch h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.club-pitch p {
+  margin: 0 0 14px;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 /* Divers */
@@ -4896,6 +5088,10 @@ button.meet-nav-btn:active {
   background: var(--accent-soft);
 }
 
+.club-session.mine .badge.first {
+  background: var(--card);
+}
+
 .club-session.mine + .club-session {
   border-top-color: transparent;
 }
@@ -5588,7 +5784,7 @@ button.meet-nav-btn:active {
 }
 
 .recap-record {
-  color: #b8860b;
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -5621,9 +5817,10 @@ button.meet-nav-btn:active {
   text-transform: none;
 }
 
-/* Réglages de notification choisis avant l'activation : enregistrés, mais pas encore actifs */
-.push-pending {
-  opacity: 0.5;
+/* Réglages de notification choisis avant l'activation : enregistrés, mais pas encore actifs (libellé
+   atténué, contraste suffisant ; les commandes restent lisibles et utilisables) */
+.push-pending > .label {
+  color: var(--text-2);
 }
 
 /* =========================================================================
@@ -5655,6 +5852,17 @@ button.meet-nav-btn:active {
 .pcard-id {
   flex: 1;
   min-width: 0;
+}
+
+.pcard-name {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.pcard-name .pcard-first,
+.pcard-name .pcard-last {
+  display: block;
 }
 
 .pcard-first {
@@ -5727,6 +5935,18 @@ button.meet-nav-btn:active {
 /* Intitulés des faits sur une ligne (« COMPÉTITIONS ») */
 .pcard-facts dt {
   white-space: nowrap;
+}
+
+/* Très petit écran (320 px) : « COMPÉTITIONS » tient dans sa colonne */
+@media (max-width: 360px) {
+  .pcard-facts > div {
+    padding: 0 3px;
+  }
+
+  .pcard-facts dt {
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+  }
 }
 
 .pcard-facts > div + div {

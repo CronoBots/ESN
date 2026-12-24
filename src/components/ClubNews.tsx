@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { smooth } from '../lib/motion';
 import {
   clubReminders,
   currentNotices,
@@ -77,7 +78,7 @@ function TrainingReminderLink() {
   const mode = pushState() === 'on' ? pushPrefs().trainings : 'none';
   const open = () => {
     navigate('/settings');
-    setTimeout(() => document.getElementById('rappel-entrainements')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+    setTimeout(() => document.getElementById('rappel-entrainements')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 350);
   };
   return (
     <button className="club-news-link" onClick={open}>
@@ -220,7 +221,7 @@ export function ClubNews() {
 function openClubNews() {
   navigate('/esn');
   // L'onglet s'affiche puis la section est amenée à l'écran
-  setTimeout(() => document.getElementById('club-news')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  setTimeout(() => document.getElementById('club-news')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 350);
 }
 
 function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; today: string }) {

@@ -52,9 +52,9 @@ export function Relays({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Relais" back="/meets" large={false} />
-        <main className="page">
+        <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
-        </main>
+        </div>
       </>
     );
   }
@@ -62,7 +62,7 @@ export function Relays({ id }: { id: string }) {
   return (
     <>
       <NavBar title="Relais" subtitle={meet.name} back={`/meet/${meet.id}/bassin`} large={false} wide={wide} />
-      <main className={`page relays${wide ? ' wide' : ''}`}>
+      <div className={`page relays${wide ? ' wide' : ''}`}>
         <Segmented
           value={kind}
           onChange={setKind}
@@ -146,7 +146,7 @@ export function Relays({ id }: { id: string }) {
           Somme des records perso en 50 m (bassin de {courseLabel(meet.course)}) : une estimation, les départs lancés du relais font souvent
           mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}
         </div>
-      </main>
+      </div>
     </>
   );
 }

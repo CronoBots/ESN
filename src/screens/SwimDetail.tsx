@@ -27,9 +27,9 @@ export function SwimDetail({ id }: { id: string }) {
     return (
       <>
         <NavBar title="Course" back large={false} />
-        <main className="page">
+        <div className="page">
           <Empty icon="stopwatch" title="Course introuvable" />
-        </main>
+        </div>
       </>
     );
   }
@@ -86,7 +86,7 @@ export function SwimDetail({ id }: { id: string }) {
         large={false}
         wide={wide}
       />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         {/* Ordinateur : le temps, la série et les passages à gauche, les détails à droite */}
         <DeskPair
           left={
@@ -263,7 +263,7 @@ export function SwimDetail({ id }: { id: string }) {
             </Section>
           }
         />
-      </main>
+      </div>
     </>
   );
 }

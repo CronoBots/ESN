@@ -1,4 +1,5 @@
 import type { Swimmer } from '../store/types';
+import { isDemo } from './demo';
 import { pushRpc, swimmerKey, VAPID_PUBLIC_KEY } from './pushKey';
 
 /*
@@ -347,6 +348,7 @@ async function save(sub: PushSubscription, swimmers: Swimmer[], force = false) {
  * `on` ou `denied` ; en cas d'échec, une PushError explique quoi faire.
  */
 export async function enablePush(swimmers: Swimmer[]): Promise<PushState> {
+  if (isDemo()) throw new PushError('Démonstration : les notifications arrivent avec l’application du club, pour vos vrais nageurs.', undefined, 'demo');
   let permission: NotificationPermission;
   try {
     // Demande mise de côté par le navigateur (Chrome sur Android) : pas de réponse, l'interrupteur est rendu
@@ -384,6 +386,7 @@ export async function enablePush(swimmers: Swimmer[]): Promise<PushState> {
 }
 
 export async function disablePush(): Promise<void> {
+  if (isDemo()) return;
   write(ON, null);
   write(SENT, null);
   const sub = await subscription(false).catch(() => null);
@@ -394,7 +397,8 @@ export async function disablePush(): Promise<void> {
 
 /** Au lancement et quand les nageurs suivis changent : abonnement tenu à jour (renouvelé s'il a expiré). */
 export async function refreshPush(swimmers: Swimmer[]): Promise<void> {
-  if (pushState() !== 'on') return;
+  // Démonstration : l'abonnement du téléphone (vrais nageurs suivis) n'est jamais remplacé par les nageurs fictifs
+  if (isDemo() || pushState() !== 'on') return;
   const sub = await subscription(true);
   if (sub) await save(sub, swimmers);
 }
@@ -404,6 +408,7 @@ export async function refreshPush(swimmers: Swimmer[]): Promise<void> {
  * (la liste des compétitions de ce site n'est lisible que dans un navigateur). Une fois par heure au plus.
  */
 export function reportLiveMeet(liveId: string) {
+  if (isDemo()) return;
   const seen: Record<string, number> = (() => {
     try {
       return JSON.parse(read(LIVE) ?? '{}');
@@ -420,6 +425,7 @@ export function reportLiveMeet(liveId: string) {
 
 /** Change les types de notification ; l'abonnement est mis à jour tout de suite. */
 export async function setPushPrefs(prefs: PushPrefs, swimmers: Swimmer[]): Promise<void> {
+  if (isDemo()) return;
   write(KINDS, JSON.stringify(prefs));
   await refreshPush(swimmers);
 }

@@ -23,7 +23,7 @@ export function ChampionshipsScreen() {
   return (
     <>
       <NavBar title="Championnats" subtitle={swimmer.firstName ? `Temps limites ${deName(swimmer.firstName)}` : 'Temps limites'} back="/records" wide={wide} />
-      <main className={`page${wide ? ' wide' : ''}`}>
+      <div className={`page${wide ? ' wide' : ''}`}>
         <SwimmerChips swimmer={swimmer} />
         {wide ? (
           // Ordinateur : temps limites à gauche, total de points des championnats par âge à droite
@@ -43,7 +43,7 @@ export function ChampionshipsScreen() {
             {foot}
           </>
         )}
-      </main>
+      </div>
     </>
   );
 }
