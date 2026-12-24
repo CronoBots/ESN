@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { overlay, Segmented, SheetLayout } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
+import { getState } from '../store/store';
+import { inviteUrl } from '../lib/clubKey';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -79,9 +81,35 @@ interface Step {
   note?: ReactNode;
 }
 
+/**
+ * iPhone : l'application installée ne partage pas les données de Safari et s'ouvre sans le lien d'invitation.
+ * On copie donc le lien avant l'installation ; à la première ouverture, « Coller le lien d'invitation » suffit.
+ */
+function copyInvite() {
+  const code = getState().settings.club?.code;
+  const link = inviteUrl(code, `${location.origin}${location.pathname}`);
+  navigator.clipboard
+    .writeText(link)
+    .then(() => overlay.toast('Lien d’invitation copié', '🔗'))
+    .catch(() => overlay.toast('Copie impossible : gardez le message qui contient le lien d’invitation', '⚠️'));
+}
+
 function steps(platform: Platform): Step[] {
   if (platform === 'ios') {
     const list: Step[] = [];
+    const withKey = !!getState().settings.club?.code && !isStandalone();
+    if (withKey)
+      list.push({
+        title: (
+          <>
+            Copiez votre lien d’invitation :{' '}
+            <button className="btn small" onClick={copyInvite}>
+              <Icon name="link" /> Copier le lien
+            </button>
+          </>
+        ),
+        note: 'L’application installée le demandera une seule fois, à la première ouverture.',
+      });
     if (inAppBrowser())
       list.push({
         title: (
@@ -134,7 +162,9 @@ function steps(platform: Platform): Step[] {
             Ouvrez <b>ESN Compétition</b> depuis l’écran d’accueil.
           </>
         ),
-        note: 'Elle s’ouvre en plein écran, directement sur les nageurs de l’ESN. Sur iPhone, choisissez à nouveau vos nageurs suivis la première fois.',
+        note: withKey
+          ? 'Elle s’ouvre en plein écran. La première fois, touchez « Coller le lien d’invitation » (le lien copié à l’étape 1), puis choisissez vos nageurs suivis.'
+          : 'Elle s’ouvre en plein écran, directement sur les nageurs de l’ESN. Sur iPhone, choisissez à nouveau vos nageurs suivis la première fois.',
       },
     );
     return list;

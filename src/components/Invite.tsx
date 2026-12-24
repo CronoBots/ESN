@@ -83,6 +83,15 @@ async function qrPoster(link: string): Promise<Blob> {
 function ShareSheet({ close }: { close: () => void }) {
   const link = inviteLink();
   const [copied, setCopied] = useState(false);
+  // Sans clé sur ce téléphone (accès à renouveler), le lien n'ouvrirait pas l'application
+  if (!getState().settings.club?.code || getState().settings.club?.expired)
+    return (
+      <SheetLayout title="Partager aux parents" onCancel={close} cancelLabel="Fermer">
+        <div className="invite">
+          <p className="invite-lead">Ce téléphone n’a pas de lien d’invitation à jour : rouvrez celui reçu d’un parent du club (onglet Club), puis revenez ici pour le partager.</p>
+        </div>
+      </SheetLayout>
+    );
 
   const copy = async () => {
     try {
