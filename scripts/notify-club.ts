@@ -5,11 +5,16 @@
  * suivent un nageur de ce groupe (liste chiffrée du club). Le message part une fois le site déployé, pour que
  * la notification ouvre une page à jour.
  *
+ * Avec l'argument « entrainements » (.github/workflows/trainings.yml, toutes les heures) : rappel de chaque séance
+ * annoncée par le club (infos « horaires ») aux téléphones qui ont choisi le rappel la veille (vers 18 h) ou le jour
+ * même (3 heures avant), seulement pour les groupes de leurs nageurs suivis. Chaque rappel part une seule fois.
+ *
  * Lancé par .github/workflows/club-news.yml, regroupé pour Node par rolldown. Variables :
  *   ESN_PUSH_TOKEN      jeton du robot (base des abonnements)       — secret GitHub
  *   VAPID_PRIVATE_KEY   clé privée des notifications                — secret GitHub
  *   NOTIFY_DRY=1        essai : rien n'est envoyé ni marqué, les messages sont affichés
  *   NOTIFY_TODAY        jour de référence (essai), « 2026-12-23 »
+ *   NOTIFY_NOW          heure de référence (essai, rappels d'entraînement), « 17:30 »
  */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -17,7 +22,7 @@ import webpush from 'web-push';
 import { decryptRoster } from '../src/lib/roster';
 // @ts-expect-error script Node sans types
 import { robotClubKey } from './club-key.mjs';
-import { freshClubNews, parseClubCalendar } from '../src/lib/clubCalendar';
+import { dueTrainingReminders, freshClubNews, parseClubCalendar } from '../src/lib/clubCalendar';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 
 const TOKEN = process.env.ESN_PUSH_TOKEN ?? '';
@@ -47,6 +52,14 @@ async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
 const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 /** Jour à Bruxelles (AAAA-MM-JJ). */
 const brusselsDay = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
+/** Heure à Bruxelles, en minutes depuis minuit. */
+function brusselsMinutes(): number {
+  const [h, m] = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date())
+    .split(':')
+    .map(Number);
+  return h * 60 + m;
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Attend que le site déployé publie ces infos (au plus 15 minutes). */
@@ -72,14 +85,8 @@ function messageOf(n: { title: string; body: string }): { title: string; body: s
   return { title: `Infos du club · ${n.title}`, body };
 }
 
-async function main() {
-  const today = process.env.NOTIFY_TODAY ?? brusselsDay();
-  const news = freshClubNews(parseClubCalendar(json('public/data/club-calendar.json')), today);
-  if (!news.length) {
-    console.log('Infos du club : rien de nouveau à annoncer.');
-    return;
-  }
-  // Groupe de chaque nageur de la liste du club, par son code (le même que celui des abonnements)
+/** Groupe (A, B, C) de chaque nageur de la liste du club, par son code (le même que celui des abonnements). */
+async function rosterGroups(): Promise<Map<string, string>> {
   // Clé du club : base Supabase (jeton du robot) ou ESN_CODE ; sans elle (essai), pas de tri par groupe
   const clubKey = await robotClubKey(TOKEN).catch(() => '');
   const roster = clubKey ? await decryptRoster(json('public/data/club-roster.json'), clubKey) : { members: [] };
@@ -88,34 +95,36 @@ async function main() {
     if (m.former || !m.group) continue;
     for (const who of [m, ...(m.aliases ?? [])]) groupOf.set(await swimmerKey(who), m.group);
   }
+  return groupOf;
+}
+
+interface Message {
+  key: string;
+  title: string;
+  body: string;
+  groups: string[];
+  /** Type d'abonnement qui reçoit ce message. */
+  kind: string;
+}
+
+/** Envoi de chaque message (une seule fois) aux téléphones abonnés à son type et qui suivent un nageur de ses groupes. */
+async function send(messages: Message[], groupOf: Map<string, string>, ttl: number): Promise<{ sent: number; subs: number }> {
   const reaches = (s: Pick<Sub, 'swimmers'>, groups: string[]) => !groups.length || s.swimmers.some((k) => groups.includes(groupOf.get(k) ?? ''));
-
-  if (DRY) {
-    for (const n of news) {
-      const m = messageOf(n);
-      console.log(`[essai] ${m.title}\n        ${m.body}\n        → groupes : ${n.groups.join(', ') || 'tous'}`);
-    }
-    return;
-  }
-  if (!TOKEN) throw new Error('jeton du robot absent');
-  if (!(await waitDeployed(news.map((n) => n.key), today))) console.warn('Site pas encore à jour après 15 minutes : envoi quand même.');
-
-  const subs = (await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN })).filter((s) => (s.kinds ?? []).includes('club'));
+  const subs = await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN });
   webpush.setVapidDetails('https://cronobots.github.io/ESN/', VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY ?? '');
   let sent = 0;
   const dropped = new Set<string>();
-  for (const n of news) {
-    // Une seule fois par info, même si le fichier est republié
+  for (const n of messages) {
+    // Une seule fois par message, même si le robot repasse ou si le fichier est republié
     if (!(await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(n.key).digest('hex') }))) continue;
-    const m = messageOf(n);
     const tag = `club-${createHash('sha1').update(n.key).digest('hex').slice(0, 12)}`;
     for (const s of subs) {
-      if (dropped.has(s.endpoint) || !reaches(s, n.groups)) continue;
+      if (dropped.has(s.endpoint) || !(s.kinds ?? []).includes(n.kind) || !reaches(s, n.groups)) continue;
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: m.title, body: m.body, tag, url: './#/esn' }),
-          { TTL: 24 * 3600, urgency: 'normal' },
+          JSON.stringify({ title: n.title, body: n.body, tag, url: './#/esn' }),
+          { TTL: ttl, urgency: 'normal' },
         );
         sent++;
       } catch (e) {
@@ -128,10 +137,49 @@ async function main() {
       }
     }
   }
-  console.log(`Infos du club : ${news.length} nouveauté(s), ${sent} envoi(s) vers ${subs.length} téléphone(s) abonné(s).`);
+  return { sent, subs: subs.filter((s) => messages.some((n) => (s.kinds ?? []).includes(n.kind))).length };
 }
 
-main().catch((e) => {
-  console.error(`Infos du club : ${(e as Error).message}`);
+function dryRun(messages: Message[]) {
+  for (const m of messages) console.log(`[essai] ${m.title}\n        ${m.body}\n        → ${m.kind}, groupes : ${m.groups.join(', ') || 'tous'}`);
+}
+
+async function news() {
+  const today = process.env.NOTIFY_TODAY ?? brusselsDay();
+  const fresh = freshClubNews(parseClubCalendar(json('public/data/club-calendar.json')), today);
+  if (!fresh.length) {
+    console.log('Infos du club : rien de nouveau à annoncer.');
+    return;
+  }
+  const messages = fresh.map((n) => ({ ...n, ...messageOf(n), kind: 'club' }));
+  if (DRY) return dryRun(messages);
+  if (!TOKEN) throw new Error('jeton du robot absent');
+  const groupOf = await rosterGroups();
+  if (!(await waitDeployed(fresh.map((n) => n.key), today))) console.warn('Site pas encore à jour après 15 minutes : envoi quand même.');
+  const { sent, subs } = await send(messages, groupOf, 24 * 3600);
+  console.log(`Infos du club : ${fresh.length} nouveauté(s), ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s).`);
+}
+
+async function trainings() {
+  const today = process.env.NOTIFY_TODAY ?? brusselsDay();
+  const [h, m] = (process.env.NOTIFY_NOW ?? '').split(':').map(Number);
+  const now = process.env.NOTIFY_NOW ? h * 60 + (m || 0) : brusselsMinutes();
+  const due = dueTrainingReminders(parseClubCalendar(json('public/data/club-calendar.json')), today, now);
+  if (!due.length) {
+    console.log('Rappels d’entraînement : aucun à envoyer maintenant.');
+    return;
+  }
+  const messages = due.map((r) => ({ key: r.key, title: r.title, body: r.body, groups: r.groups, kind: `training-${r.mode}` }));
+  if (DRY) return dryRun(messages);
+  if (!TOKEN) throw new Error('jeton du robot absent');
+  // Un rappel n'a plus de sens après la séance : il expire au bout de 6 heures
+  const { sent, subs } = await send(messages, await rosterGroups(), 6 * 3600);
+  console.log(`Rappels d’entraînement : ${due.length} séance(s), ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s).`);
+}
+
+const MODE = process.argv[2] === 'entrainements' ? 'trainings' : 'news';
+
+(MODE === 'trainings' ? trainings() : news()).catch((e) => {
+  console.error(`${MODE === 'trainings' ? 'Rappels d’entraînement' : 'Infos du club'} : ${(e as Error).message}`);
   process.exitCode = 1;
 });

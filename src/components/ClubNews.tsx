@@ -13,6 +13,7 @@ import {
 } from '../lib/clubCalendar';
 import { formatDate, formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
 import { capitalize } from '../lib/text';
+import { pushPrefs, pushState } from '../lib/push';
 import { navigate } from '../router';
 import { useData } from '../store/store';
 import type { Swimmer } from '../store/types';
@@ -71,6 +72,22 @@ function SessionRow({ s, cal, mine, today }: { s: ClubSession; cal: ClubCalendar
   );
 }
 
+/** Rappel des séances par notification : son état, et le lien vers le réglage (Réglages › Notifications). */
+function TrainingReminderLink() {
+  const mode = pushState() === 'on' ? pushPrefs().trainings : 'none';
+  const open = () => {
+    navigate('/settings');
+    setTimeout(() => document.getElementById('rappel-entrainements')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+  };
+  return (
+    <button className="club-news-link" onClick={open}>
+      <Icon name="bell" />
+      {mode === 'none' ? 'Recevoir un rappel avant chaque séance' : `Rappel ${mode === 'eve' ? 'la veille' : 'le jour même'} activé · modifier`}
+      <Icon name="chevronRight" />
+    </button>
+  );
+}
+
 /** Liens d'une info : page du club à l'extérieur, ou page de l'application. */
 function NoticeLinks({ n }: { n: ClubNotice }) {
   return (
@@ -114,6 +131,7 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
           ))}
         </ul>
       )}
+      {!!n.sessions?.length && <TrainingReminderLink />}
       <NoticeLinks n={n} />
     </article>
   );

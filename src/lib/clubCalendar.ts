@@ -270,6 +270,62 @@ export function freshClubNews(cal: ClubCalendar | null, today: string): { key: s
   return [...notices, ...stages];
 }
 
+/** Rappel d'un entraînement : la veille au soir, ou le jour même quelques heures avant. */
+export type TrainingMode = 'eve' | 'day';
+
+/** Heure de début d'une séance (« 18 h – 20 h », « 9h30-11h »), en minutes depuis minuit ; null si absente. */
+export function sessionStart(time?: string): number | null {
+  const m = time ? /(\d{1,2})\s*h\s*(\d{2})?/i.exec(time) : null;
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/** Heures d'envoi des rappels (heure de Bruxelles, minutes depuis minuit). */
+export const TRAINING_EVE_FROM = 18 * 60;
+const TRAINING_EVE_UNTIL = 22 * 60;
+const TRAINING_DAY_BEFORE = 3 * 60;
+const TRAINING_DAY_EARLIEST = 6 * 60;
+const TRAINING_DAY_NO_TIME = 12 * 60;
+
+export interface TrainingReminder {
+  /** Clé d'envoi unique (une seule fois par séance et par mode). */
+  key: string;
+  mode: TrainingMode;
+  date: string;
+  groups: string[];
+  title: string;
+  body: string;
+}
+
+/**
+ * Rappels d'entraînement à envoyer maintenant (`now` : minutes depuis minuit, heure de Bruxelles), pour les
+ * séances annoncées par le club (infos « horaires ») : la veille entre 18 h et 22 h, le jour même 3 heures avant
+ * le début (pas avant 6 h ; à midi si l'heure n'est pas donnée), jusqu'au début de la séance. Un robot en retard
+ * envoie donc encore le rappel, jamais après coup.
+ */
+export function dueTrainingReminders(cal: ClubCalendar | null, today: string, now: number): TrainingReminder[] {
+  if (!cal) return [];
+  const tomorrow = addDays(today, 1);
+  const out: TrainingReminder[] = [];
+  for (const n of cal.notices ?? []) {
+    for (const s of n.sessions ?? []) {
+      const start = sessionStart(s.time);
+      const time = s.time ? ` · ${s.time.replace(/ – /g, '\u00a0–\u00a0')}` : '';
+      const base = { date: s.date, groups: s.groups, body: n.title };
+      const key = (mode: TrainingMode) => `entrainement|${mode}|${s.date}|${s.time ?? ''}|${s.groups.join(',')}`;
+      if (s.date === tomorrow && now >= TRAINING_EVE_FROM && now < TRAINING_EVE_UNTIL)
+        out.push({ ...base, key: key('eve'), mode: 'eve', title: `Entraînement demain${time}` });
+      if (s.date === today) {
+        const from = start == null ? TRAINING_DAY_NO_TIME : Math.max(start - TRAINING_DAY_BEFORE, TRAINING_DAY_EARLIEST);
+        if (now >= from && now < (start ?? TRAINING_EVE_UNTIL)) out.push({ ...base, key: key('day'), mode: 'day', title: `Entraînement aujourd’hui${time}` });
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Infos du club à afficher aujourd'hui : celles datées d'abord (horaires exceptionnels), puis celles de toute la
  * saison. Les séances déjà passées sont retirées ; une info datée dont toutes les séances sont passées reste

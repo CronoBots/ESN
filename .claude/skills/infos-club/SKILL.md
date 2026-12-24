@@ -35,7 +35,7 @@ de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos
    | Fichier d'inscriptions « inscription_ESN_pour_… » | skill `inscriptions-club` |
    | Convocation à une compétition | `absenceBy` de la compétition (heure limite), lignes utiles dans `practical` |
    | « Informations utiles » de l'organisateur, invitation | `venue`, `practical` (horaires, accès, paiement, public), `infoUrl` |
-   | Horaires changés, piscine fermée, séances des vacances | `notices` : `kind: "horaires"`, `from`/`until`, `sessions` par groupe |
+   | Horaires changés, piscine fermée, séances des vacances | `notices` : `kind: "horaires"`, `from`/`until`, `sessions` par groupe (`date`, `time` « 18 h – 20 h », `groups`) : chaque séance déclenche aussi le rappel des entraînements (la veille vers 18 h ou le jour même 3 heures avant, choix de Réglages › Notifications ; robot `.github/workflows/trainings.yml`), d'où l'heure de début à recopier telle quelle |
    | Stage (lieu, dates, conditions) | `stages` (avec `date`), jamais dans `events` |
    | Règle du club (absence, officiels, certificat médical) | `notices` : `kind: "regle"`, sans dates |
    | Équipement, boutique, encadrement de la saison | `notices` : `equipement`, `encadrement` (remplace l'ancienne) |
@@ -50,5 +50,8 @@ de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos
 5. **Publie** : vérifie l'absence de nom et de coordonnées dans le diff, commit « Infos du club (courriels du JJ/MM/AAAA) »,
    `git pull`, push sur `main`. Le workflow « Infos du club » attend le déploiement puis envoie les nouveautés (une fois
    chacune) aux téléphones abonnés au type « Infos du club » (Réglages, actif par défaut).
+   Les séances (`sessions`) sont rappelées ensuite toutes seules, séance par séance, aux familles des groupes concernés
+   qui ont gardé le « Rappel des entraînements » (Réglages, la veille par défaut). Essai sans envoi :
+   `NOTIFY_DRY=1 NOTIFY_TODAY=2027-01-04 NOTIFY_NOW=18:30 node .notify-build/notify-club.mjs entrainements`.
 6. **Compte rendu** à l'utilisateur, en français : ce qui a été ajouté, ce qui a été écarté (et pourquoi), ce qui manque
    (par exemple les horaires d'entraînement habituels de chaque groupe, jamais envoyés par courriel jusqu'ici).

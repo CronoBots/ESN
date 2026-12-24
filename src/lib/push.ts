@@ -11,26 +11,35 @@ const ON = 'esn-notifications';
 const KINDS = 'esn-notifications-types';
 
 /**
- * Types de notification : résultats (tous, ou records perso seulement), programme (engagements, finales) et
- * infos du club (horaires exceptionnels, stages, annonces ; celles d'un groupe seulement à ses familles).
+ * Types de notification : résultats (tous, ou records perso seulement), programme (engagements, finales),
+ * infos du club (horaires exceptionnels, stages, annonces ; celles d'un groupe seulement à ses familles) et
+ * rappel des entraînements du groupe (la veille ou le jour même).
  */
 export interface PushPrefs {
   results: 'all' | 'pb' | 'none';
   entries: boolean;
   club: boolean;
+  /** Rappel des entraînements du groupe : la veille au soir, le jour même, ou aucun. */
+  trainings: 'eve' | 'day' | 'none';
 }
 export function pushPrefs(): PushPrefs {
   try {
     const p = JSON.parse(read(KINDS) ?? '{}') as Partial<PushPrefs>;
-    return { results: p.results === 'pb' || p.results === 'none' ? p.results : 'all', entries: p.entries !== false, club: p.club !== false };
+    return {
+      results: p.results === 'pb' || p.results === 'none' ? p.results : 'all',
+      entries: p.entries !== false,
+      club: p.club !== false,
+      trainings: p.trainings === 'day' || p.trainings === 'none' ? p.trainings : 'eve',
+    };
   } catch {
-    return { results: 'all', entries: true, club: true };
+    return { results: 'all', entries: true, club: true, trainings: 'eve' };
   }
 }
 export const kindsOf = (p: PushPrefs) => [
   ...(p.results === 'all' ? ['results'] : p.results === 'pb' ? ['pb'] : []),
   ...(p.entries ? ['entries'] : []),
   ...(p.club ? ['club'] : []),
+  ...(p.trainings === 'none' ? [] : [`training-${p.trainings}`]),
 ];
 const SENT = 'esn-notifications-envoye';
 const LIVE = 'esn-direct-signale';

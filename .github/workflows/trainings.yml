@@ -1,0 +1,49 @@
+name: Rappels d'entraînement
+
+# Toutes les heures : rappel de chaque séance annoncée par le club (infos « horaires », séances datées) aux téléphones
+# qui l'ont choisi dans Réglages › Notifications, la veille vers 18 h ou le jour même 3 heures avant, seulement pour
+# les groupes de leurs nageurs suivis (scripts/notify-club.ts entrainements). Chaque rappel part une seule fois.
+# Sans séance aujourd'hui ni demain, le passage s'arrête tout de suite, sans rien installer.
+on:
+  schedule:
+    - cron: '17 4-20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trainings
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        name: Séance aujourd'hui ou demain ?
+        run: |
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const day = (d) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Brussels' }).format(d);
+            const days = [day(new Date()), day(new Date(Date.now() + 86400000))];
+            const cal = JSON.parse(readFileSync('public/data/club-calendar.json', 'utf8'));
+            const due = (cal.notices ?? []).some((n) => (n.sessions ?? []).some((s) => days.includes(s.date)));
+            console.log('due=' + due);
+          " >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.due == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.check.outputs.due == 'true'
+        run: npm ci
+      - if: steps.check.outputs.due == 'true'
+        run: npx rolldown -c scripts/notify-club.rolldown.config.mjs
+      - if: steps.check.outputs.due == 'true'
+        run: node .notify-build/notify-club.mjs entrainements
+        env:
+          ESN_PUSH_TOKEN: ${{ secrets.ESN_PUSH_TOKEN }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

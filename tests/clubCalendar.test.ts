@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { absenceOpen, clubReminders, currentNotices, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, parseClubCalendar, publishedMeet, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
+import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, parseClubCalendar, publishedMeet, sessionStart, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -171,3 +171,54 @@ describe('calendrier du club', () => {
   });
 });
 
+
+describe('rappel des entraînements', () => {
+  const c = parseClubCalendar({
+    ...JSON.parse(readFileSync('public/data/club-calendar.json', 'utf8')),
+    notices: [
+      {
+        title: 'Entraînements à la piscine Test',
+        text: 'Piscine fermée.',
+        sessions: [
+          { date: '2027-01-05', time: '18 h – 20 h', groups: ['A', 'C'] },
+          { date: '2027-01-06', time: '8h30 - 10h', groups: ['B'] },
+          { date: '2027-01-07', groups: ['A'] },
+        ],
+      },
+    ],
+  });
+  const at = (day: string, hm: string) => {
+    const [h, m] = hm.split(':').map(Number);
+    return dueTrainingReminders(c, day, h * 60 + m).map((r) => `${r.mode} ${r.date} ${r.groups.join('')} ${r.title}`);
+  };
+
+  it('lit l’heure de début de la séance', () => {
+    expect(sessionStart('18 h – 20 h')).toBe(18 * 60);
+    expect(sessionStart('8h30 - 10h')).toBe(8 * 60 + 30);
+    expect(sessionStart('à préciser')).toBeNull();
+    expect(sessionStart(undefined)).toBeNull();
+  });
+
+  it('la veille entre 18 h et 22 h, le jour même 3 heures avant le début, jamais après', () => {
+    expect(at('2027-01-04', '17:59')).toEqual([]);
+    expect(at('2027-01-04', '18:17')).toEqual(['eve 2027-01-05 AC Entraînement demain · 18 h\u00a0–\u00a020 h']);
+    expect(at('2027-01-04', '22:00')).toEqual([]);
+    expect(at('2027-01-05', '14:59')).toEqual([]);
+    expect(at('2027-01-05', '15:17')[0]).toMatch(/^day 2027-01-05 AC Entraînement aujourd’hui/);
+    expect(at('2027-01-05', '18:00').filter((r) => r.startsWith('day'))).toEqual([]);
+    // Séance du matin : pas avant 6 h ; la veille au soir, celle du lendemain
+    expect(at('2027-01-06', '05:59')).toEqual([]);
+    expect(at('2027-01-06', '06:17')).toEqual(['day 2027-01-06 B Entraînement aujourd’hui · 8h30 - 10h']);
+    // Sans heure : à midi
+    expect(at('2027-01-07', '11:59')).toEqual([]);
+    expect(at('2027-01-07', '12:17')).toEqual(['day 2027-01-07 A Entraînement aujourd’hui']);
+  });
+
+  it('une clé par séance et par mode : chaque rappel ne part qu’une fois', () => {
+    const eve = dueTrainingReminders(c, '2027-01-04', 19 * 60);
+    const day = dueTrainingReminders(c, '2027-01-05', 16 * 60).filter((r) => r.mode === 'day');
+    expect(eve[0].key).not.toBe(day[0].key);
+    expect(dueTrainingReminders(c, '2027-01-04', 20 * 60)[0].key).toBe(eve[0].key);
+    expect(eve[0].body).toBe('Entraînements à la piscine Test');
+  });
+});

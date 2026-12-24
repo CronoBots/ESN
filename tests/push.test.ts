@@ -67,3 +67,15 @@ describe('notifications : choix par nageur suivi', async () => {
     expect(pushTargets({ swimmers, settings: { pushMuted: ['emma', 'lucas'] } })).toEqual([]);
   });
 });
+
+describe('notifications : rappel des entraînements', async () => {
+  const { kindsOf, pushPrefs } = await import('../src/lib/push');
+
+  it('la veille par défaut ; le jour même ou aucun selon le choix des Réglages', () => {
+    expect(pushPrefs().trainings).toBe('eve');
+    const base = { results: 'all', entries: true, club: true } as const;
+    expect(kindsOf({ ...base, trainings: 'eve' })).toEqual(['results', 'entries', 'club', 'training-eve']);
+    expect(kindsOf({ ...base, trainings: 'day' })).toContain('training-day');
+    expect(kindsOf({ ...base, trainings: 'none' }).some((k) => k.startsWith('training'))).toBe(false);
+  });
+});
