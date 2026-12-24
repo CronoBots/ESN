@@ -15,7 +15,7 @@ import { sameSwimmer } from '../lib/results';
 import { normName } from '../lib/results';
 import { formatDate, formatDayMonth } from '../lib/dates';
 import { CLUB } from '../club';
-import { LINK_KEY, TRANSITION_KEY, sameKey } from '../lib/clubKey';
+import { LINK_KEY, sameKey } from '../lib/clubKey';
 import type { NationalRank, Swim, Swimmer } from '../store/types';
 import { parseRankingsText } from '../lib/rankings';
 import { recordHolders } from '../lib/clubRecords';
@@ -283,10 +283,10 @@ export function useRosterAvailable(): boolean {
 }
 
 /** Déverrouille la liste du club avec son code et ajoute tous les membres. */
-/** Clés à essayer, dans l'ordre : collée, lien d'invitation, gardée sur le téléphone, transition. */
+/** Clés à essayer, dans l'ordre : collée, lien d'invitation, gardée sur le téléphone. */
 function candidateKeys(extra?: string): string[] {
   const club = getState().settings.club;
-  const list = [extra, LINK_KEY, club && !club.expired ? club.code : undefined, TRANSITION_KEY, club?.code];
+  const list = [extra, LINK_KEY, club && !club.expired ? club.code : undefined, club?.code];
   const out: string[] = [];
   for (const k of list) if (k && !out.some((o) => sameKey(o, k))) out.push(k.trim());
   return out;
@@ -366,7 +366,7 @@ export async function refreshClubRoster(): Promise<number> {
     return added;
   } catch (e) {
     if (!(e instanceof WrongCodeError)) return 0;
-    // Le club a changé de clé : celle du lien d'invitation ou de la mise à jour (transition) ; sinon, à redemander
+    // Le club a changé de clé : celle du lien d'invitation ; sinon, à redemander
     const before = getState().swimmers.length;
     const others = candidateKeys().filter((k) => !sameKey(k, club.code));
     if ((await unlockClub(others, enc)) === 'ok') return Math.max(0, getState().swimmers.length - before);

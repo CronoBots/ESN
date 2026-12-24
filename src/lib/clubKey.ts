@@ -2,15 +2,9 @@
  * Clé du club (fichiers chiffrés de public/data) : jamais écrite dans le dépôt. Les familles la reçoivent
  * dans le lien d'invitation (…/ESN/?cle=ESN-…), le téléphone la garde ensuite (réglages, IndexedDB) et
  * l'application la remet dans le lien et le QR code qu'un parent partage.
- *
- * Transition : jusqu'au 15 février 2027, le déploiement injecte la clé dans l'application (VITE_CLUB_KEY)
- * pour les téléphones déjà installés, qui la gardent à la mise à jour suivante ; ensuite, seul le lien
- * d'invitation la donne.
+ * Elle n'est jamais mise dans l'application publiée : le site est public, chacun pourrait l'y lire.
  */
 import { normalizeCode } from './roster';
-
-/** Clé injectée au déploiement pendant la transition (absente ensuite). */
-export const TRANSITION_KEY: string | undefined = import.meta.env.VITE_CLUB_KEY || undefined;
 
 /** Paramètres acceptés dans un lien : « cle » ; « code » pour les anciens liens. */
 const PARAMS = ['cle', 'code'];

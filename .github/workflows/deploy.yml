@@ -63,8 +63,8 @@ jobs:
           cache: npm
       - run: npm ci
       # Clé du club (jamais dans le dépôt) : lue dans la base avec le jeton du robot, masquée dans les journaux.
-      # Tests : contrôles sur les vrais fichiers chiffrés. Transition (jusqu'au 15 février 2027) : les téléphones
-      # déjà installés la reçoivent avec la mise à jour de l'application ; ensuite, seul le lien d'invitation la donne.
+      # Sert seulement aux contrôles sur les vrais fichiers chiffrés : elle n'est jamais mise dans le site publié
+      # (public) ; seul le lien d'invitation la donne aux familles.
       - name: Clé du club
         continue-on-error: true
         env:
@@ -74,7 +74,6 @@ jobs:
           [ -n "$KEY" ]
           echo "::add-mask::$KEY"
           echo "ESN_CODE=$KEY" >> "$GITHUB_ENV"
-          if [ "$(date -u +%F)" \< "2027-02-15" ]; then echo "VITE_CLUB_KEY=$KEY" >> "$GITHUB_ENV"; fi
       - run: npm test
         if: github.event_name != 'schedule'
       - run: npm run build
