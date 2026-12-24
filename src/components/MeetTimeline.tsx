@@ -2,7 +2,7 @@ import { Fragment, useMemo } from 'react';
 import type { Swimmer } from '../store/types';
 import { useData } from '../store/store';
 import { swimsOf, usePbFlags } from '../store/hooks';
-import { meetTimeline, pointsFor, type PbInfo, type TimelineEntry } from '../lib/stats';
+import { meetTimeline, pointsFor, type PbLookup, type TimelineEntry } from '../lib/stats';
 import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
 import { formatRange, fromISO } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
@@ -50,7 +50,7 @@ export function TimelineMeetCard({
 }: {
   entry: TimelineEntry;
   swimmer: Swimmer;
-  pbFlags: Map<string, PbInfo>;
+  pbFlags: PbLookup;
 }) {
   const meta = [formatRange(entry.startDate, entry.endDate), entry.city, entry.course ? courseLabel(entry.course) : null].filter(
     Boolean,

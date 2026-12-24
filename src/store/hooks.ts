@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { useData } from './store';
-import { computePbFlags, personalBests } from '../lib/stats';
+import { computePbFlags, personalBests, type PbInfo, type PbLookup } from '../lib/stats';
 import type { AppData, Swim, Swimmer } from './types';
 import { memoLast } from '../lib/memo';
 import { compareFr } from '../lib/text';
 
-let cache: { swims: AppData['swims']; include: boolean; flags: ReturnType<typeof computePbFlags> } | null = null;
+let cache: { swims: AppData['swims']; include: boolean; flags: PbLookup } | null = null;
 
 let bySwimmer: { swims: Swim[]; map: Map<string, Swim[]> } | null = null;
 const NO_SWIMS: Swim[] = [];
@@ -25,12 +25,34 @@ export function swimsOf(swims: Swim[], swimmerId: string | undefined): Swim[] {
   return bySwimmer.map.get(swimmerId) ?? NO_SWIMS;
 }
 
-/** Indicateurs « record personnel » de toutes les courses (mémoïsés). */
-export function usePbFlags() {
+/**
+ * Indicateurs « record personnel », calculés nageur par nageur à la première demande : à l'ouverture, seuls les
+ * nageurs affichés sont calculés (et non les 25 000 courses du club). Mêmes résultats que computePbFlags.
+ */
+export function lazyPbFlags(swims: Swim[], include: boolean): PbLookup {
+  const result = new Map<string, PbInfo>();
+  const done = new Set<string>();
+  let owner: Map<string, string> | null = null;
+  return {
+    get(id: string) {
+      const hit = result.get(id);
+      if (hit) return hit;
+      owner ??= new Map(swims.map((s) => [s.id, s.swimmerId]));
+      const swimmerId = owner.get(id);
+      if (!swimmerId || done.has(swimmerId)) return undefined;
+      done.add(swimmerId);
+      for (const [k, v] of computePbFlags(swimsOf(swims, swimmerId), include)) result.set(k, v);
+      return result.get(id);
+    },
+  };
+}
+
+/** Indicateurs « record personnel » de toutes les courses (mémoïsés, calculés à la demande). */
+export function usePbFlags(): PbLookup {
   const data = useData();
   const include = data.settings.includeTraining;
   if (!cache || cache.swims !== data.swims || cache.include !== include) {
-    cache = { swims: data.swims, include, flags: computePbFlags(data.swims, include) };
+    cache = { swims: data.swims, include, flags: lazyPbFlags(data.swims, include) };
   }
   return cache.flags;
 }

@@ -1,7 +1,7 @@
 import type { Meet, Swim, Swimmer } from '../store/types';
 import type { OfficialRecordsList } from './officialRecordsList';
 import { clubRecords, recordComplete, recordKey } from './clubRecords';
-import { isValidResult, type PbInfo } from './stats';
+import { isValidResult, type PbLookup } from './stats';
 import { addDays } from './dates';
 import { medalSwims } from './medals';
 
@@ -47,7 +47,7 @@ export function lastClubWeekend(
   swims: Swim[],
   swimmers: Swimmer[],
   meets: Meet[],
-  pbFlags: Map<string, PbInfo>,
+  pbFlags: PbLookup,
   today: string,
   /** Liste officielle des records du club : une course plus lente que la liste n'est pas un record du club. */
   official?: OfficialRecordsList | null,

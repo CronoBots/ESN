@@ -146,7 +146,7 @@ export function ProgramSwims({
   swims: Swim[];
   round: Round;
   names: Map<string, Swimmer>;
-  pbs: Map<string, { isPB: boolean }>;
+  pbs: Pick<Map<string, { isPB: boolean }>, 'get'>;
   /** Nos nageurs (enfants, nageurs suivis, nageur choisi) ; sinon enfants et nageurs suivis. */
   mine?: Set<string>;
 }) {

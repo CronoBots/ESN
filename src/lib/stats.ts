@@ -45,6 +45,9 @@ export interface PbInfo {
 }
 
 /** Calcule, pour chaque course, si elle a constitué un record personnel au moment où elle a été nagée. */
+/** Indicateurs « record personnel » par identifiant de course (table complète, ou calculée à la demande). */
+export type PbLookup = Pick<Map<string, PbInfo>, 'get'>;
+
 export function computePbFlags(swims: Swim[], includeTraining: boolean): Map<string, PbInfo> {
   const result = new Map<string, PbInfo>();
   const groups = new Map<string, Swim[]>();
@@ -257,7 +260,7 @@ export function swimmerSummary(
   swims: Swim[],
   swimmer: Swimmer,
   includeTraining: boolean,
-  pbFlags: Map<string, PbInfo>,
+  pbFlags: PbLookup,
 ): SwimmerSummary {
   const mine = swims.filter((s) => s.swimmerId === swimmer.id);
   const valid = mine.filter((s) => countsForRecords(s, includeTraining));
@@ -313,7 +316,7 @@ export function achievements(
   swims: Swim[],
   swimmer: Swimmer,
   meets: Meet[],
-  pbFlags: Map<string, PbInfo>,
+  pbFlags: PbLookup,
 ): Achievement[] {
   const valid = swims
     .filter((s) => s.swimmerId === swimmer.id && isValidResult(s) && s.context === 'competition')
@@ -509,7 +512,7 @@ export function meetTimeline(
   swims: Swim[],
   meets: Meet[],
   swimmer: Swimmer,
-  pbFlags: Map<string, PbInfo>,
+  pbFlags: PbLookup,
 ): TimelineEntry[] {
   const byMeet = new Map<string, Swim[]>();
   for (const s of swims) {

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { initStore } from './store/store';
+import { getState, initStore } from './store/store';
 import { ensureClub } from './screens/Club';
 // Polices embarquées (fonctionnent hors-ligne) : Barlow pour le texte, Barlow Condensed pour les titres et les temps
 import '@fontsource/barlow/latin-400.css';
@@ -12,14 +12,16 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './styles/global.css';
 
-// Écran d'ouverture (logo) : visible au moins 0,9 s depuis le lancement, puis fondu
+// Écran d'ouverture (logo) : visible au moins 0,9 s au premier lancement, puis fondu ; ensuite (données
+// déjà sur le téléphone) 0,4 s seulement, l'application est prête plus tôt
 function hideSplash() {
   const splash = document.getElementById('splash');
   if (!splash) return;
+  const min = getState().swimmers.length ? 400 : 900;
   setTimeout(() => {
     splash.classList.add('hide');
     setTimeout(() => splash.remove(), 400);
-  }, Math.max(0, 900 - performance.now()));
+  }, Math.max(0, min - performance.now()));
 }
 
 // Données lues dans IndexedDB, puis liste du club chargée au premier lancement, avant le premier

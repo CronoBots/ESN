@@ -50,3 +50,18 @@ describe('démonstration (nageurs fictifs)', () => {
     expect(free50.at(-1)!.timeCs!).toBeLessThan(free50[0].timeCs!);
   });
 });
+
+describe('records perso calculés à la demande', () => {
+  it('donnent les mêmes indicateurs que le calcul complet', async () => {
+    const { lazyPbFlags } = await import('../src/store/hooks');
+    const { computePbFlags } = await import('../src/lib/stats');
+    const d = buildDemoData('2026-12-24');
+    for (const include of [false, true]) {
+      const full = computePbFlags(d.swims, include);
+      const lazy = lazyPbFlags(d.swims, include);
+      // Ordre mélangé : chaque nageur est calculé à sa première demande
+      for (const x of [...d.swims].reverse()) expect(lazy.get(x.id)).toEqual(full.get(x.id));
+      expect(lazy.get('course-inconnue')).toBeUndefined();
+    }
+  });
+});

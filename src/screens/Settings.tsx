@@ -42,7 +42,8 @@ import {
   type PushState,
 } from '../lib/push';
 
-export const APP_VERSION = '1.0.0';
+import { APP_VERSION } from '../version';
+export { APP_VERSION };
 declare const __BUILD_TIME__: string | undefined;
 /** Date et heure (Belgique) de la version installée, ex. « 24/11 à 20:05 ». */
 const BUILD_LABEL = (() => {

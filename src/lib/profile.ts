@@ -3,7 +3,7 @@ import type { OfficialRecordsList } from './officialRecordsList';
 import { AGE_BANDS, clubRecords, type AgeBand } from './clubRecords';
 import { seasonOf } from './dates';
 import { distancesFor, STROKES } from './events';
-import { chronoCompare, countsForRecords, isValidResult, pointsFor, type PbInfo } from './stats';
+import { chronoCompare, countsForRecords, isValidResult, pointsFor, type PbLookup } from './stats';
 import { ageGroupRankFor, rankCategory, sortRanks } from './rankings';
 
 /**
@@ -68,7 +68,7 @@ export interface SeasonLine {
 }
 
 /** Saison par saison (la plus récente d'abord) : compétitions, courses, records personnels, meilleurs points. */
-export function seasonsSummary(mine: Swim[], swimmer: Swimmer, pbFlags: Map<string, PbInfo>): SeasonLine[] {
+export function seasonsSummary(mine: Swim[], swimmer: Swimmer, pbFlags: PbLookup): SeasonLine[] {
   const by = new Map<string, { meets: Set<string>; races: number; pbs: number; best: number | null }>();
   for (const s of mine) {
     if (s.context !== 'competition' || !isValidResult(s)) continue;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { isDemo } from './lib/demo';
 import { DemoBanner } from './components/Demo';
 import { getState, useData } from './store/store';
@@ -9,20 +9,9 @@ import { Icon, type IconName } from './components/Icon';
 import { SidebarExtras } from './components/SidebarExtras';
 import { PullToRefresh, resumeRefresh } from './components/Refresh';
 import { Home } from './screens/Home';
-import { Meets, MeetDetail } from './screens/Meets';
-import { Poolside } from './screens/Poolside';
-import { Relays } from './screens/Relays';
-import { Records, Rankings } from './screens/Records';
-import { ClubRecords } from './screens/ClubRecords';
-import { ClubWeekendScreen } from './screens/ClubWeekend';
-import { EventDetail } from './screens/EventDetail';
-import { Progression } from './screens/Progression';
-import { SwimDetail } from './screens/SwimDetail';
 import { SwimmerHistory, SwimmerProfile } from './screens/Swimmer';
-import { About, Settings, APP_VERSION } from './screens/Settings';
+import { APP_VERSION } from './version';
 import { Onboarding } from './screens/Onboarding';
-import { LevelsScreen } from './screens/Levels';
-import { ChampionshipsScreen } from './screens/Championships';
 import { ensureClub, refreshClubRoster } from './screens/Club';
 import { ClubHome } from './screens/ClubHome';
 import { pushTargets, refreshPush } from './lib/push';
@@ -31,6 +20,24 @@ import { loadClubCalendar } from './components/ClubCalendar';
 import { isClubCompetitionDay } from './lib/clubCalendar';
 import { todayISO } from './lib/dates';
 import type { Course, Stroke } from './store/types';
+
+// Écrans chargés à leur première ouverture (code plus léger au démarrage ; ils restent disponibles hors ligne,
+// le service worker garde tous les fichiers de l'application)
+const Meets = lazy(() => import('./screens/Meets').then((m) => ({ default: m.Meets })));
+const MeetDetail = lazy(() => import('./screens/Meets').then((m) => ({ default: m.MeetDetail })));
+const Poolside = lazy(() => import('./screens/Poolside').then((m) => ({ default: m.Poolside })));
+const Relays = lazy(() => import('./screens/Relays').then((m) => ({ default: m.Relays })));
+const Records = lazy(() => import('./screens/Records').then((m) => ({ default: m.Records })));
+const Rankings = lazy(() => import('./screens/Records').then((m) => ({ default: m.Rankings })));
+const ClubRecords = lazy(() => import('./screens/ClubRecords').then((m) => ({ default: m.ClubRecords })));
+const ClubWeekendScreen = lazy(() => import('./screens/ClubWeekend').then((m) => ({ default: m.ClubWeekendScreen })));
+const EventDetail = lazy(() => import('./screens/EventDetail').then((m) => ({ default: m.EventDetail })));
+const Progression = lazy(() => import('./screens/Progression').then((m) => ({ default: m.Progression })));
+const SwimDetail = lazy(() => import('./screens/SwimDetail').then((m) => ({ default: m.SwimDetail })));
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
+const About = lazy(() => import('./screens/Settings').then((m) => ({ default: m.About })));
+const LevelsScreen = lazy(() => import('./screens/Levels').then((m) => ({ default: m.LevelsScreen })));
+const ChampionshipsScreen = lazy(() => import('./screens/Championships').then((m) => ({ default: m.ChampionshipsScreen })));
 
 type Tab = { id: string; path: string; label: string; icon: IconName };
 /** Deux espaces : le mien (mes nageurs ; la progression est dans leur fiche) et celui du club. */
@@ -248,14 +255,21 @@ export function App() {
   const pageKey = route.path.join('/');
   useEffect(() => {
     if (document.activeElement && document.activeElement !== document.body) return;
-    const t = setTimeout(() => {
-      if (document.activeElement && document.activeElement !== document.body) return;
+    // Écran chargé à sa première ouverture : son titre arrive un peu plus tard
+    const focusTitle = () => {
+      if (document.activeElement && document.activeElement !== document.body) return true;
       const h = document.querySelector<HTMLElement>('.main h1');
-      if (!h) return;
+      if (!h) return false;
       h.setAttribute('tabindex', '-1');
       h.focus({ preventScroll: true });
-    }, 0);
-    return () => clearTimeout(t);
+      return true;
+    };
+    const t = setTimeout(() => focusTitle() || (t2 = window.setTimeout(focusTitle, 400)), 0);
+    let t2 = 0;
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
   }, [pageKey]);
 
   // Fin de l'écran de bienvenue : on repart du haut de la page
@@ -331,7 +345,9 @@ export function App() {
       </nav>
       <main className="main" id="contenu" key={route.path.join('/') || 'home'}>
         {demo && <DemoBanner />}
-        <Screen path={route.path} />
+        <Suspense fallback={<div className="page" aria-busy="true" />}>
+          <Screen path={route.path} />
+        </Suspense>
       </main>
       <div className="tabbar-fade" aria-hidden="true" />
       <nav className="tabbar" aria-label="Navigation principale">

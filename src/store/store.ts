@@ -332,6 +332,23 @@ export function batch<T>(fn: () => T): T {
   }
 }
 
+/**
+ * Comme batch, pour un long travail découpé par des pauses (l'écran reste utilisable) : l'affichage et
+ * l'enregistrement ne sont mis à jour qu'une fois, à la fin.
+ */
+export async function batchAsync<T>(fn: () => Promise<T>): Promise<T> {
+  batching++;
+  try {
+    return await fn();
+  } finally {
+    if (--batching === 0 && dirty) {
+      dirty = false;
+      persist();
+      listeners.forEach((l) => l());
+    }
+  }
+}
+
 export function getState(): AppData {
   return state;
 }
@@ -388,12 +405,23 @@ export interface ImportReport {
 /* Outils d'import                                                           */
 /* ------------------------------------------------------------------------ */
 
-const normMeet = (t?: string) =>
-  (t ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+// Nom de compétition ou ville réduit à ses lettres et chiffres. Gardé en mémoire : l'import de l'historique
+// du club compare les mêmes noms des centaines de milliers de fois (16 s de gel sur un téléphone moyen sans cela)
+const normCache = new Map<string, string>();
+const normMeet = (t?: string) => {
+  if (!t) return '';
+  let n = normCache.get(t);
+  if (n === undefined) {
+    n = t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (normCache.size > 20000) normCache.clear();
+    normCache.set(t, n);
+  }
+  return n;
+};
 const dayMs = 86400000;
 
 /** Retrouve une compétition existante (même nom, dates proches, même bassin). */
@@ -1078,15 +1106,17 @@ export const actions = {
       // Courses du nageur rangées par épreuve et temps : le contrôle des doublons ne parcourt que celles-là
       const byTime = new Map<string, Swim[]>();
       const timeKey = (x: Pick<Swim, 'course' | 'distance' | 'stroke' | 'timeCs'>) => `${x.course}|${x.distance}|${x.stroke}|${x.timeCs}`;
+      // Disqualifications et forfaits (sans temps) déjà enregistrés pour ce nageur : résultats en direct, feuille PDF
+      // (relevés dans le même passage sur toutes les courses : l'historique du club en importe des centaines de nageurs)
+      const withStatus: Swim[] = [];
       for (const x of s.swims) {
         if (x.swimmerId !== swimmerId) continue;
+        if (x.status !== 'OK') withStatus.push(x);
         const k = timeKey(x);
         const list = byTime.get(k);
         if (list) list.push(x);
         else byTime.set(k, [x]);
       }
-      // Disqualifications et forfaits (sans temps) déjà enregistrés pour ce nageur : résultats en direct, feuille PDF
-      const withStatus = s.swims.filter((x) => x.swimmerId === swimmerId && x.status !== 'OK');
       const sameStatus = (x: Swim, p: ParsedSwim) =>
         x.course === p.course && x.distance === p.distance && x.stroke === p.stroke && x.status === p.status && Math.abs(Date.parse(x.date) - Date.parse(p.date)) <= dayMs;
       for (const p of swims) {

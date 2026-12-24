@@ -2,7 +2,7 @@ import type { Meet, Swim, Swimmer } from '../store/types';
 import { memoLast } from './memo';
 import { compareFr } from './text';
 import type { OfficialRecordsList } from './officialRecordsList';
-import { isValidResult, type PbInfo } from './stats';
+import { isValidResult, type PbLookup } from './stats';
 import { medalSwims, type MedalSwim } from './medals';
 import { AGE_BANDS, ageAt, bandForAge, clubRecords, recordComplete, recordKey } from './clubRecords';
 import { limitStatus, type Championship } from './qualifying';
@@ -81,7 +81,7 @@ const byName = (a: Swimmer, b: Swimmer) => compareFr(a.lastName, b.lastName) || 
  * jour (« 2026-11-21 »), sinon toute la compétition.
  */
 /** official : liste officielle des records du club (une course plus lente que la liste n'est pas un record du club). */
-export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[], pbFlags: Map<string, PbInfo>, day?: string, official?: OfficialRecordsList | null): MeetRecap {
+export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[], pbFlags: PbLookup, day?: string, official?: OfficialRecordsList | null): MeetRecap {
   const atMeet = allSwims.filter((s) => s.meetId === meetId);
   // Une course au jour non relevé (dates de la compétition seulement) : pas de récap jour par jour
   const days = atMeet.some((s) => s.dayRange) ? [] : [...new Set(atMeet.map((s) => s.date))].sort();
@@ -297,7 +297,7 @@ export interface MeetSummary {
 }
 
 /** Bilan court de chaque compétition (liste des compétitions du club), en un seul passage. */
-export function meetSummaries(swims: Swim[], swimmers: Swimmer[], pbFlags: Map<string, PbInfo>): Map<string, MeetSummary> {
+export function meetSummaries(swims: Swim[], swimmers: Swimmer[], pbFlags: PbLookup): Map<string, MeetSummary> {
   const members = new Set(swimmers.filter((s) => s.member && !s.former).map((s) => s.id));
   const medals = new Set(medalSwims(swims).map((s) => s.id));
   const out = new Map<string, MeetSummary & { ids: Set<string> }>();

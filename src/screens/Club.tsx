@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { isDemo } from '../lib/demo';
 import { compareFrBase } from '../lib/text';
 import { firstGroups, useProgressive } from '../components/progressive';
-import { actions, batch, getState, ROSTER_PARSER, useData } from '../store/store';
+import { actions, batch, batchAsync, getState, ROSTER_PARSER, useData } from '../store/store';
 import { fullName, isActiveMember, isFormerMember } from '../store/hooks';
 import { Avatar, Empty, Section, SheetLayout, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -192,8 +192,15 @@ async function runClubHistory(): Promise<number> {
     }
   }
   let added = 0;
-  batch(() => {
+  // Application nageur par nageur avec des pauses régulières : l'écran reste utilisable pendant l'import
+  // (premier lancement) ; l'affichage et l'enregistrement sont mis à jour une seule fois, à la fin
+  await batchAsync(async () => {
+    let pause = performance.now();
     for (const { a, swimmerId, parsed } of todo) {
+      if (performance.now() - pause > 40) {
+        await new Promise((r) => setTimeout(r, 0));
+        pause = performance.now();
+      }
       const sw = getState().swimmers.find((s) => s.id === swimmerId);
       if (!sw) continue;
       // L'historique publié fait foi : ses courses retirées (autre club, correction) disparaissent aussi ici
