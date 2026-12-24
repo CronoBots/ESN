@@ -127,6 +127,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const specialties = strengths.filter((x) => x.points).sort((a, b) => b.points! - a.points!).slice(0, 2);
   // Meilleures performances : les 5 épreuves les plus fortes, avec le rang belge de leur saison
   const topPerfs = useMemo(() => bestPerformances(bests, swimmer, data.rankings), [bests, swimmer, data.rankings]);
+  // Catégories d'âge des rangs belges affichés (souvent une seule : « filles nées en 2012 »)
+  const rankCats = useMemo(() => [...new Set(topPerfs.flatMap((p) => (p.rank ? [p.rank.category] : [])))], [topPerfs]);
   // Progression saison par saison et qualifications aux championnats (temps limites publiés)
   const trend = useMemo(() => pointsTrend(seasons, seasonOf(today)), [seasons, today]);
   const qualifying = useQualifying();
@@ -258,7 +260,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             className="pcard-tr"
             role="row"
             onClick={() => navigate(`/event/${id}/${sw.course}/${sw.distance}/${sw.stroke}`)}
-            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique` : ''}`}
+            aria-label={`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
           >
             <span className="pcard-ev" role="cell">
               <StrokeDot stroke={sw.stroke} />
@@ -284,6 +286,17 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           </button>
         ))}
       </div>
+      {rankCats.length > 0 && (
+        <p className="pcard-note">
+          Rang BE : rang belge dans la catégorie d’âge ({rankCats.join(', ')}), pour la saison de la course{topPerfs.some((p) => p.rank?.of) ? ' ; après la barre, le nombre de nageurs classés' : ''}.
+        </p>
+      )}
+      {swimmer.swimrankingsId && rankCats.length > 0 && (
+        <a className="pcard-more" href={swimrankingsUrl(swimmer.swimrankingsId)} target="_blank" rel="noreferrer">
+          Vérifier les classements sur swimrankings.net
+          <Icon name="external" className="chev" />
+        </a>
+      )}
       {bests.length > topPerfs.length && (
         <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
           Tous les meilleurs temps · {bests.length}{NB}épreuves

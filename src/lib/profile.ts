@@ -4,7 +4,7 @@ import { AGE_BANDS, clubRecords, type AgeBand } from './clubRecords';
 import { seasonOf } from './dates';
 import { distancesFor, STROKES } from './events';
 import { chronoCompare, countsForRecords, isValidResult, pointsFor, type PbInfo } from './stats';
-import { ageGroupRankFor, sortRanks } from './rankings';
+import { ageGroupRankFor, rankCategory, sortRanks } from './rankings';
 
 /**
  * Fiche complète d'un nageur du club : tout ce que l'application sait de lui, rassemblé
@@ -161,7 +161,7 @@ export interface BestPerformance {
   swim: Swim;
   points: number;
   /** Rang belge dans la catégorie d'âge, pour la saison de la course. */
-  rank?: { rank: number; of?: number };
+  rank?: { rank: number; of?: number; category: string };
 }
 
 /**
@@ -182,7 +182,7 @@ export function bestPerformances(bests: BestRow[], swimmer: Swimmer, rankings: N
     .slice(0, limit)
     .map((p) => {
       const rank = ageGroupRankFor(rankings, swimmer.id, p.swim);
-      return rank ? { ...p, rank: { rank: rank.rank, of: rank.of } } : p;
+      return rank ? { ...p, rank: { rank: rank.rank, of: rank.of, category: rankCategory(rank.label) } } : p;
     });
 }
 

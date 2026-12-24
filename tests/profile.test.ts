@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks } from '../src/lib/profile';
+import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks } from '../src/lib/profile';
 import type { NationalRank, Swim, Swimmer } from '../src/store/types';
 
 // Nageurs et courses fictifs
@@ -39,6 +39,21 @@ describe('fiche d’un nageur', () => {
     expect(rows[0].scm?.timeCs).toBe(7000);
     expect(rows[0].lcm?.timeCs).toBe(8200);
     expect(rows[1].lcm).toBeUndefined();
+  });
+
+  it('meilleures performances : conserve la catégorie d’âge et le nombre de nageurs belges', () => {
+    const ranks: NationalRank[] = [{
+      swimmerId: 'e',
+      season: '2025-2026',
+      course: 'SCM',
+      distance: 100,
+      stroke: 'FREE',
+      label: 'Belgique · filles nées en 2012',
+      rank: 7,
+      of: 183,
+    }];
+    const best = bestPerformances(bestTimesTable(swims.filter((s) => s.swimmerId === 'e')), emma, ranks);
+    expect(best[0].rank).toEqual({ rank: 7, of: 183, category: 'filles nées en 2012' });
   });
 
   it('records du club détenus aujourd’hui', () => {
