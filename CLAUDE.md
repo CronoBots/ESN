@@ -10,6 +10,13 @@
 
 - Données nominatives des nageurs (enfants) : jamais en clair dans le dépôt, un commit ou un test (noms fictifs
   dans les tests) ; les fichiers du club sont publiés chiffrés (`scripts/roster.mjs`).
+- Clé du club (fichiers chiffrés) : jamais dans le dépôt, un commit, un test, une capture ni un message. Les familles
+  la reçoivent dans le lien d'invitation (Réglages › Partager, `…/ESN/?cle=…`) ; les robots la lisent dans Supabase
+  (`esn_private.settings`, ligne `club_key`, fonction `esn_robot_club_key` avec le jeton du robot) ; les commandes
+  locales dans `ESN_CODE` ou le fichier `.cle-club` (ignoré par git). Absente : la lire dans Supabase (projet ESN,
+  `select value from esn_private.settings where name = 'club_key'`) et l'écrire dans `.cle-club` sans l'afficher.
+  Nouvelle clé : `node scripts/roster.mjs nouvelle-cle NOUVELLE` (ancienne dans `ESN_CODE`), puis mettre à jour
+  `club_key` dans Supabase ; les familles devront rouvrir un nouveau lien d'invitation.
 - Jamais d'identifiants swimrankings ou SplashMe ; aucun contournement de protection (Cloudflare, anti-robot) ni
   de limite de pages.
 - **www.swimrankings.net : Claude n'en ouvre plus aucune page**, dans aucun navigateur (ni Chrome de l'utilisateur,

@@ -35,6 +35,8 @@ import { callMessage, entryLine, isPb, medalOf, resultMessage, resultsMessage, s
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 // @ts-expect-error script Node sans types
 import { activeEvents, eventKey, withLinks } from './mirror-live.mjs';
+// @ts-expect-error script Node sans types
+import { robotClubKey } from './club-key.mjs';
 import type { Course, Round, Stroke } from '../src/store/types';
 
 const TOKEN = process.env.ESN_PUSH_TOKEN ?? '';
@@ -366,7 +368,9 @@ async function main() {
     return;
   }
 
-  const roster = await decryptRoster(json('public/data/club-roster.json'), CLUB.accessKey);
+  // Clé du club : base Supabase (jeton du robot) ou ESN_CODE, jamais dans le dépôt
+  const clubKey = await robotClubKey(TOKEN);
+  const roster = await decryptRoster(json('public/data/club-roster.json'), clubKey);
   const members = roster.members.filter((m) => !m.former);
   const read: MeetRead[] = [];
   for (const id of liveIds) read.push(await liveMeet(id, members).catch((e) => (console.warn(`Compétition ${id} : ${e.message}`), { results: [], entries: [], url: './#/' })));
@@ -394,7 +398,7 @@ async function main() {
 
   // Résultats : une seule fois chacun ; ceux des jours précédents sont marqués sans notification. Chaque
   // résultat est comparé au meilleur temps d'avant la course (historique du club, puis la compétition).
-  const prevBest = results.length ? bestTimes(await decryptHistory(json('public/data/club-history.json'), CLUB.accessKey)) : () => undefined;
+  const prevBest = results.length ? bestTimes(await decryptHistory(json('public/data/club-history.json'), clubKey)) : () => undefined;
   const scored = results.map((r, i) => ({ r, best: prevBest(r, results.slice(0, i)) }));
   const fresh: typeof scored = [];
   for (const x of scored) {

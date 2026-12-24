@@ -8,7 +8,8 @@ description: Met à jour les infos du club ESN dans l'application ESN Compétiti
 Le club écrit aux parents par courriel (secrétariat, entraîneurs) ; un parent du club les transfère vers la boîte Hotmail
 de l'utilisateur. Cette procédure en tire ce qui sert aux familles et l'écrit dans `public/data/club-calendar.json`
 (format : skill `calendrier-club`). Chaque publication sur `main` envoie les nouveautés en notification
-(`.github/workflows/club-news.yml`, `scripts/notify-club.ts`).
+(`.github/workflows/club-news.yml`, `scripts/notify-club.ts`). Ce fichier n'est pas chiffré : la procédure n'a pas besoin
+de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos par groupe).
 
 ## Règles
 

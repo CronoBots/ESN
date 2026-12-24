@@ -18,7 +18,7 @@ Gratuit, sans publicité, sans compte : les données restent sur l'appareil du p
 | 🎖️ **Trophées** | 19 badges à débloquer (premier record, coup du chapeau, polyvalence, 300 points…). |
 | ⏲️ **Temps de passage** | Tronçons, allure aux 50 m, détection du « split négatif ». |
 | ❤️ **Nageurs suivis** | Pas de saisie : on choisit dans la liste du club les nageurs à suivre (cœur) — ses enfants, leurs coéquipiers. Ils s'affichent sur l'accueil et dans les sélecteurs. |
-| 👥 **Nageurs du club** | Liste des membres par année de naissance (ou par groupe A, B, C), ouverte à tous sans connexion : chaque parent y choisit les nageurs qu'il suit, résultats de tout le club, classements du club. |
+| 👥 **Nageurs du club** | Liste des membres par année de naissance (ou par groupe A, B, C), ouverte par le lien d'invitation du club, sans connexion : chaque parent y choisit les nageurs qu'il suit, résultats de tout le club, classements du club. |
 | ⚡ **Tout automatique** | Aucune saisie ni import : résultats officiels (LENEX et feuilles PDF de live.swimrankings.net), programme des compétitions, historique des saisons passées relevé par le club, nouveaux nageurs de l'ESN ajoutés à la liste. |
 | 💾 **Export** | Export CSV des résultats pour Excel. Sur un autre téléphone, il suffit d'ouvrir l'application : tout revient automatiquement. |
 | 🌗 **Design** | Logo officiel du club décliné en « ESN Compétition », couleurs du club (vert ESN et bleu du « S »), style iOS natif, mode sombre et clair, onglets sur mobile et barre latérale sur ordinateur. |
@@ -31,12 +31,14 @@ L'application lit la liste des compétitions belges (`?nation=BEL`), télécharg
 
 ## Liste des membres du club (groupes A, B, C)
 
-L'application est **ouverte à tous**, sans lien, code ni connexion (décision du club) : elle s'ouvre directement sur les nageurs de l'ESN. La liste reste publiée **chiffrée** (`public/data/club-roster.json`, AES-GCM 256 bits, clé dérivée par PBKDF2-SHA-256, 310 000 itérations), avec une clé **publique** intégrée à l'application (`src/club.ts`, `CLUB.accessKey`) : le chiffrement sert seulement à ce que les noms ne soient pas lisibles en clair dans le dépôt ni indexés par les moteurs de recherche.
+L'application est **réservée aux familles du club** : elle s'ouvre avec le **lien d'invitation** (ou son QR code) qu'un parent partage depuis Réglages › Partager l'application aux parents (`…/ESN/?cle=…`), sans compte ni mot de passe. Le téléphone garde ensuite la clé : plus rien à faire, même hors connexion. Sur iPhone, une application déjà installée ne reçoit pas les liens ouverts dans Safari : le parent copie le lien et touche « Coller le lien d'invitation ». Les fichiers du club sont publiés **chiffrés** (`public/data/club-*.json`, AES-GCM 256 bits, clé dérivée par PBKDF2-SHA-256, 310 000 itérations) ; la clé n'est **jamais** dans le dépôt : lien d'invitation pour les familles, base Supabase (table privée `esn_private.settings`, fonction `esn_robot_club_key` protégée par le jeton du robot) pour les robots et le déploiement, variable `ESN_CODE` ou fichier `.cle-club` (ignoré par git) pour les commandes locales. Le site demande aux moteurs de recherche de ne pas l'indexer.
+
+Transition (jusqu'au 15 février 2027) : le déploiement injecte la clé dans l'application (`VITE_CLUB_KEY`) pour que les téléphones déjà installés, qui avaient l'ancienne clé, prennent la nouvelle à leur mise à jour ; ensuite, seul le lien d'invitation la donne.
 
 Préparer ou mettre à jour la liste :
 
 1. Un fichier `membres.csv` **hors du dépôt** (ou à la racine : il est ignoré par git), une ligne par nageur : `groupe;nom;prénom;année de naissance;sexe;statut;autres noms`, par exemple `A;DUPONT;Emma;2012;F` ou `;MARTIN;Lucas;2009;M;ancien;MARTINS, Lucas (2009)`. Sexe : F ou M. Le groupe est facultatif : sans groupe, les nageurs sont classés par année de naissance. Statut : `ancien` pour un ancien membre, sinon vide. Autres noms (facultatif) : le même nageur écrit autrement sur swimrankings, `NOM, Prénom (AAAA)`, plusieurs séparés par `|`. Pour modifier la liste, partez toujours de la liste publiée : `node scripts/roster.mjs lire > membres.csv` (les 7 colonnes) ; `chiffrer` remplace toute la liste, et un tableur sans les colonnes statut et autres noms ferait redevenir actifs les anciens membres et perdre les autres noms.
-2. La clé est celle de `src/club.ts` (`CLUB.accessKey`), utilisée quand aucun code n'est donné ; pour en changer, `npm run roster -- code` en propose une nouvelle, à passer à `chiffrer` avec `--nouveau-code` et à reporter dans `src/club.ts` dans le même commit.
+2. La clé est lue dans `ESN_CODE` ou le fichier `.cle-club` quand aucun code n'est donné. Pour en changer : `npm run roster -- code` en propose une nouvelle, `ESN_CODE=ancienne npm run roster -- nouvelle-cle NOUVELLE` rechiffre les cinq fichiers du club, puis mettre à jour la ligne `club_key` dans Supabase ; les familles devront rouvrir un nouveau lien d'invitation.
 3. `npm run roster -- chiffrer membres.csv` écrit le fichier chiffré ; `npm run roster -- verifier` le relit.
 4. Seul `public/data/club-roster.json` est ajouté au dépôt.
 

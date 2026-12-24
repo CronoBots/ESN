@@ -18,7 +18,7 @@ notification « au programme »), et affiche les **temps à viser**
 ## Règles
 
 - Le PDF contient des noms d'enfants : **jamais** dans le dépôt, un commit ou un test. Seul
-  `public/data/club-entries.json`, chiffré avec le code du club, est publié.
+  `public/data/club-entries.json`, chiffré avec la clé du club, est publié ; la clé du club n'est **jamais** dans le dépôt, un commit, un test ni un message : `scripts/roster.mjs` la lit dans la variable `ESN_CODE` ou le fichier local `.cle-club` (racine du dépôt, ignoré par git). Absente : la lire dans Supabase (projet ESN, `select value from esn_private.settings where name = 'club_key'`) et l'écrire dans `.cle-club`, sans l'afficher dans la conversation.
 - Pas de vrai nom dans les messages de commit (« Inscriptions du club : <ville> (<dates>) »).
 
 ## Étapes

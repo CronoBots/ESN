@@ -25,7 +25,7 @@ import { closeSwimmer, normName, sameSwimmer } from '../../src/lib/results';
 import { eventLabel } from '../../src/lib/events';
 import { formatTime } from '../../src/lib/time';
 
-const KEY = process.env.ESN_CODE ?? CLUB.accessKey;
+const KEY = process.env.ESN_CODE ?? '';
 const out: string[] = [];
 const summary: string[] = [];
 const say = (s = '') => out.push(s);

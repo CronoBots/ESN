@@ -15,6 +15,7 @@ import { sameSwimmer } from '../lib/results';
 import { normName } from '../lib/results';
 import { formatDate, formatDayMonth } from '../lib/dates';
 import { CLUB } from '../club';
+import { LINK_KEY, TRANSITION_KEY, sameKey } from '../lib/clubKey';
 import type { NationalRank, Swim, Swimmer } from '../store/types';
 import { parseRankingsText } from '../lib/rankings';
 import { recordHolders } from '../lib/clubRecords';
@@ -282,27 +283,57 @@ export function useRosterAvailable(): boolean {
 }
 
 /** Déverrouille la liste du club avec son code et ajoute tous les membres. */
-async function unlockClub(code: string): Promise<{ added: number; total: number }> {
-  const enc = await fetchRoster();
-  if (!enc) throw new Error('indisponible');
-  const roster = await decryptRoster(enc, code);
-  const r = actions.applyRoster(roster, code.trim(), enc.iv);
-  void applyClubHistory().then(applyClubRankings).then(applyClubEntries).then(applyOfficialRecords);
-  return r;
+/** Clés à essayer, dans l'ordre : collée, lien d'invitation, gardée sur le téléphone, transition. */
+function candidateKeys(extra?: string): string[] {
+  const club = getState().settings.club;
+  const list = [extra, LINK_KEY, club && !club.expired ? club.code : undefined, TRANSITION_KEY, club?.code];
+  const out: string[] = [];
+  for (const k of list) if (k && !out.some((o) => sameKey(o, k))) out.push(k.trim());
+  return out;
+}
+
+/**
+ * Ouvre la liste publiée avec la première clé qui la lit ; la clé est gardée sur le téléphone.
+ * 'key' : aucune clé ne convient (lien d'invitation nécessaire) ; 'offline' : liste injoignable.
+ */
+async function unlockClub(keys: string[], enc?: EncryptedRoster | null): Promise<'ok' | 'key' | 'offline'> {
+  enc ??= await fetchRoster().catch(() => null);
+  if (!enc) return 'offline';
+  for (const code of keys) {
+    try {
+      const roster = await decryptRoster(enc, code);
+      actions.applyRoster(roster, code, enc.iv);
+      void applyClubHistory().then(applyClubRankings).then(applyClubEntries).then(applyOfficialRecords);
+      return 'ok';
+    } catch (e) {
+      if (!(e instanceof WrongCodeError)) return 'offline';
+    }
+  }
+  return 'key';
 }
 
 let opening: Promise<boolean> | null = null;
+let problem: 'key' | 'offline' | null = null;
+
+/** Dernier échec d'ouverture : lien d'invitation nécessaire ('key') ou pas de connexion ('offline'). */
+export const clubProblem = () => problem;
 
 /**
- * Application ouverte à tous : la liste du club s'ouvre toute seule avec la
- * clé intégrée (CLUB.accessKey), sans lien, code ni connexion. Vrai si la
- * liste est disponible sur l'appareil. Un seul chargement à la fois.
+ * La liste du club s'ouvre avec la clé du lien d'invitation, puis celle gardée sur le téléphone (sans
+ * code à taper ni connexion). Vrai si la liste est disponible sur l'appareil. Un seul chargement à la fois.
+ * `pasted` : clé tirée d'un lien collé par le parent.
  */
-export function ensureClub(): Promise<boolean> {
+export function ensureClub(pasted?: string): Promise<boolean> {
   const club = getState().settings.club;
-  if (club && !club.expired) return Promise.resolve(true);
-  opening ??= unlockClub(CLUB.accessKey)
-    .then(() => true)
+  // Nouveau lien d'invitation (autre clé que celle gardée) : on l'essaie
+  const fresh = pasted ?? (LINK_KEY && !sameKey(LINK_KEY, club?.code) ? LINK_KEY : undefined);
+  if (!fresh && club && !club.expired) return Promise.resolve(true);
+  if (pasted) opening = null;
+  opening ??= unlockClub(candidateKeys(pasted))
+    .then((r) => {
+      problem = r === 'ok' ? null : r;
+      return r === 'ok' || (!!getState().settings.club && !getState().settings.club?.expired);
+    })
     .catch(() => false)
     .finally(() => {
       opening = null;
@@ -334,8 +365,13 @@ export async function refreshClubRoster(): Promise<number> {
     await applyOfficialRecords();
     return added;
   } catch (e) {
-    // Le club a changé de code : on le redemandera
-    if (e instanceof WrongCodeError) actions.updateSettings({ club: { ...club, version: enc.iv, expired: true } });
+    if (!(e instanceof WrongCodeError)) return 0;
+    // Le club a changé de clé : celle du lien d'invitation ou de la mise à jour (transition) ; sinon, à redemander
+    const before = getState().swimmers.length;
+    const others = candidateKeys().filter((k) => !sameKey(k, club.code));
+    if ((await unlockClub(others, enc)) === 'ok') return Math.max(0, getState().swimmers.length - before);
+    problem = 'key';
+    actions.updateSettings({ club: { ...club, version: enc.iv, expired: true } });
     return 0;
   }
 }
@@ -351,7 +387,11 @@ export function openFollowPicker(onDone?: () => void) {
 /** Chargement de la liste du club demandé par un bouton : un message si elle ne peut pas se charger. */
 export function loadClub(): Promise<boolean> {
   return ensureClub().then((ok) => {
-    if (!ok) overlay.toast(navigator.onLine ? 'Liste du club indisponible pour le moment' : 'Pas de connexion internet', '⚠️');
+    if (!ok)
+      overlay.toast(
+        clubProblem() === 'key' ? 'Lien d’invitation nécessaire : ouvrez celui reçu d’un parent du club' : navigator.onLine ? 'Liste du club indisponible pour le moment' : 'Pas de connexion internet',
+        '⚠️',
+      );
     return ok;
   });
 }

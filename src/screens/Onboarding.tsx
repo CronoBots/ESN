@@ -1,7 +1,8 @@
 import { Icon, type IconName } from '../components/Icon';
 import { navigate } from '../router';
 import { BrandLogo } from '../components/ui';
-import { ensureClub } from './Club';
+import { clubProblem, ensureClub } from './Club';
+import { ClubKeyPrompt } from '../components/ClubKey';
 import { useEffect, useState } from 'react';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
@@ -15,11 +16,16 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 export function Onboarding() {
   // Écran affiché seulement pendant le premier chargement de la liste du club (ou s'il a échoué hors connexion)
   const [loading, setLoading] = useState(true);
+  // Sans lien d'invitation (ou avec un lien périmé) : la liste du club ne s'ouvre pas
+  const [needKey, setNeedKey] = useState(false);
   const retry = () => {
     setLoading(true);
     void ensureClub().then((ok) => {
       if (ok) navigate('/', { replace: true });
-      else setLoading(false);
+      else {
+        setNeedKey(clubProblem() === 'key');
+        setLoading(false);
+      }
     });
   };
   useEffect(retry, []);
@@ -36,6 +42,10 @@ export function Onboarding() {
         <span className="free-tag">✓ Gratuit · sans pub · sans compte</span>
       </div>
       <div className="onboard-actions">
+        {needKey && !loading ? (
+          <ClubKeyPrompt onOpen={() => navigate('/', { replace: true })} />
+        ) : (
+        <>
         <div className="onboard-join" role="status">
           <span className="join-icon" aria-hidden="true">
             <Icon name={loading ? 'users' : 'info'} />
@@ -53,6 +63,8 @@ export function Onboarding() {
           <button className="btn block" onClick={retry}>
             <Icon name="download" /> Réessayer
           </button>
+        )}
+        </>
         )}
       </div>
       <div className="features">

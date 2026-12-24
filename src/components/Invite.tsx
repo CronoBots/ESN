@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react';
 import { encode } from 'uqr';
 
-/** Adresse de l'application (sans page ni paramètre) : ouverte à tous, sans connexion. */
+/** Adresse de l'application (sans page ni paramètre). */
 export function appUrl(): string {
   return `${location.origin}${location.pathname}`;
 }
+
+/** Lien d'invitation : adresse de l'application avec la clé du club gardée sur ce téléphone. */
+function inviteLink(): string {
+  return inviteUrl(getState().settings.club?.code, appUrl());
+}
 import { SheetLayout, overlay } from './ui';
+import { getState } from '../store/store';
+import { inviteUrl } from '../lib/clubKey';
 import { Icon } from './Icon';
 
 /** QR code dessiné en SVG (un seul tracé, bords nets, marge blanche réglementaire de 4 modules). */
@@ -74,7 +81,7 @@ async function qrPoster(link: string): Promise<Blob> {
 }
 
 function ShareSheet({ close }: { close: () => void }) {
-  const link = appUrl();
+  const link = inviteLink();
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -129,7 +136,7 @@ function ShareSheet({ close }: { close: () => void }) {
     <SheetLayout title="Partager aux parents" onCancel={close} cancelLabel="Fermer">
       <div className="invite">
         <QrCode text={link} label="QR code d’ESN Compétition" />
-        <p className="invite-lead">Montrez ce QR code à un autre parent : il le scanne avec l’appareil photo de son téléphone et arrive aussitôt sur les nageurs de l’ESN.</p>
+        <p className="invite-lead">Montrez ce QR code à un autre parent du club : il le scanne avec l’appareil photo de son téléphone et arrive aussitôt sur les nageurs de l’ESN.</p>
         <button className="btn block" onClick={share}>
           <Icon name="share" /> Partager le lien
         </button>
@@ -137,13 +144,13 @@ function ShareSheet({ close }: { close: () => void }) {
           <Icon name={copied ? 'check' : 'link'} /> {copied ? 'Lien copié' : 'Copier le lien'}
         </button>
         <button className="btn ghost block" onClick={saveImage}>
-          <Icon name="download" /> Image à imprimer ou afficher
+          <Icon name="download" /> Image du QR code
         </button>
-        <p className="invite-link" aria-label="Adresse de l’application">
+        <p className="invite-link" aria-label="Lien d’invitation">
           {link}
         </p>
         <div className="section-foot">
-          Aucun compte ni mot de passe : il suffit d’ouvrir l’adresse. Groupe WhatsApp du club, e-mail aux parents, affiche à la piscine…
+          Ce lien contient la clé du club : il ouvre l’application, sans compte ni mot de passe. Ne le partagez qu’avec des familles du club (groupe WhatsApp du club, e-mail aux parents), jamais sur un site ou un réseau public.
         </div>
       </div>
     </SheetLayout>

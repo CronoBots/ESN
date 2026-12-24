@@ -35,12 +35,6 @@ export const CLUB = {
   liveNations: ['BEL', 'LUX'] as readonly string[],
   /** Calendrier complet des compétitions en Belgique (saison en cours), ouvert dans le navigateur. */
   belgianCalendar: 'https://www.swimrankings.net/index.php?page=CalendarList&Nation=BEL&nationId=0&SubPage=CURRENT',
-  /**
-   * Clé de la liste et de l'historique du club (fichiers chiffrés de public/data).
-   * Application ouverte à tous, sans connexion (décision du club) : la clé est
-   * intégrée et publique. Le chiffrement sert seulement à ce que les noms des
-   * nageurs ne soient pas lisibles en clair dans le dépôt ni indexés par les
-   * moteurs de recherche. Nouvelle clé (scripts/roster.mjs) : la changer ici.
-   */
-  accessKey: 'ESN-XXXX-XXXX',
+  // La clé des fichiers chiffrés du club n'est pas ici : elle n'est jamais écrite dans le dépôt
+  // (lien d'invitation pour les familles, base Supabase pour les robots ; voir src/lib/clubKey.ts).
 };

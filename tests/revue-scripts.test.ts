@@ -11,12 +11,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLUB } from '../src/club';
 import { decryptHistory, decryptRankings, decryptRoster, encryptHistory, encryptRankings, encryptRoster, validateRoster, type ClubHistory } from '../src/lib/roster';
 import { parseRankingsText } from '../src/lib/rankings';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const KEY = CLUB.accessKey;
+/** Clé fictive des fichiers de test (la vraie clé du club n'est jamais dans le dépôt). */
+const KEY = 'ESN-TEST-7KQ4-M2XP-9ABC';
+/** Vraie clé du club, donnée par l'environnement (ESN_CODE) : sans elle, les contrôles sur les vrais fichiers sont sautés. */
+const REAL_KEY = process.env.ESN_CODE;
 const ESN = 'BEL - Ecole Seraing Natation';
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -58,8 +60,13 @@ async function setup(files: Record<string, string>, published: { history?: ClubH
 
 /** Lance scripts/roster.mjs avec ESN_DATA = dossier temporaire (jamais public/data). */
 function run(dir: string, ...args: string[]) {
+  return runWith(KEY, dir, ...args);
+}
+function runWith(code: string | undefined, dir: string, ...args: string[]) {
   const env: NodeJS.ProcessEnv = { ...process.env, ESN_DATA: join(dir, 'data') };
   delete env.ESN_CODE;
+  if (code) env.ESN_CODE = code;
+  env.ESN_CODE_FILE = join(dir, 'pas-de-cle'); // jamais le fichier .cle-club de l'ordinateur
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts/roster.mjs'), ...args], { cwd: dir, env, encoding: 'utf8' });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -167,13 +174,27 @@ describe('scripts/roster.mjs classements', () => {
   }, 60_000);
 });
 
+describe('scripts/roster.mjs nouvelle-cle', () => {
+  it('rechiffre les fichiers du club avec la nouvelle clé, sans rien changer à leur contenu', async () => {
+    const dir = await setup({}, { history: [{ lastName: 'DUPONT', firstName: 'Emma', birthYear: 2014, text: 'x' }] });
+    const r = run(dir, 'nouvelle-cle', 'ESN-NEW1-NEW2-NEW3-NEW4');
+    expect(r.status).toBe(0);
+    expect((await decryptRoster(read(dir, 'club-roster.json'), 'ESN-NEW1-NEW2-NEW3-NEW4')).members).toEqual(ROSTER.members);
+    expect((await decryptHistory(read(dir, 'club-history.json'), 'ESN-NEW1-NEW2-NEW3-NEW4')).athletes[0].text).toBe('x');
+    await expect(decryptRoster(read(dir, 'club-roster.json'), KEY)).rejects.toThrow();
+  }, 60_000);
+});
+
 describe('scripts/roster.mjs chiffrer', () => {
-  it('scripts-6 : refuse un autre code que celui de l’application, sauf --nouveau-code', async () => {
+  it('scripts-6 : refuse une autre clé que celle de la liste publiée, sauf --nouveau-code ; sans clé, explique où la trouver', async () => {
     const dir = await setup({ 'membres.csv': 'A;DUPONT;Emma;2014;F' });
     const before = readFileSync(join(dir, 'data/club-roster.json'), 'utf8');
+    const none = runWith(undefined, dir, 'chiffrer', 'membres.csv');
+    expect(none.status).not.toBe(0);
+    expect(none.out).toContain('esn_private.settings');
     const r = run(dir, 'chiffrer', 'membres.csv', 'ESN-7KQ4-M2XP');
     expect(r.status).not.toBe(0);
-    expect(r.out).toContain("n'est pas celui de l'application");
+    expect(r.out).toContain('ne lit pas la liste publiée');
     expect(readFileSync(join(dir, 'data/club-roster.json'), 'utf8')).toBe(before);
 
     expect(run(dir, 'chiffrer', 'membres.csv').status).toBe(0);
@@ -215,8 +236,8 @@ const words = (s: string) =>
     .trim();
 
 describe('scripts-1 : aucun nom de membre en clair dans le dépôt public', () => {
-  it('ni dans src/, tests/, scripts/, .claude/ ni README.md (fichiers suivis par git ou à ajouter)', async () => {
-    const roster = await decryptRoster(JSON.parse(readFileSync(join(ROOT, 'public/data/club-roster.json'), 'utf8')), CLUB.accessKey);
+  it.skipIf(!REAL_KEY)('ni dans src/, tests/, scripts/, .claude/ ni README.md (fichiers suivis par git ou à ajouter)', async () => {
+    const roster = await decryptRoster(JSON.parse(readFileSync(join(ROOT, 'public/data/club-roster.json'), 'utf8')), REAL_KEY!);
     // Nom et prénom de chaque membre et de chacun de ses « autres noms »
     const people = roster.members
       .flatMap((m) => [m, ...(m.aliases ?? [])])
@@ -244,4 +265,12 @@ describe('scripts-1 : aucun nom de membre en clair dans le dépôt public', () =
     // Seulement le chemin des fichiers fautifs : jamais le nom trouvé
     expect([...found]).toEqual([]);
   }, 60_000);
+});
+
+describe('clé du club hors du dépôt', () => {
+  it('aucune clé du club dans le code de l’application ni dans les scripts', () => {
+    const club = readFileSync(join(ROOT, 'src/club.ts'), 'utf8');
+    expect(club).not.toMatch(/accessKey/);
+    expect(club).not.toMatch(/ESN-[A-Z0-9]{4}-[A-Z0-9]{4}/);
+  });
 });

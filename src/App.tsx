@@ -217,8 +217,8 @@ export function App() {
     return () => clearTimeout(t);
   }, []);
 
-  // Application ouverte à tous : la liste du club se charge toute seule (au lancement, et dès que
-  // le téléphone retrouve internet si le premier lancement s'est fait hors connexion)
+  // La liste du club se charge toute seule avec la clé du lien d'invitation ou celle gardée sur le
+  // téléphone (au lancement, et dès que le téléphone retrouve internet si le premier lancement s'est fait hors connexion)
   useEffect(() => {
     void ensureClub();
     const retry = () => void ensureClub();
@@ -226,9 +226,9 @@ export function App() {
     return () => window.removeEventListener('online', retry);
   }, []);
 
-  // Anciens liens et anciennes installations (…?code=… ou #/…?code=…) : l'accès n'a plus à figurer
-  // dans l'adresse, on le retire sans rien demander
-  const legacyCode = route.query.get('code');
+  // Lien d'invitation (…?cle=…) et anciens liens (…?code=… ou #/…?code=…) : la clé, lue au chargement
+  // (src/lib/clubKey.ts) puis gardée sur le téléphone, est retirée de l'adresse
+  const legacyCode = route.query.get('cle') ?? route.query.get('code');
   useEffect(() => {
     if (legacyCode) navigate(route.path[0] === 'club' || !route.path.length ? '/' : `/${route.path.join('/')}`, { replace: true });
   }, [legacyCode]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -34,14 +34,18 @@
 // Statut : « ancien » pour un ancien membre (liste à part, classements sur option), sinon vide.
 // Autres noms (facultatif) : le même nageur écrit autrement, « NOM, Prénom (AAAA) » séparés par « | » ;
 // dans l'application, une fiche à l'un de ces noms est réunie avec celle du membre.
-// Le code peut aussi être donné par la variable d'environnement ESN_CODE ; sans code, c'est la clé publique
-// de l'application (src/club.ts, CLUB.accessKey : application ouverte à tous).
+//   node scripts/roster.mjs nouvelle-cle NOUVELLE       rechiffre les cinq fichiers du club avec une nouvelle clé (ancienne
+//                                                        clé : ESN_CODE) ; les téléphones la reçoivent par le lien d'invitation
+//
+// La clé du club n'est JAMAIS écrite dans le dépôt (public), un commit, un test ni une conversation : elle se lit
+// dans la base Supabase du projet ESN (table privée esn_private.settings, ligne club_key) et se passe par la variable
+// d'environnement ESN_CODE, le fichier local .cle-club (racine du dépôt, ignoré par git) ou un argument.
 // ESN_DATA : autre dossier que public/data pour les fichiers publiés (tests).
 // La liste en clair ne doit JAMAIS être ajoutée au dépôt (public) : seul le fichier chiffré l'est.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, mergePublishedPlaces, normalizeCode, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, rekeyEncrypted, WrongCodeError, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, mergePublishedPlaces, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -82,6 +86,20 @@ const option = (name) => all.includes(`--${name}`);
 /** Valeur d'une option « --nom=valeur » (undefined si absente). */
 const value = (name) => all.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
+/** Fichier local de la clé (racine du dépôt, ignoré par git) : une seule ligne, la clé. */
+const KEY_FILE = process.env.ESN_CODE_FILE ?? new URL('../.cle-club', import.meta.url);
+
+/** Clé du club : argument, ESN_CODE ou fichier .cle-club (jamais dans le dépôt). */
+function clubCode(given) {
+  const code = given ?? process.env.ESN_CODE ?? (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8').trim() : '');
+  if (!code)
+    throw new Error(
+      "Clé du club absente : elle n'est plus dans le dépôt. Lisez-la dans Supabase (projet ESN, table esn_private.settings, " +
+        'ligne club_key) et passez-la par la variable ESN_CODE, ou écrivez-la dans le fichier .cle-club à la racine du dépôt (ignoré par git).',
+    );
+  return code;
+}
+
 function summary(roster) {
   const count = (n) => `${n} nageur${n > 1 ? 's' : ''}`;
   const active = roster.members.filter((m) => !m.former);
@@ -96,16 +114,33 @@ function summary(roster) {
 
 if (cmd === 'code') {
   console.log(generateCode());
+} else if (cmd === 'nouvelle-cle') {
+  const next = args[0];
+  if (!next) throw new Error('Usage : ESN_CODE=ancienne node scripts/roster.mjs nouvelle-cle NOUVELLE');
+  const old = clubCode();
+  for (const file of [OUT, HISTORY, RANKINGS, ENTRIES, OFFICIAL]) {
+    if (!existsSync(file)) continue;
+    const enc = JSON.parse(readFileSync(file, 'utf8'));
+    const again = await rekeyEncrypted(enc, old, next);
+    writeFileSync(file, `${JSON.stringify(again)}\n`);
+    console.log(`${basename(file.pathname)} : rechiffré (${enc.format})`);
+  }
 } else if (cmd === 'chiffrer') {
   const [file, argCode] = args;
-  const code = argCode ?? process.env.ESN_CODE ?? CLUB.accessKey;
-  if (!file || !code) throw new Error('Usage : node scripts/roster.mjs chiffrer membres.csv CODE');
-  // Un autre code que celui de l'application : plus aucun téléphone ne pourrait lire la liste
-  if (normalizeCode(code) !== normalizeCode(CLUB.accessKey) && !option('nouveau-code'))
-    throw new Error(
-      "Ce code n'est pas celui de l'application (src/club.ts, CLUB.accessKey) : les téléphones ne pourraient plus lire la liste. " +
-        'Omettez le code ; pour changer de code, ajoutez --nouveau-code et reportez-le dans src/club.ts dans le même commit.',
+  if (!file) throw new Error('Usage : ESN_CODE=… node scripts/roster.mjs chiffrer membres.csv');
+  const code = clubCode(argCode);
+  // Une autre clé que celle de la liste publiée : plus aucun téléphone ne pourrait la lire
+  if (existsSync(OUT) && !option('nouveau-code')) {
+    const ok = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code).then(
+      () => true,
+      (e) => !(e instanceof WrongCodeError),
     );
+    if (!ok)
+      throw new Error(
+        "Cette clé ne lit pas la liste publiée : les téléphones ne pourraient plus la lire. Reprenez la clé de Supabase (esn_private.settings) ; " +
+          'pour changer de clé, utilisez la commande nouvelle-cle.',
+      );
+  }
   const text = readFileSync(file, 'utf8');
   const raw = file.endsWith('.json') ? JSON.parse(text) : { members: parseRosterCsv(text) };
   const roster = validateRoster(Array.isArray(raw) ? { members: raw } : raw);
@@ -123,17 +158,17 @@ if (cmd === 'code') {
   writeFileSync(OUT, `${JSON.stringify(await encryptRoster(roster, code))}\n`);
   console.log(`Liste chiffrée dans public/data/club-roster.json\n${summary(roster)}`);
 } else if (cmd === 'verifier') {
-  const code = args[0] ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(args[0]);
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);
   console.log(`Fichier publié lisible avec ce code\n${summary(roster)}`);
 } else if (cmd === 'lire') {
-  const code = args[0] ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(args[0]);
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);
   console.log('groupe;nom;prénom;année;sexe;statut;autres noms');
   for (const m of roster.members)
     console.log([m.group ?? '', m.lastName, m.firstName, m.birthYear ?? '', m.gender, m.former ? 'ancien' : '', aliasesText(m.aliases)].join(';').replace(/;+$/, ''));
 } else if (cmd === 'manquants') {
-  const code = args[0] ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(args[0]);
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);
   const published = await publishedHistory(code);
   // Historique provisoire (ligne « @@PARTIEL ») : meilleurs temps seulement, reste à compléter
@@ -171,7 +206,7 @@ if (cmd === 'code') {
   for (const x of placeless) console.log([x.m.lastName, x.m.firstName, x.m.birthYear ?? '', x.date, x.city, x.meet, x.club].join(';'));
 } else if (cmd === 'historique') {
   const [dir, argCode] = args;
-  const code = argCode ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(argCode);
   if (!dir || !code) throw new Error('Usage : node scripts/roster.mjs historique DOSSIER CODE');
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);
   const previous = await publishedHistory(code);
@@ -232,7 +267,7 @@ if (cmd === 'code') {
   console.log(`Historique de ${athletes.length} nageurs chiffré dans public/data/club-history.json`);
 } else if (cmd === 'classements') {
   const [dir, argCode] = args;
-  const code = argCode ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(argCode);
   if (!dir || !code) throw new Error('Usage : node scripts/roster.mjs classements DOSSIER CODE');
   // Contrôle léger des lignes (la lecture complète est celle de l'application, src/lib/rankings.ts)
   const okLine = (l) => {
@@ -271,7 +306,7 @@ if (cmd === 'code') {
 } else if (cmd === 'inscriptions') {
   const [file, given] = args;
   if (!file) throw new Error('Fichier d’inscriptions manquant');
-  const code = given ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(given);
   // PDF : texte mis en page par pdftotext (colonnes du programme conservées)
   const text = /\.pdf$/i.test(file) ? execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
   const meet = parseClubEntries(text);
@@ -298,7 +333,7 @@ if (cmd === 'code') {
 } else if (cmd === 'records') {
   const [file, given] = args;
   if (!file) throw new Error('Usage : node scripts/roster.mjs records « RECORDS 31.12.2025.pdf » [CODE] [--au=AAAA-MM-JJ] [--doutes=FICHIER.tsv]');
-  const code = given ?? process.env.ESN_CODE ?? CLUB.accessKey;
+  const code = clubCode(given);
   // Date de la liste : celle du nom du fichier du club (« RECORDS 31.12.2025 »), sinon --au
   const title = basename(file).replace(/\.(pdf|txt)$/i, '');
   const d = /(\d{2})[./-](\d{2})[./-](\d{4})/.exec(title);

@@ -1,4 +1,5 @@
 import { normName } from './results';
+import { PUSH_API } from './pushApi';
 
 /**
  * Notifications : un nageur suivi est désigné par une empreinte de son nom et de son année de naissance
@@ -14,11 +15,7 @@ export async function swimmerKey(sw: { lastName: string; firstName: string; birt
     .join('');
 }
 
-/** Base des abonnements (Supabase) : adresse et clé publique, uniquement des fonctions limitées. */
-export const PUSH_API = {
-  url: 'https://pnizdddritizjbsksoir.supabase.co/rest/v1/rpc',
-  key: 'sb_publishable_FzetjMxWmdjSaTHWl1uZSg_HhMyErQI',
-};
+export { PUSH_API };
 
 /** Clé publique des notifications (VAPID) ; la clé privée n'est connue que du robot. */
 export const VAPID_PUBLIC_KEY = 'BHpSTXzaZx-BfpPDDpSCR-Xki7486MXI8vRJdZtuJjoYsU7OeUXtt7lGceW7QsU8lyuxKzNw8ENwdnbx5M0A8ug';

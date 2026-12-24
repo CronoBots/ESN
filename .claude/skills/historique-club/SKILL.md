@@ -12,13 +12,13 @@ swimrankings.net a tout l'historique des nageurs, mais refuse les lectures autom
 - Ne demande, ne saisis et n'utilise jamais d'identifiant ou de mot de passe swimrankings : les pages des nageurs sont publiques.
 - Vérification anti-robot (« Just a moment », « Vérifiez que vous êtes humain ») : demande à l'utilisateur de la valider lui-même dans le navigateur, attends, puis continue. Ne tente jamais de la contourner (pas de changement d'agent utilisateur, pas d'outil de scraping, pas de requête directe au serveur avec curl, pas de proxy).
 - Une page à la fois, à un rythme normal de lecture. Seulement les nageurs de la liste du club.
-- Le dépôt GitHub est **public** : aucun nom ni temps en clair n'y est ajouté, **ni dans les fichiers, ni dans les messages de commit** (écris « Historique du club (N nageurs) », jamais un nom de nageur ; dans le code et les tests, seulement des noms fictifs). Le dossier `historique/` est ignoré par git ; seul `public/data/club-history.json` (chiffré) est publié. La clé du club est publique (`src/club.ts`, `CLUB.accessKey`) : l'application est ouverte à tous, sans connexion ; le chiffrement évite seulement que les noms soient lisibles en clair dans le dépôt.
+- Le dépôt GitHub est **public** : aucun nom ni temps en clair n'y est ajouté, **ni dans les fichiers, ni dans les messages de commit** (écris « Historique du club (N nageurs) », jamais un nom de nageur ; dans le code et les tests, seulement des noms fictifs). Le dossier `historique/` est ignoré par git ; seul `public/data/club-history.json` (chiffré) est publié. Le fichier publié est chiffré avec la clé du club : la clé du club n'est **jamais** dans le dépôt, un commit, un test ni un message : `scripts/roster.mjs` la lit dans la variable `ESN_CODE` ou le fichier local `.cle-club` (racine du dépôt, ignoré par git). Absente : la lire dans Supabase (projet ESN, `select value from esn_private.settings where name = 'club_key'`) et l'écrire dans `.cle-club`, sans l'afficher dans la conversation.
 - N'invente jamais un temps : une ligne illisible est signalée, pas devinée.
 
 ## Étapes
 
 1. **Préparer.** Tu travailles dans le dossier du dépôt ESN, sur l'ordinateur de l'utilisateur. Lis la skill du navigateur disponible (`built-in-browser` ou `chrome-browser`). Si `node_modules` manque : `npm install`.
-2. **Clé du club.** Rien à demander : les commandes utilisent la clé de `src/club.ts` quand `CODE` est omis.
+2. **Clé du club.** Rien à demander à l'utilisateur : les commandes la lisent dans `ESN_CODE` ou le fichier `.cle-club` quand `CODE` est omis (voir Règles).
 3. **Qui relever.** `node scripts/roster.mjs manquants` affiche deux listes :
    - les membres **actifs** dont l'historique n'est pas encore publié ;
    - les membres actifs dont l'historique est publié **sans le club de chaque course** (relevé avant cette règle) : on refait leur historique avec la colonne Club, pour retirer les courses nagées pour un autre club.

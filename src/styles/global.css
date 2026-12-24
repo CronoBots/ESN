@@ -1426,6 +1426,31 @@ a.row:active {
   color: var(--accent);
 }
 
+/* Lien d'invitation nécessaire (application réservée aux familles du club) */
+.club-key {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.club-key-form {
+  display: flex;
+  gap: 8px;
+}
+
+.club-key-form .textinput {
+  flex: 1;
+  min-width: 0;
+}
+
+.club-key-help {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+}
+
 /* Écran de premier lancement : chargement de la liste du club */
 .onboard-join {
   display: flex;

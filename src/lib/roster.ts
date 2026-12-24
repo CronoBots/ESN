@@ -139,6 +139,11 @@ async function decryptJson(enc: EncryptedRoster, code: string): Promise<unknown>
   return JSON.parse(new TextDecoder().decode(enc.zip === 'gzip' ? gunzipSync(bytes) : bytes));
 }
 
+/** Même fichier chiffré avec une autre clé (changement de clé du club) : contenu, format et itérations inchangés. */
+export async function rekeyEncrypted(enc: EncryptedRoster, oldCode: string, newCode: string): Promise<EncryptedRoster> {
+  return encryptJson(await decryptJson(enc, oldCode), newCode, enc.format, enc.iterations);
+}
+
 export function encryptRoster(roster: Roster, code: string, iterations = ROSTER_ITERATIONS): Promise<EncryptedRoster> {
   return encryptJson(roster, code, 'esn-roster', iterations);
 }

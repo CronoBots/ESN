@@ -7,3 +7,8 @@ declare module 'pdfjs-dist/legacy/build/pdf.mjs' {
 declare module 'pdfjs-dist/legacy/build/pdf.worker.min.mjs' {
   export const WorkerMessageHandler: unknown;
 }
+
+/** Clé du club injectée au déploiement pendant la transition (téléphones déjà installés) ; absente sinon. */
+interface ImportMetaEnv {
+  readonly VITE_CLUB_KEY?: string;
+}

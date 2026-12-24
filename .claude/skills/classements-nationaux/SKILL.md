@@ -10,7 +10,7 @@ swimrankings.net publie les classements de la Belgique (et des autres pays) par 
 ## Règles
 
 - Mêmes règles que la skill `historique-club` : jamais d'identifiant ni de mot de passe ; vérification anti-robot validée par l'utilisateur lui-même, jamais contournée (pas de curl, pas de changement d'agent utilisateur, pas de proxy, pas d'outil de scraping) ; une page à la fois, à un rythme normal ; seulement les nageurs **actifs** de la liste du club.
-- Dépôt **public** : aucun nom ni rang en clair dans les fichiers suivis, les tests ou les commits. Le dossier `classements/` reste local (ignoré par git) ; seul `public/data/club-rankings.json` (chiffré) est publié.
+- Dépôt **public** : aucun nom ni rang en clair dans les fichiers suivis, les tests ou les commits. Le dossier `classements/` reste local (ignoré par git) ; seul `public/data/club-rankings.json` (chiffré) est publié ; la clé du club n'est **jamais** dans le dépôt, un commit, un test ni un message : `scripts/roster.mjs` la lit dans la variable `ESN_CODE` ou le fichier local `.cle-club` (racine du dépôt, ignoré par git). Absente : la lire dans Supabase (projet ESN, `select value from esn_private.settings where name = 'club_key'`) et l'écrire dans `.cle-club`, sans l'afficher dans la conversation.
 - On ne garde que la ligne du nageur du club (son rang), jamais les autres nageurs du classement. N'invente jamais un rang.
 
 ## Étapes

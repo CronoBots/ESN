@@ -6,6 +6,8 @@ import { ClubNews } from '../components/ClubNews';
 import { CLUB } from '../club';
 import { useWide } from '../components/Desk';
 import { RefreshButton } from '../components/Refresh';
+import { ClubKeyPrompt } from '../components/ClubKey';
+import { useData } from '../store/store';
 
 /**
  * Onglet Club : la vie du club, la même page pour tous. Le direct, les infos du club en cours (horaires exceptionnels,
@@ -15,6 +17,13 @@ import { RefreshButton } from '../components/Refresh';
  */
 export function ClubHome() {
   const wide = useWide();
+  // Le club a changé de clé et ce téléphone ne l'a pas reçue : lien d'invitation à rouvrir
+  const expired = !!useData().settings.club?.expired;
+  const renew = expired && (
+    <Section title="Accès au club" footer="Vos nageurs et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">
+      <ClubKeyPrompt />
+    </Section>
+  );
   const info = (
     <Section title="Le club" footer={CLUB.sections.join(' · ')}>
       <div className="list">
@@ -34,6 +43,7 @@ export function ClubHome() {
           // Ordinateur : les nageurs au centre, la vie du club (direct, dernier week-end, coordonnées) à droite
           <div className="desk-split">
             <div className="desk-main">
+              {renew}
               <ClubDirectory />
             </div>
             <aside className="desk-side" aria-label="Vie du club">
@@ -45,6 +55,7 @@ export function ClubHome() {
           </div>
         ) : (
           <>
+            {renew}
             <LiveBanner />
             <ClubNews />
             <ClubDirectory />

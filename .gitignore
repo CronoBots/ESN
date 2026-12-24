@@ -7,6 +7,9 @@ coverage
 test-results
 playwright-report
 
+# Clé du club (jamais dans le dépôt : lien d'invitation pour les familles, base Supabase pour les robots)
+/.cle-club
+
 # Liste des membres en clair : ne jamais publier (seul public/data/club-roster.json, chiffré, est versionné)
 /membres*
 /roster/

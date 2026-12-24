@@ -14,8 +14,9 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import webpush from 'web-push';
-import { CLUB } from '../src/club';
 import { decryptRoster } from '../src/lib/roster';
+// @ts-expect-error script Node sans types
+import { robotClubKey } from './club-key.mjs';
 import { freshClubNews, parseClubCalendar } from '../src/lib/clubCalendar';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 
@@ -79,7 +80,9 @@ async function main() {
     return;
   }
   // Groupe de chaque nageur de la liste du club, par son code (le même que celui des abonnements)
-  const roster = await decryptRoster(json('public/data/club-roster.json'), CLUB.accessKey);
+  // Clé du club : base Supabase (jeton du robot) ou ESN_CODE ; sans elle (essai), pas de tri par groupe
+  const clubKey = await robotClubKey(TOKEN).catch(() => '');
+  const roster = clubKey ? await decryptRoster(json('public/data/club-roster.json'), clubKey) : { members: [] };
   const groupOf = new Map<string, string>();
   for (const m of roster.members) {
     if (m.former || !m.group) continue;
