@@ -26,6 +26,10 @@
   (il lit ou enregistre lui-même les pages) ou par une source officielle (fédération, organisateur).
   live.swimrankings.net a un autre robots.txt qui autorise ses pages et fichiers LENEX : l'application et le robot
   du direct continuent de l'utiliser.
+- Historique réécrit le 24/12/2026 (anciennes versions des fichiers chiffrés, ancienne clé) : un clone d'avant cette
+  date ne doit jamais être fusionné ni poussé. Sur un ancien clone : sauvegarder le travail non publié, puis
+  `git fetch origin && git reset --hard origin/main` (ou recloner) ; jamais de `git pull` en fusion ni de
+  `git push --force` depuis un ancien clone. Le test `tests/historique-propre.test.ts` bloque ce cas.
 - `git pull` avant chaque push ; push sur `main` uniquement. Tests (`npx vitest run`) et construction
   (`npm run build`) verts avant.
 - Âge d'un nageur : année de la course − année de naissance (année civile).
