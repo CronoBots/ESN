@@ -7,8 +7,9 @@ import { overlay } from './ui';
 /**
  * Lien d'invitation nécessaire : l'application est réservée aux familles du club. Sur iPhone,
  * l'application installée ne reçoit pas le lien ouvert dans Safari : on le colle ici.
+ * `renew` : téléphone déjà installé dont la clé n'ouvre plus les fichiers (le club a changé de clé).
  */
-export function ClubKeyPrompt({ onOpen }: { onOpen?: () => void }) {
+export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; renew?: boolean }) {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,10 +46,22 @@ export function ClubKeyPrompt({ onOpen }: { onOpen?: () => void }) {
           <Icon name="link" />
         </span>
         <div>
-          <b>Lien d’invitation nécessaire</b>
-          <span>
-            ESN Compétition est réservée aux familles du club. Ouvrez le lien d’invitation reçu d’un parent du club, ou scannez son QR code.
-          </span>
+          {renew ? (
+            <>
+              <b>Nouveau lien d’invitation à ouvrir</b>
+              <span>
+                Le club a changé la clé d’accès de l’application, par sécurité. Ce téléphone a encore l’ancienne : ouvrez une fois le
+                nouveau lien d’invitation pour retrouver la liste du club et les nouveaux résultats.
+              </span>
+            </>
+          ) : (
+            <>
+              <b>Lien d’invitation nécessaire</b>
+              <span>
+                ESN Compétition est réservée aux familles du club. Ouvrez le lien d’invitation reçu d’un parent du club, ou scannez son QR code.
+              </span>
+            </>
+          )}
         </div>
       </div>
       <button className="btn block" onClick={paste} disabled={busy}>
@@ -79,7 +92,9 @@ export function ClubKeyPrompt({ onOpen }: { onOpen?: () => void }) {
         </form>
       )}
       <p className="club-key-help">
-        Application déjà installée sur iPhone : copiez le lien reçu (WhatsApp, e-mail…), puis touchez « Coller le lien d’invitation ».
+        {renew
+          ? 'Lien reçu par WhatsApp ou e-mail : copiez-le, puis touchez « Coller le lien d’invitation ». Inutile de réinstaller l’application.'
+          : 'Application déjà installée sur iPhone : copiez le lien reçu (WhatsApp, e-mail…), puis touchez « Coller le lien d’invitation ».'}
       </p>
     </div>
   );
