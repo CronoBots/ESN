@@ -23,6 +23,7 @@ import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from 
 import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { ClubReminders } from './ClubNews';
+import { SeasonRecapCard } from './SeasonRecap';
 import { useWide } from './Desk';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
@@ -691,6 +692,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               <TimelineMeetCard entry={lastMeet} swimmer={swimmer} pbFlags={pbFlags} />
             </Section>
           )}
+
+          <SeasonRecapCard swimmer={swimmer} mine={mine} pbFlags={pbFlags} rankings={data.rankings} />
 
 
         </div>

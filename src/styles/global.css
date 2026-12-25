@@ -7603,3 +7603,40 @@ button.pcard-tr:active {
   .program-esn { grid-column: 2 / 5; }
   .program-row + .program-row::before { left: 57px; }
 }
+
+/* Bilan de la saison (fiche du nageur) : bouton « Partager » avec icône, lignes clé / valeur sous les tuiles */
+.section-link.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.section-link.with-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.recap-list {
+  margin-top: 10px;
+}
+.recap-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 16px;
+}
+.recap-line + .recap-line {
+  border-top: 0.5px solid var(--separator);
+}
+.recap-k {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.recap-v {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.recap-gain {
+  color: var(--brand-green);
+  font-weight: 700;
+  white-space: nowrap;
+}
