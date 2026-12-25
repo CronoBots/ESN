@@ -7685,3 +7685,9 @@ button.pcard-tr:active {
 .club-pitch .btn + .btn {
   margin-top: 8px;
 }
+
+/* Carte 11-16 ans : rang de l'épreuve en Belgique (même sexe, même année de naissance) */
+.allround-rank {
+  color: var(--accent);
+  font-weight: 500;
+}

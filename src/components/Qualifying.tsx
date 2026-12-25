@@ -16,15 +16,19 @@ import {
 import { courseLabel, eventLabel } from '../lib/events';
 import { todayISO, formatDate, formatRange, swimDate } from '../lib/dates';
 import { formatTime } from '../lib/time';
+import { rankLabel } from '../lib/rankings';
 import { navigate } from '../router';
 import { Empty, Section, StrokeTag } from './ui';
 import { Icon } from './Icon';
 import { gapLabel } from './Levels';
+
+const NB = '\u00a0';
 import {
   categoryKey,
   categoryStats,
   loadOfficialRanking,
   officialEntry,
+  officialEventKey,
   rankingClosed,
   withOfficialBenchmarks,
   type OfficialEntry,
@@ -355,6 +359,15 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
                   <div className="row-sub">
                     {e.best ? `${formatTime(e.best.timeCs)} · ${courseLabel(e.best.course)} · ${swimDate(e.best)}` : 'Pas encore de temps sur la période'}
                   </div>
+                  {(() => {
+                    // Rang de l'épreuve en Belgique, même sexe et même année de naissance (classement de la fédération)
+                    const off = official?.events?.[officialEventKey(Number(d), stroke)];
+                    return off && official?.year && ranking ? (
+                      <div className="row-sub allround-rank">
+                        {rankLabel(off.rank)}{NB}sur {off.of} en{NB}Belgique
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
                 <div className="row-end">
                   {e.points != null && !e.counted ? (
@@ -389,6 +402,9 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
         {bench &&
           ` Le repère ${bench.edition} en donne une idée : c’est le total ${girl ? 'de la' : 'du'} ${lastSelected} lors de l’édition ${bench.edition} (classement officiel de la fédération).`}
         {ranking && ` Le classement officiel de la fédération est relu chaque jour par l’application : les sélectionnés y sont en vert.`}
+        {official?.events &&
+          official.year &&
+          ` Sous chaque épreuve : son rang en Belgique parmi ${girl ? 'les filles nées' : 'les garçons nés'} en ${official.year} qui l’ont nagée, aux points du classement ${ranking?.edition} de la fédération.`}
         {bench &&
           bench.official !== bench.points &&
           ` La fédération calcule ses points avec un barème World Aquatics plus ancien, environ ${(Math.round(((c.allround?.pointsScale ?? 1) - 1) * 1000) / 10).toLocaleString('fr-BE')} % plus généreux : le repère est ramené au barème de l’application pour comparer ce qui est comparable.`}

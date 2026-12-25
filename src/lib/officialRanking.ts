@@ -30,7 +30,17 @@ export interface OfficialEntry {
   selected: boolean;
   /** Barré : retiré (ne compte plus pour la sélection). */
   scratched: boolean;
+  /** Année de naissance au classement de la fédération. */
+  year?: number;
+  /**
+   * Par épreuve (FREE, BREAST, BACK, FLY, IM, 400FREE) : points de la fédération et rang parmi les nageurs de Belgique du
+   * même sexe et de la même année de naissance qui ont des points dans cette épreuve.
+   */
+  events?: Record<string, { points: number; rank: number; of: number }>;
 }
+
+/** Clé d'épreuve du classement de la fédération : la nage, sauf le 400 libre (colonne à part). */
+export const officialEventKey = (distance: number, stroke: string) => (distance === 400 && stroke === 'FREE' ? '400FREE' : stroke);
 
 export interface OfficialRanking {
   edition: number;

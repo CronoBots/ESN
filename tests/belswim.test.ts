@@ -6,20 +6,21 @@ import { parseQualifying } from '../src/lib/qualifying';
 import { nameSplits, parseRanking, publicRanking, swimmerKey as robotKey } from '../scripts/belswim-ranking.mjs';
 
 // Page fictive au format de l'outil « Belswim ranking » (noms inventés)
-const row = (rank: number, name: string, license: string, year: number, total: number, opts: { green?: boolean; scratched?: boolean } = {}) =>
+const row = (rank: number, name: string, license: string, year: number, total: number, opts: { green?: boolean; scratched?: boolean; pts?: number[] } = {}) =>
   `<tr><td class="loreleitd"${opts.green ? ' bgcolor="#32CD32"' : ' bgcolor="FFFFFF"'} align="center"><b>${rank}</b></td>` +
   `<td class="loreleitd"><b><div class='content'><span title='Even geduld...' id='1_1' class='${opts.scratched ? 'geschrapt' : ''}'>${name}</span></div></b></td>` +
   `<td class="loreleitd"><b>${license}</b></td><td class="loreleitd"><b>M</b></td><td class="loreleitd"><b>${year}</b></td>` +
-  `<td><b>300</b></td><td><b>300</b></td><td><b>300</b></td><td><b>300</b></td><td><b>300</b></td><td><b>0</b></td><td><b>${total}</b></td></tr>`;
+  (opts.pts ?? [300, 300, 300, 300, 300, 0]).map((p) => `<td><b>${p}</b></td>`).join('') +
+  `<td><b>${total}</b></td></tr>`;
 const PAGE = `<h1>Ranking CB-BK 11-16 25m 2026</h1><b>Période du 1er janvier 2025 au 1er novembre 2026.</b>
 <table><tr><td colspan="12"><strong><a id="13-14_M"></a>jeugd/jeunesse 2 (13-14)</strong></td></tr>
 <tr><td>Rang</td><td>Nom</td></tr>
 ${row(1, 'Martin Léo', 'AAA/1/12', 2012, 2500, { green: true })}
 ${row(2, 'Dubois Hugo', 'BBB/2/12', 2012, 2400, { scratched: true })}
 ${row(3, 'Van Damme Noah', 'ESN/3/13', 2013, 2300, { green: true })}
-${row(4, 'Petit Jules', 'ESNV/4/13', 2013, 2200)}
-${row(5, 'Lambert Tom', 'ESN/5/13', 2013, 2100)}
-${row(6, 'Simon Adam', 'ESN/6/13', 2013, 0)}
+${row(4, 'Petit Jules', 'ESNV/4/13', 2013, 2200, { pts: [320, 310, 300, 0, 290, 0] })}
+${row(5, 'Lambert Tom', 'ESN/5/13', 2013, 2100, { pts: [310, 330, 300, 280, 0, 0] })}
+${row(6, 'Simon Adam', 'ESN/6/13', 2013, 0, { pts: [0, 0, 0, 0, 0, 0] })}
 </table>`;
 
 describe('classement officiel de la fédération (11-16 ans)', () => {
@@ -46,6 +47,21 @@ describe('classement officiel de la fédération (11-16 ans)', () => {
     // Pas assez d'épreuves : pas de rang
     expect(await officialEntry(pub, { lastName: 'Simon', firstName: 'Adam', birthYear: 2013 })).toMatchObject({ rank: null, total: 0 });
     expect(await officialEntry(pub, { lastName: 'Inconnu', firstName: 'Zoé', birthYear: 2013 })).toBeNull();
+  });
+
+  it('rang de chaque épreuve parmi les nageurs du même sexe et de la même année (ex aequo au même rang)', async () => {
+    const pub = publicRanking(parseRanking(PAGE), '2026-11-24T03:23:00Z') as OfficialRanking;
+    const tom = await officialEntry(pub, { lastName: 'Lambert', firstName: 'Tom', birthYear: 2013 });
+    // Nés en 2013 : Noah (300 partout), Jules (autre club) et Tom ; Adam n'a pas de points
+    expect(tom?.year).toBe(2013);
+    expect(tom?.events).toEqual({
+      FREE: { points: 310, rank: 2, of: 3 },
+      BREAST: { points: 330, rank: 1, of: 3 },
+      BACK: { points: 300, rank: 1, of: 3 },
+      FLY: { points: 280, rank: 2, of: 2 },
+    });
+    // Les nés en 2012 ne comptent pas dans le rang des nés en 2013
+    expect((await officialEntry(pub, { lastName: 'Van Damme', firstName: 'Noah', birthYear: 2013 }))?.events?.IM).toEqual({ points: 300, rank: 1, of: 2 });
   });
 
   it('classement arrêté de l’an dernier : il fournit les repères (dernier sélectionné, total et rang)', () => {

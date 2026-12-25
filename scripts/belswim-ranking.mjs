@@ -7,7 +7,9 @@
  * classement (au plus toutes les 6 heures, la page fait ~3 Mo) et n'en garde que :
  *   - par catégorie et par sexe : nombre de classés, de sélectionnés, et le dernier sélectionné (rang, total) ;
  *   - pour les nageurs de l'ESN : rang, total, sélectionné ou non, retiré ou non, désignés par une empreinte
- *     de leur nom et de leur année de naissance (la même que l'application calcule), jamais en clair.
+ *     de leur nom et de leur année de naissance (la même que l'application calcule), jamais en clair ;
+ *   - et, par épreuve, leur rang parmi les nageurs de Belgique du même sexe et de la même année de naissance
+ *     (aux points de la fédération : plus de points = meilleur temps), seulement le rang et le nombre de classés.
  * Le fichier est écrit dans le site construit (data/belswim-ranking.json), comme le livetiming copié.
  *
  *   node scripts/belswim-ranking.mjs dist .belswim-cache     (sortie : changed=true|false, pour GitHub Actions)
@@ -24,6 +26,9 @@ const CLUB = 'ESN';
 const UA = 'ESN-Competition/1.0 (application du club, classement public de la fédération)';
 /** Relecture au plus toutes les 6 heures. */
 const MAX_AGE = 6 * 3600000;
+
+/** Colonnes d'épreuves du classement, dans l'ordre : nage libre, brasse, dos, papillon, 4 nages, 400 libre. */
+export const EVENT_KEYS = ['FREE', 'BREAST', 'BACK', 'FLY', 'IM', '400FREE'];
 
 const MONTHS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 
@@ -73,6 +78,8 @@ export function parseRanking(html, club = CLUB) {
   const period = p ? { from: frenchDate(p[1], p[2], p[3]), to: frenchDate(p[4], p[5], p[6]) } : null;
   const categories = {};
   const swimmers = [];
+  /** Points par épreuve de tous les nageurs classés, par sexe et année de naissance (pour les rangs par épreuve). */
+  const byYear = {};
   let cat = null;
   for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const row = m[1];
@@ -98,18 +105,47 @@ export function parseRanking(html, club = CLUB) {
       stats.selected++;
       if (!stats.last || total < stats.last.total || (total === stats.last.total && rank > stats.last.rank)) stats.last = { rank, total };
     }
+    const year = Number(text(cells[4][2]));
+    // Points de chaque épreuve (colonnes entre l'année et le total)
+    const pts = cells.length === 12 ? cells.slice(5, 11).map((c) => Number(text(c[2])) || 0) : null;
+    if (pts && year) (byYear[`${cat.gender}|${year}`] ??= []).push(pts);
     const license = text(cells[2][2]);
     if (license.split('/')[0] !== club) continue;
-    swimmers.push({ name: text(cells[1][2]), year: Number(text(cells[4][2])), cat: cat.age, gender: cat.gender, rank, total, selected, scratched });
+    swimmers.push({ name: text(cells[1][2]), year, cat: cat.age, gender: cat.gender, rank, total, selected, scratched, pts });
   }
+  for (const s of swimmers) if (s.pts) s.events = eventRanks(s.pts, byYear[`${s.gender}|${s.year}`] ?? []);
   return { edition, period, categories, swimmers };
+}
+
+/**
+ * Rang de chaque épreuve parmi les nageurs du même sexe et de la même année : 1 + nombre de nageurs qui ont plus de
+ * points (ex aequo au même rang), sur le nombre de nageurs qui ont des points dans cette épreuve.
+ */
+export function eventRanks(pts, group) {
+  const out = {};
+  EVENT_KEYS.forEach((key, i) => {
+    const mine = pts[i];
+    if (!mine) return;
+    const others = group.map((g) => g[i]).filter((p) => p > 0);
+    out[key] = { points: mine, rank: 1 + others.filter((p) => p > mine).length, of: others.length };
+  });
+  return out;
 }
 
 /** Fichier publié : nageurs du club désignés par leur empreinte (toutes les coupures du nom). */
 export function publicRanking(parsed, fetched) {
   const swimmers = {};
   for (const s of parsed.swimmers) {
-    const entry = { cat: s.cat, gender: s.gender, rank: s.total > 0 ? s.rank : null, total: s.total, selected: s.selected, scratched: s.scratched };
+    const entry = {
+      cat: s.cat,
+      gender: s.gender,
+      year: s.year,
+      rank: s.total > 0 ? s.rank : null,
+      total: s.total,
+      selected: s.selected,
+      scratched: s.scratched,
+      ...(s.events && Object.keys(s.events).length ? { events: s.events } : {}),
+    };
     for (const [last, first] of nameSplits(s.name)) swimmers[swimmerKey(last, first, s.year)] = entry;
   }
   return { edition: parsed.edition, period: parsed.period, fetched, source: RANKING_PAGE, categories: parsed.categories, swimmers };

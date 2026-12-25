@@ -5,6 +5,14 @@ description: Relève sur swimrankings.net les classements nationaux (Belgique, p
 
 # Classements nationaux des nageurs du club
 
+> **Depuis le 24 nov. 2026, Claude n'ouvre plus aucune page de www.swimrankings.net** (robots.txt, voir CLAUDE.md) : la
+> procédure ci-dessous ne s'applique que si l'utilisateur lit ou enregistre lui-même les pages. Source officielle
+> automatique : le robot `scripts/belswim-ranking.mjs` (classement Belswim des championnats de Belgique 11-16 ans, relu
+> chaque jour) publie pour chaque nageur du club, par épreuve, son rang parmi les nageurs de Belgique du même sexe et de
+> la même année de naissance (affiché sous chaque épreuve de la carte « Belgique 11-16 ans »). Limites : 11-16 ans
+> seulement, épreuves du championnat (libre, brasse, dos, papillon, 4 nages, 400 libre), meilleur temps 25 ou 50 m de
+> la période de l'édition.
+
 swimrankings.net publie les classements de la Belgique (et des autres pays) par saison, bassin, sexe, épreuve et âge (année de naissance ou catégorie). Le site refuse les lectures automatiques : on lit les pages **dans le navigateur de l'utilisateur**, puis on publie les rangs des nageurs du club **chiffrés** avec la clé du club.
 
 ## Règles
