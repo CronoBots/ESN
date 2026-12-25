@@ -34,6 +34,40 @@ export interface ClubSession {
   /** « 18 h – 20 h ». */
   time?: string;
   groups: string[];
+  /** Piscine, si elle n'est pas la piscine habituelle. */
+  place?: string;
+}
+
+/** Créneau habituel d'entraînement : jour de la semaine (1 = lundi … 7 = dimanche), heure, groupes. */
+export interface WeeklySlot {
+  day: number;
+  /** « 18 h – 20 h ». */
+  time: string;
+  groups: string[];
+  place?: string;
+}
+
+/** Semaine sans entraînement habituel (congé scolaire, piscine fermée). */
+export interface WeeklyBreak {
+  from: string;
+  until: string;
+  /** « Congé de détente ». */
+  note?: string;
+}
+
+/**
+ * Horaires habituels des groupes (communiqués par le club) : chaque semaine de `from` à `until`, sauf pendant les
+ * pauses et pendant les périodes d'horaires exceptionnels annoncées dans les infos du club (séances datées), qui
+ * les remplacent.
+ */
+export interface WeeklySchedule {
+  title: string;
+  from: string;
+  until: string;
+  /** Piscine habituelle. */
+  place?: string;
+  slots: WeeklySlot[];
+  breaks?: WeeklyBreak[];
 }
 
 /**
@@ -90,6 +124,8 @@ export interface ClubCalendar {
   stages?: ClubStage[];
   /** Infos pratiques du club (facultatif). */
   notices?: ClubNotice[];
+  /** Horaires habituels des entraînements (facultatif). */
+  weekly?: WeeklySchedule;
   /** Dernière lecture des courriels du club (AAAA-MM-JJ). */
   infosUpdated?: string;
 }
@@ -112,6 +148,7 @@ function parseNotice(n: unknown): ClubNotice | null {
   const sessions = Array.isArray(r.sessions)
     ? r.sessions
         .filter((x): x is ClubSession => !!x && isDate(x.date) && isGroups(x.groups) && (x.time == null || typeof x.time === 'string'))
+        .map((x) => ({ date: x.date, groups: x.groups, ...(isText(x.time) ? { time: x.time } : {}), ...(isText(x.place) ? { place: x.place } : {}) }))
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     : undefined;
   const url = typeof r.url === 'string' && /^https:\/\//.test(r.url) ? r.url : undefined;
@@ -136,6 +173,29 @@ export function isDeadline(s: unknown): s is string {
   if (typeof s !== 'string') return false;
   const m = /^(\d{4}-\d{2}-\d{2})(?:T([01]\d|2[0-3]):[0-5]\d)?$/.exec(s);
   return !!m && isDate(m[1]);
+}
+
+/** Horaires habituels : gardés s'ils sont bien formés (créneaux invalides écartés). */
+function parseWeekly(raw: unknown): WeeklySchedule | undefined {
+  const r = raw as Partial<WeeklySchedule> | null;
+  if (!r || !isDate(r.from) || !isDate(r.until) || r.until < r.from || !Array.isArray(r.slots)) return undefined;
+  const slots = r.slots
+    .filter((x): x is WeeklySlot => !!x && Number.isInteger(x.day) && x.day >= 1 && x.day <= 7 && isText(x.time) && isGroups(x.groups) && x.groups.length > 0)
+    .map((x) => ({ day: x.day, time: x.time, groups: x.groups, ...(isText(x.place) ? { place: x.place } : {}) }))
+    .sort((a, b) => a.day - b.day || (sessionStart(a.time) ?? 0) - (sessionStart(b.time) ?? 0));
+  if (!slots.length) return undefined;
+  const breaks = (Array.isArray(r.breaks) ? r.breaks : [])
+    .filter((b): b is WeeklyBreak => !!b && isDate(b.from) && isDate(b.until) && b.until >= b.from)
+    .map((b) => ({ from: b.from, until: b.until, ...(isText(b.note) ? { note: b.note } : {}) }))
+    .sort((a, b) => (a.from < b.from ? -1 : 1));
+  return {
+    title: isText(r.title) ? r.title : 'Entraînements de la semaine',
+    from: r.from,
+    until: r.until,
+    ...(isText(r.place) ? { place: r.place } : {}),
+    slots,
+    ...(breaks.length ? { breaks } : {}),
+  };
 }
 
 /** Champs facultatifs d'une compétition : gardés seulement s'ils sont bien formés. */
@@ -176,6 +236,7 @@ export function parseClubCalendar(raw: unknown): ClubCalendar | null {
       .filter((e): e is ClubStage => !!e && isDate(e.start) && (e.end == null || (isDate(e.end) && e.end >= e.start)) && isText(e.name) && typeof e.city === 'string' && isGroups(e.groups))
       .sort((a, b) => (a.start < b.start ? -1 : 1)),
     notices: (Array.isArray(r.notices) ? r.notices : []).map(parseNotice).filter((n): n is ClubNotice => !!n),
+    ...(parseWeekly(r.weekly) ? { weekly: parseWeekly(r.weekly) } : {}),
     ...(isDate(r.infosUpdated) ? { infosUpdated: r.infosUpdated } : {}),
   };
 }
@@ -208,7 +269,7 @@ export function absenceOpen(ev: ClubEvent, now: { date: string; time: string }):
 
 /** Ce que le club rappelle à la famille d'un nageur, du plus urgent au moins urgent. */
 export type ClubReminder =
-  | { kind: 'session'; notice: ClubNotice; session: ClubSession; more: number }
+  | { kind: 'session'; title: string; session: ClubSession; more: number }
   | { kind: 'absence'; event: ClubEvent }
   | { kind: 'practical'; event: ClubEvent }
   | { kind: 'new'; notice?: ClubNotice; stage?: ClubStage };
@@ -233,10 +294,15 @@ export function clubReminders(
     for (const n of notices) {
       const mine = (n.sessions ?? []).filter((x) => x.groups.includes(sw.group!) && daysBetween(today, x.date) < 7);
       if (mine.length) {
-        out.push({ kind: 'session', notice: n, session: mine[0], more: mine.length - 1 });
+        out.push({ kind: 'session', title: n.title, session: mine[0], more: mine.length - 1 });
         sessionNotice = n;
         break;
       }
+    }
+    // Sinon, sa prochaine séance habituelle si elle a lieu aujourd'hui ou demain
+    if (!sessionNotice) {
+      const next = weeklySessions(cal, today, addDays(today, 1)).find((x) => x.groups.includes(sw.group!));
+      if (next) out.push({ kind: 'session', title: next.place ?? cal.weekly!.title, session: next, more: 0 });
     }
   }
   // Prochaine compétition de son groupe, dans les 3 semaines
@@ -301,7 +367,7 @@ export interface TrainingReminder {
 
 /**
  * Rappels d'entraînement à envoyer maintenant (`now` : minutes depuis minuit, heure de Bruxelles), pour les
- * séances annoncées par le club (infos « horaires ») : la veille entre 18 h et 22 h, le jour même 3 heures avant
+ * séances annoncées par le club (infos « horaires ») et les séances habituelles (horaires de la semaine) : la veille entre 18 h et 22 h, le jour même 3 heures avant
  * le début (pas avant 6 h ; à midi si l'heure n'est pas donnée), jusqu'au début de la séance. Un robot en retard
  * envoie donc encore le rappel, jamais après coup.
  */
@@ -309,21 +375,69 @@ export function dueTrainingReminders(cal: ClubCalendar | null, today: string, no
   if (!cal) return [];
   const tomorrow = addDays(today, 1);
   const out: TrainingReminder[] = [];
-  for (const n of cal.notices ?? []) {
-    for (const s of n.sessions ?? []) {
-      const start = sessionStart(s.time);
-      const time = s.time ? ` · ${s.time.replace(/ – /g, '\u00a0–\u00a0')}` : '';
-      const base = { date: s.date, groups: s.groups, body: n.title };
-      const key = (mode: TrainingMode) => `entrainement|${mode}|${s.date}|${s.time ?? ''}|${s.groups.join(',')}`;
-      if (s.date === tomorrow && now >= TRAINING_EVE_FROM && now < TRAINING_EVE_UNTIL)
-        out.push({ ...base, key: key('eve'), mode: 'eve', title: `Entraînement demain${time}` });
-      if (s.date === today) {
-        const from = start == null ? TRAINING_DAY_NO_TIME : Math.max(start - TRAINING_DAY_BEFORE, TRAINING_DAY_EARLIEST);
-        if (now >= from && now < (start ?? TRAINING_EVE_UNTIL)) out.push({ ...base, key: key('day'), mode: 'day', title: `Entraînement aujourd’hui${time}` });
-      }
+  const all = [
+    ...(cal.notices ?? []).flatMap((n) => (n.sessions ?? []).map((s) => ({ s, title: n.title }))),
+    ...weeklySessions(cal, today, tomorrow).map((s) => ({ s, title: s.place ?? cal.weekly!.title })),
+  ];
+  for (const { s, title } of all) {
+    const start = sessionStart(s.time);
+    const time = s.time ? ` · ${s.time.replace(/ – /g, '\u00a0–\u00a0')}` : '';
+    const base = { date: s.date, groups: s.groups, body: title };
+    const key = (mode: TrainingMode) => `entrainement|${mode}|${s.date}|${s.time ?? ''}|${s.groups.join(',')}`;
+    if (s.date === tomorrow && now >= TRAINING_EVE_FROM && now < TRAINING_EVE_UNTIL)
+      out.push({ ...base, key: key('eve'), mode: 'eve', title: `Entraînement demain${time}` });
+    if (s.date === today) {
+      const from = start == null ? TRAINING_DAY_NO_TIME : Math.max(start - TRAINING_DAY_BEFORE, TRAINING_DAY_EARLIEST);
+      if (now >= from && now < (start ?? TRAINING_EVE_UNTIL)) out.push({ ...base, key: key('day'), mode: 'day', title: `Entraînement aujourd’hui${time}` });
     }
   }
   return out;
+}
+
+/** Jour de la semaine d'une date (1 = lundi … 7 = dimanche). */
+export function isoWeekday(iso: string): number {
+  const d = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+}
+
+/** Pause des horaires habituels en cours ce jour-là (congé, piscine fermée). */
+export function weeklyBreakOn(cal: ClubCalendar | null, date: string): WeeklyBreak | undefined {
+  return cal?.weekly?.breaks?.find((b) => b.from <= date && date <= b.until);
+}
+
+/**
+ * Jours couverts par des horaires exceptionnels (infos du club avec des séances datées), de la première à la
+ * dernière séance annoncée : les horaires habituels ne s'appliquent pas ces jours-là.
+ */
+function exceptionalDay(cal: ClubCalendar, date: string): boolean {
+  return (cal.notices ?? []).some((n) => !!n.sessions?.length && n.sessions[0].date <= date && date <= n.sessions[n.sessions.length - 1].date);
+}
+
+/**
+ * Séances habituelles de `from` à `to` (inclus), d'après les horaires de la semaine, sans les pauses ni les jours
+ * d'horaires exceptionnels. Dans l'ordre du jour et de l'heure.
+ */
+export function weeklySessions(cal: ClubCalendar | null, from: string, to: string): ClubSession[] {
+  const w = cal?.weekly;
+  if (!cal || !w || to < from) return [];
+  const out: ClubSession[] = [];
+  for (let d = from < w.from ? w.from : from; d <= to && d <= w.until; d = addDays(d, 1)) {
+    if (weeklyBreakOn(cal, d) || exceptionalDay(cal, d)) continue;
+    const day = isoWeekday(d);
+    for (const slot of w.slots) if (slot.day === day) out.push({ date: d, time: slot.time, groups: slot.groups, ...((slot.place ?? w.place) ? { place: slot.place ?? w.place } : {}) });
+  }
+  return out;
+}
+
+/** Horaires habituels à montrer : en cours, ou qui commencent dans les 14 jours. */
+export function shownWeekly(cal: ClubCalendar | null, today: string): WeeklySchedule | undefined {
+  const w = cal?.weekly;
+  return w && w.until >= today && daysBetween(today, w.from) <= 14 ? w : undefined;
+}
+
+/** Prochaine pause des horaires habituels (en cours ou dans les 21 jours). */
+export function nextWeeklyBreak(cal: ClubCalendar | null, today: string): WeeklyBreak | undefined {
+  return cal?.weekly?.breaks?.find((b) => b.until >= today && daysBetween(today, b.from) <= 21);
 }
 
 /**

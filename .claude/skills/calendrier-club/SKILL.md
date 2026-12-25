@@ -43,6 +43,24 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
 }
 ```
 
+- `weekly` (facultatif) : horaires habituels des entraînements, communiqués par le club (courriel, tableau, message
+  de l'utilisateur) :
+  ```json
+  "weekly": {
+    "title": "Entraînements de la semaine",
+    "from": "2027-01-04",
+    "until": "2027-06-30",
+    "place": "Piscine olympique de Seraing",
+    "slots": [{ "day": 1, "time": "18 h – 20 h", "groups": ["A", "B"] }],
+    "breaks": [{ "from": "2027-02-15", "until": "2027-02-19", "note": "Congé de détente" }]
+  }
+  ```
+  `day` : 1 = lundi … 7 = dimanche ; un créneau par jour, heure et piscine (`place` du créneau s'il diffère). `breaks` :
+  semaines sans entraînement habituel (congés scolaires, piscine fermée) ; les séances des vacances annoncées par le
+  club vont dans `notices` (skill `infos-club`) et remplacent les créneaux habituels de leur première à leur dernière
+  séance. L'application montre les créneaux dans Club › Infos du club (14 jours avant `from` jusqu'à `until`), la séance
+  du jour ou du lendemain dans Mon espace, et le robot `.github/workflows/trainings.yml` les rappelle chaque semaine.
+  Ne recopie que des horaires donnés par le club : jamais d'horaire deviné.
 - `groupNames` : recopie l'en-tête « Groupes concernés » du document (« A Guillaume B Emilie C Sinclair » ; le document écrit parfois « Synclair », l'orthographe retenue est « Sinclair », celle des courriels du club). L'application affiche « Groupes de Guillaume et d’Emilie » et, dans les badges, « Guillaume, Emilie ».
 - Dates au format `AAAA-MM-JJ` ; `end` absent pour une compétition d'un jour.
 - Nom en clair et en français (« Championnats FFBN 25 m Jeunes », « Dernière Chance »), sans abréviation obscure (« Champ » → « Championnats »).

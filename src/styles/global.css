@@ -5073,10 +5073,29 @@ button.meet-nav-btn:active {
   font-size: 14px;
 }
 
+.club-session-when .club-session-place {
+  font-size: 13px;
+}
+
 .club-session-who {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Horaires habituels : prochaine pause (congé, piscine fermée) */
+.club-weekly-pause {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.club-weekly-pause svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--text-2);
 }
 
 /* Séance du groupe d'un nageur suivi */

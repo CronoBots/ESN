@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, parseClubCalendar, publishedMeet, sessionStart, upcomingClubEvents, upcomingStages } from '../src/lib/clubCalendar';
+import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weeklySessions } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -220,5 +220,62 @@ describe('rappel des entraînements', () => {
     expect(eve[0].key).not.toBe(day[0].key);
     expect(dueTrainingReminders(c, '2027-01-04', 20 * 60)[0].key).toBe(eve[0].key);
     expect(eve[0].body).toBe('Entraînements à la piscine Test');
+  });
+});
+
+describe('horaires habituels des entraînements', () => {
+  // Données fictives : créneaux et pauses inventés pour le test
+  const withWeekly = parseClubCalendar({
+    ...JSON.parse(readFileSync('public/data/club-calendar.json', 'utf8')),
+    weekly: {
+      title: 'Entraînements de la semaine',
+      from: '2027-01-04',
+      until: '2027-06-30',
+      place: 'Piscine olympique de Seraing',
+      slots: [
+        { day: 1, time: '18 h – 20 h', groups: ['A', 'B'] },
+        { day: 3, time: '17 h 30 – 19 h', groups: ['C'] },
+        { day: 6, time: '8 h – 10 h', groups: ['A'] },
+        { day: 9, time: '8 h', groups: ['A'] },
+        { day: 2, time: '', groups: ['B'] },
+      ],
+      breaks: [{ from: '2027-02-15', until: '2027-02-19', note: 'Congé de détente' }],
+    },
+  })!;
+
+  it('lit les créneaux valides, dans l’ordre de la semaine', () => {
+    expect(withWeekly.weekly!.slots.map((s) => s.day)).toEqual([1, 3, 6]);
+    expect(parseClubCalendar({ events: [], weekly: { from: '2027-01-04', until: '2027-01-01', slots: [{ day: 1, time: '18 h', groups: ['A'] }] } })!.weekly).toBeUndefined();
+  });
+
+  it('génère les séances de la semaine, sans les pauses ni les jours d’horaires exceptionnels', () => {
+    expect(weeklySessions(withWeekly, '2027-01-04', '2027-01-10').map((s) => `${s.date} ${s.groups.join('')}`)).toEqual(['2027-01-04 AB', '2027-01-06 C', '2027-01-09 A']);
+    expect(weeklySessions(withWeekly, '2027-02-15', '2027-02-19')).toEqual([]);
+    expect(weeklySessions(withWeekly, '2027-02-13', '2027-02-13')[0].place).toBe('Piscine olympique de Seraing');
+    // Avant le début des horaires habituels : rien
+    expect(weeklySessions(withWeekly, '2026-12-28', '2027-01-03')).toEqual([]);
+    // Séances exceptionnelles annoncées (fêtes au Blanc Gravier) : les horaires habituels s'effacent ces jours-là
+    const early = parseClubCalendar({ ...withWeekly, weekly: { ...withWeekly.weekly!, from: '2026-12-01' } })!;
+    expect(weeklySessions(early, '2026-12-21', '2026-12-30')).toEqual([]);
+    expect(weeklySessions(early, '2026-12-14', '2026-12-14').length).toBe(1);
+  });
+
+  it('rappelle la séance habituelle la veille et la montre dans Mon espace', () => {
+    const due = dueTrainingReminders(withWeekly, '2027-01-03', 18 * 60 + 17);
+    expect(due.map((d) => [d.title, d.groups.join(''), d.body])).toEqual([['Entraînement demain · 18 h\u00a0–\u00a020 h', 'AB', 'Piscine olympique de Seraing']]);
+    expect(due[0].key).toBe('entrainement|eve|2027-01-04|18 h – 20 h|A,B');
+    const rem = clubReminders(withWeekly, { member: true, group: 'A' }, { date: '2027-01-04', time: '08:00' });
+    expect(rem[0]).toMatchObject({ kind: 'session', session: { date: '2027-01-04', time: '18 h – 20 h' } });
+    // Groupe C : sa prochaine séance est mercredi, pas aujourd'hui ni demain : rien
+    expect(clubReminders(withWeekly, { member: true, group: 'C' }, { date: '2027-01-04', time: '08:00' }).some((r) => r.kind === 'session')).toBe(false);
+  });
+
+  it('annonce la prochaine pause', () => {
+    expect(nextWeeklyBreak(withWeekly, '2027-02-01')?.note).toBe('Congé de détente');
+    expect(nextWeeklyBreak(withWeekly, '2027-01-04')).toBeUndefined();
+    // Montrés 14 jours avant leur début, jusqu'à leur fin
+    expect(shownWeekly(withWeekly, '2026-12-20')).toBeUndefined();
+    expect(shownWeekly(withWeekly, '2026-12-21')?.from).toBe('2027-01-04');
+    expect(shownWeekly(withWeekly, '2027-07-01')).toBeUndefined();
   });
 });

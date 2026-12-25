@@ -1,6 +1,7 @@
 name: Rappels d'entraînement
 
-# Toutes les heures : rappel de chaque séance annoncée par le club (infos « horaires », séances datées) aux téléphones
+# Toutes les heures : rappel de chaque séance annoncée par le club (infos « horaires », séances datées) ou habituelle
+# (horaires de la semaine, « weekly » du calendrier du club) aux téléphones
 # qui l'ont choisi dans Réglages › Notifications, la veille vers 18 h ou le jour même 3 heures avant, seulement pour
 # les groupes de leurs nageurs suivis (scripts/notify-club.ts entrainements). Chaque rappel part une seule fois.
 # Sans séance aujourd'hui ni demain, le passage s'arrête tout de suite, sans rien installer.
@@ -30,7 +31,10 @@ jobs:
             const day = (d) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Brussels' }).format(d);
             const days = [day(new Date()), day(new Date(Date.now() + 86400000))];
             const cal = JSON.parse(readFileSync('public/data/club-calendar.json', 'utf8'));
-            const due = (cal.notices ?? []).some((n) => (n.sessions ?? []).some((s) => days.includes(s.date)));
+            const wd = (d) => { const x = new Date(d + 'T12:00:00Z').getUTCDay(); return x === 0 ? 7 : x; };
+            const w = cal.weekly;
+            const weekly = !!w && days.some((d) => d >= w.from && d <= w.until && (w.slots ?? []).some((s) => s.day === wd(d)));
+            const due = weekly || (cal.notices ?? []).some((n) => (n.sessions ?? []).some((s) => days.includes(s.date)));
             console.log('due=' + due);
           " >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.due == 'true'

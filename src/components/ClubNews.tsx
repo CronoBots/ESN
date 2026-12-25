@@ -4,15 +4,20 @@ import {
   clubReminders,
   currentNotices,
   isNewInfo,
+  isoWeekday,
+  nextWeeklyBreak,
+  shownWeekly,
   upcomingStages,
+  weeklyBreakOn,
   type ClubCalendar,
   type ClubNotice,
   type ClubReminder,
   type ClubSession,
   type ClubStage,
   type NoticeKind,
+  type WeeklySchedule,
 } from '../lib/clubCalendar';
-import { formatDate, formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
+import { formatDate, formatDayMonth, formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
 import { capitalize, frSpaces } from '../lib/text';
 import { pushPrefs, pushState } from '../lib/push';
 import { navigate } from '../router';
@@ -64,6 +69,7 @@ function SessionRow({ s, cal, mine, today }: { s: ClubSession; cal: ClubCalendar
       <div className="club-session-when">
         <b>{dayLabel(s.date, today)}</b>
         {s.time && <span className="tnum">{s.time}</span>}
+        {s.place && <span className="club-session-place">{s.place}</span>}
       </div>
       <div className="club-session-who">
         {s.groups.length > 0 && <GroupsBadge groups={s.groups} names={cal.groupNames} />}
@@ -138,6 +144,56 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
   );
 }
 
+const DAY_NAMES = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+/** Horaires habituels des groupes : un créneau par ligne, ceux des nageurs suivis ressortent, prochaine pause annoncée. */
+function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
+  const pause = nextWeeklyBreak(cal, today);
+  const paused = !!weeklyBreakOn(cal, today);
+  const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
+  return (
+    <article className="card club-news-card">
+      <div className="club-news-head">
+        <span className="club-news-icon kind-horaires" aria-hidden="true">
+          <Icon name="calendar" />
+        </span>
+        <div className="grow">
+          <h3 className="club-news-title">{frSpaces(w.title)}</h3>
+        </div>
+      </div>
+      {intro && <p className="club-news-text">{frSpaces(intro)}</p>}
+      {pause && (
+        <p className="club-news-text club-weekly-pause">
+          <Icon name="info" /> Pas d’entraînement habituel {pause.from === pause.until ? `le ${formatLongDay(pause.from)}` : `du ${formatDayMonth(pause.from)} au ${formatDayMonth(pause.until)}`}
+          {pause.note ? ` (${frSpaces(pause.note)})` : ''}
+        </p>
+      )}
+      <ul className="club-sessions" aria-label="Créneaux de la semaine">
+        {w.slots.map((slot) => {
+          const names = [...new Set(slot.groups.flatMap((g) => mine.get(g) ?? []))];
+          return (
+            <li
+              key={`${slot.day}-${slot.time}-${slot.groups.join('')}`}
+              className={`club-session${names.length ? ' mine' : ''}${!paused && slot.day === isoWeekday(today) && today >= w.from ? ' today' : ''}`}
+            >
+              <div className="club-session-when">
+                <b>{DAY_NAMES[slot.day]}</b>
+                <span className="tnum">{slot.time}</span>
+                {slot.place && <span className="club-session-place">{slot.place}</span>}
+              </div>
+              <div className="club-session-who">
+                <GroupsBadge groups={slot.groups} names={cal.groupNames} />
+                {names.length > 0 && <span className="badge first">{names.join(', ')}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <TrainingReminderLink />
+    </article>
+  );
+}
+
 function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today: string }) {
   const ongoing = st.start <= today;
   return (
@@ -195,7 +251,8 @@ export function ClubNews() {
   const today = todayISO();
   const notices = currentNotices(cal, today);
   const stages = upcomingStages(cal, today);
-  if (!cal || (!notices.length && !stages.length)) return null;
+  const weekly = shownWeekly(cal, today);
+  if (!cal || (!notices.length && !stages.length && !weekly)) return null;
   const dated = notices.filter((n) => n.until);
   const lasting = notices.filter((n) => !n.until);
   return (
@@ -208,6 +265,7 @@ export function ClubNews() {
         {dated.map((n) => (
           <NoticeCard key={n.title} n={n} cal={cal} mine={mine} today={today} />
         ))}
+        {weekly && <WeeklyCard w={weekly} cal={cal} mine={mine} today={today} />}
         {stages.map((st) => (
           <StageCard key={`${st.start}-${st.name}`} st={st} cal={cal} today={today} />
         ))}
@@ -232,7 +290,7 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
           icon="pool"
           iconBg="var(--brand-green)"
           title={`Entraînement ${relativeDay(r.session.date, today) === 'demain' ? 'demain' : relativeDay(r.session.date, today) === "aujourd'hui" ? 'aujourd’hui' : formatLongDay(r.session.date)}${r.session.time ? ` · ${r.session.time.replace(/ – /g, '\u00a0–\u00a0')}` : ''}`}
-          sub={`${r.notice.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
+          sub={`${r.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
           chevron
           onClick={openClubNews}
         />
