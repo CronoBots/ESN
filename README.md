@@ -88,3 +88,8 @@ Activation, une seule fois : dépôt GitHub › **Settings › Pages › Build a
 L'application est alors disponible sur `https://<organisation>.github.io/<dépôt>/`.
 
 Le dossier `dist/` peut aussi être déposé tel quel sur n'importe quel hébergement statique (Netlify, Vercel, OVH…). HTTPS est requis pour l'installation et le mode hors-ligne.
+
+## Pour un autre club
+
+Tout ce qui est propre à l'ESN (nom, logo, reconnaissance du club dans les résultats, données chiffrées, base,
+robots) est listé dans [docs/nouveau-club.md](docs/nouveau-club.md) : même application, gratuite, pour un autre club.

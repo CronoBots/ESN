@@ -1,5 +1,6 @@
 import { Icon } from './Icon';
 import { openShareDemo } from './Invite';
+import { openClubRequest } from './Feedback';
 import { startDemo, stopDemo } from '../lib/demo';
 
 /** Bandeau de la démonstration, en haut de chaque écran : nageurs fictifs, partager, quitter. */
@@ -47,6 +48,9 @@ export function ClubPitch() {
       </p>
       <button type="button" className="btn ghost block" onClick={openShareDemo}>
         <Icon name="share" /> Partager la démo
+      </button>
+      <button type="button" className="btn ghost block" onClick={openClubRequest}>
+        <Icon name="edit" /> Demander pour mon club
       </button>
     </section>
   );

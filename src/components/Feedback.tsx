@@ -3,15 +3,18 @@ import { Segmented, SheetLayout, overlay } from './ui';
 import { installedApp, sendFeedback, platformOf } from '../lib/usage';
 import { APP_VERSION } from '../version';
 
-type Kind = 'idee' | 'probleme' | 'autre';
+type Kind = 'idee' | 'probleme' | 'autre' | 'club';
 
-/** « Une idée, un problème ? » : message des familles à l'équipe de l'application (sans compte, sans e-mail obligatoire). */
-function FeedbackSheet({ close }: { close: () => void }) {
-  const [kind, setKind] = useState<Kind>('idee');
+/**
+ * « Une idée, un problème ? » : message des familles à l'équipe de l'application (sans compte, sans e-mail obligatoire).
+ * « Votre club aussi ? » (club) : demande d'un autre club, contact obligatoire pour pouvoir répondre.
+ */
+function FeedbackSheet({ close, club = false }: { close: () => void; club?: boolean }) {
+  const [kind, setKind] = useState<Kind>(club ? 'club' : 'idee');
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState('');
   const [busy, setBusy] = useState(false);
-  const ready = message.trim().length >= 3 && !busy;
+  const ready = message.trim().length >= 3 && (!club || contact.trim().length >= 5) && !busy;
 
   const send = async () => {
     if (!ready) return;
@@ -30,8 +33,14 @@ function FeedbackSheet({ close }: { close: () => void }) {
   };
 
   return (
-    <SheetLayout title="Une idée, un problème ?" onCancel={close} onDone={send} doneLabel={busy ? 'Envoi…' : 'Envoyer'} doneDisabled={!ready}>
+    <SheetLayout title={club ? 'Votre club aussi ?' : 'Une idée, un problème ?'} onCancel={close} onDone={send} doneLabel={busy ? 'Envoi…' : 'Envoyer'} doneDisabled={!ready}>
       <div className="feedback">
+        {club ? (
+          <p className="feedback-note" style={{ marginTop: 0 }}>
+            Une application comme celle-ci pour vos nageurs, gratuite et sans publicité&#8239;? Laissez le nom de votre club et un contact&#8239;:
+            nous vous répondrons.
+          </p>
+        ) : (
         <Segmented
           value={kind}
           onChange={setKind}
@@ -42,8 +51,9 @@ function FeedbackSheet({ close }: { close: () => void }) {
             { id: 'autre', label: 'Autre' },
           ]}
         />
+        )}
         <label className="feedback-label" htmlFor="feedback-text">
-          {kind === 'probleme' ? 'Que s’est-il passé ? Sur quel écran ?' : kind === 'idee' ? 'Votre idée pour l’application' : 'Votre message'}
+          {club ? 'Votre club et votre message' : kind === 'probleme' ? 'Que s’est-il passé ? Sur quel écran ?' : kind === 'idee' ? 'Votre idée pour l’application' : 'Votre message'}
         </label>
         <textarea
           id="feedback-text"
@@ -52,10 +62,10 @@ function FeedbackSheet({ close }: { close: () => void }) {
           maxLength={2000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder={kind === 'probleme' ? 'Ex.\u202f: le programme de samedi ne s’affiche pas' : 'Ex.\u202f: voir les temps de passage sur la courbe'}
+          placeholder={club ? 'Ex.\u202f: club de natation de …, 80 nageurs en compétition' : kind === 'probleme' ? 'Ex.\u202f: le programme de samedi ne s’affiche pas' : 'Ex.\u202f: voir les temps de passage sur la courbe'}
         />
         <label className="feedback-label" htmlFor="feedback-contact">
-          Pour une réponse (facultatif)
+          {club ? 'Votre contact (e-mail ou téléphone)' : 'Pour une réponse (facultatif)'}
         </label>
         <input
           id="feedback-contact"
@@ -65,12 +75,14 @@ function FeedbackSheet({ close }: { close: () => void }) {
           maxLength={160}
           value={contact}
           onChange={(e) => setContact(e.target.value)}
-          placeholder="Prénom et e-mail ou téléphone"
+          placeholder={club ? 'Nom, fonction, e-mail ou téléphone' : 'Prénom et e-mail ou téléphone'}
         />
+        {!club && (
         <p className="feedback-note">
           Le message est lu par le parent bénévole qui fait l’application (pas par le club), avec la version et le type d’appareil. Inutile
           d’écrire le nom d’un enfant. Gardé un an au plus.
         </p>
+        )}
       </div>
     </SheetLayout>
   );
@@ -78,4 +90,9 @@ function FeedbackSheet({ close }: { close: () => void }) {
 
 export function openFeedback() {
   overlay.sheet((close) => <FeedbackSheet close={close} />);
+}
+
+/** « Votre club aussi ? » : un autre club demande l'application. */
+export function openClubRequest() {
+  overlay.sheet((close) => <FeedbackSheet close={close} club />);
 }

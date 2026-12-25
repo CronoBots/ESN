@@ -23,7 +23,8 @@ select id, created_at at time zone 'Europe/Brussels' as recu, kind, message, con
 from public.esn_feedback where read_at is null order by created_at;
 ```
 
-`kind` : `idee`, `probleme`, `autre`. Après les avoir présentés à l'utilisateur (regroupés : problèmes d'abord, avec
+`kind` : `idee`, `probleme`, `autre`, et `club` pour une demande d'un autre club (« Votre club aussi ? », contact
+obligatoire ; guide de mise en place : `docs/nouveau-club.md`). Après les avoir présentés à l'utilisateur (regroupés : problèmes d'abord, avec
 l'écran et la version), marque-les lus :
 
 ```sql

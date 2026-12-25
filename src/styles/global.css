@@ -7681,3 +7681,7 @@ button.pcard-tr:active {
   font-size: 13px;
   line-height: 1.4;
 }
+
+.club-pitch .btn + .btn {
+  margin-top: 8px;
+}

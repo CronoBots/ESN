@@ -96,7 +96,7 @@ export async function pingUsage(today: string, audience: Audience, installed: bo
 }
 
 /** Avis d'une famille (Réglages › « Une idée, un problème ? ») ; false : refusé ou garde-fou atteint. */
-export async function sendFeedback(kind: 'idee' | 'probleme' | 'autre', message: string, contact: string, version: string, device: string): Promise<boolean> {
+export async function sendFeedback(kind: 'idee' | 'probleme' | 'autre' | 'club', message: string, contact: string, version: string, device: string): Promise<boolean> {
   const r = await pushRpc('esn_feedback_send', { p_kind: kind, p_message: message, p_contact: contact, p_version: version, p_device: device });
   return r.ok && (await r.json()) === true;
 }
