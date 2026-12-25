@@ -13,7 +13,7 @@ import {
   type NoticeKind,
 } from '../lib/clubCalendar';
 import { formatDate, formatLongDay, formatRange, relativeDay, todayISO } from '../lib/dates';
-import { capitalize } from '../lib/text';
+import { capitalize, frSpaces } from '../lib/text';
 import { pushPrefs, pushState } from '../lib/push';
 import { navigate } from '../router';
 import { useData } from '../store/store';
@@ -115,7 +115,7 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
           <Icon name={iconOf(n)} />
         </span>
         <div className="grow">
-          <h3 className="club-news-title">{n.title}</h3>
+          <h3 className="club-news-title">{frSpaces(n.title)}</h3>
           {(isNewInfo(n.date, today) || !!n.groups?.length) && (
             <div className="tl-badges">
               {isNewInfo(n.date, today) && <NewBadge />}
@@ -124,7 +124,7 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
           )}
         </div>
       </div>
-      {n.text && <p className="club-news-text">{n.text}</p>}
+      {n.text && <p className="club-news-text">{frSpaces(n.text)}</p>}
       {!!n.sessions?.length && (
         <ul className="club-sessions" aria-label="Séances">
           {n.sessions.map((s) => (
@@ -155,7 +155,7 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
           </div>
         </div>
       </div>
-      {st.note && <p className="club-news-text">{st.note}</p>}
+      {st.note && <p className="club-news-text">{frSpaces(st.note)}</p>}
     </article>
   );
 }
@@ -171,12 +171,12 @@ function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
             <span className={`club-news-icon small kind-${n.kind ?? 'info'}`} aria-hidden="true">
               <Icon name={iconOf(n)} />
             </span>
-            <span className="grow">{n.title}</span>
+            <span className="grow">{frSpaces(n.title)}</span>
             {isNewInfo(n.date, today) && <NewBadge />}
             <Icon name="chevronDown" className="club-faq-chev" />
           </summary>
           <div className="club-faq-body">
-            <p className="club-news-text">{n.text}</p>
+            <p className="club-news-text">{frSpaces(n.text)}</p>
             <NoticeLinks n={n} />
           </div>
         </details>

@@ -3,7 +3,7 @@ import { absenceOpen, eventAsMeet, groupsLabel, groupsShort, hasPractical, mapsU
 import { courseLabel } from '../lib/events';
 import { formatDate, formatLongDay, formatRange, ongoingBadge, relativeDay, todayISO } from '../lib/dates';
 import { buildMeetCalendar, downloadFile, slug } from '../lib/ics';
-import { capitalize } from '../lib/text';
+import { capitalize, frSpaces } from '../lib/text';
 import { DateBlock } from './MeetTimeline';
 import { overlay, Row, SheetLayout } from './ui';
 import { Icon } from './Icon';
@@ -126,7 +126,7 @@ function DetailSheet({ ev, cal, close }: { ev: ClubEvent; cal: ClubCalendar; clo
         )}
         {ev.note && (
           <p className="club-event-note">
-            <Icon name="info" /> {ev.note}
+            <Icon name="info" /> {frSpaces(ev.note)}
           </p>
         )}
         <ClubEventPractical ev={ev} />
@@ -138,7 +138,7 @@ function DetailSheet({ ev, cal, close }: { ev: ClubEvent; cal: ClubCalendar; clo
           <Icon name="calendar" /> Ajouter à mon agenda
         </button>
         <div className="section-foot">
-          {cal.title}, version du {formatDate(cal.version)}. {cal.note}
+          {cal.title}, version du {formatDate(cal.version)}. {frSpaces(cal.note ?? '')}
         </div>
       </div>
     </SheetLayout>
@@ -199,7 +199,7 @@ export function ClubEventCard({ ev, cal }: { ev: ClubEvent; cal: ClubCalendar })
       </div>
       <div className="club-event-meta">
         {ev.groups.length > 0 && <span>{groupsLabel(ev.groups, cal.groupNames)}</span>}
-        {ev.note && <span>{ev.note}</span>}
+        {ev.note && <span>{frSpaces(ev.note)}</span>}
       </div>
       <div className="club-event-wait">
         <Icon name="bell" /> Programme du nageur publié quelques jours avant

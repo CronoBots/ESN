@@ -28,6 +28,13 @@ export const compareFrBase = new Intl.Collator('fr', { sensitivity: 'base' }).co
 export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
+ * Typographie française des textes du club : espace fine insécable avant « : ; ! ? » et à l'intérieur
+ * des guillemets, pour qu'une ligne ne commence jamais par la ponctuation (« fermée » / « : les… »).
+ */
+export const frSpaces = (t: string) =>
+  t.replace(/[ \u00a0]+([:;!?»])/g, '\u202f$1').replace(/«[ \u00a0]+/g, '«\u202f');
+
+/**
  * Nom écrit « NOM Prénom » dans une liste (records du club) → « Prénom NOM », comme le reste de l'application :
  * « DUPONT Emma » → « Emma DUPONT », « VAN DE VELDE Anne-Sophie » → « Anne-Sophie VAN DE VELDE »,
  * « DURAND P. » → « P. DURAND ». Sans prénom reconnaissable, le nom est rendu tel quel.
