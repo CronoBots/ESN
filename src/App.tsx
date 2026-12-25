@@ -19,6 +19,7 @@ import { resultsMessage } from './screens/autoResults';
 import { loadClubCalendar } from './components/ClubCalendar';
 import { isClubCompetitionDay } from './lib/clubCalendar';
 import { todayISO } from './lib/dates';
+import { installedApp, pingUsage } from './lib/usage';
 import type { Course, Stroke } from './store/types';
 
 // Écrans chargés à leur première ouverture (code plus léger au démarrage ; ils restent disponibles hors ligne,
@@ -211,6 +212,15 @@ export function App() {
     const t = setTimeout(() => void refreshPush(pushTargets(getState())).catch(() => {}), 2500);
     return () => clearTimeout(t);
   }, [followKey]);
+
+  // Compteur anonyme d'utilisation : une fois par jour au plus, sans identifiant (Réglages › À propos)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const club = getState().settings.club;
+      void pingUsage(todayISO(), isDemo() ? 'demo' : club?.code && !club.expired ? 'club' : 'visiteur', installedApp()).catch(() => {});
+    }, 6000);
+    return () => clearTimeout(t);
+  }, []);
 
   // Nouvelle version installée par « Actualiser » : l'application a redémarré, on relit les données
   useEffect(() => {

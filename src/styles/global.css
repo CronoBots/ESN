@@ -7640,3 +7640,44 @@ button.pcard-tr:active {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* « Une idée, un problème ? » (Réglages) */
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 16px 16px;
+}
+.feedback-label {
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.feedback-text,
+.feedback-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.feedback-text {
+  resize: vertical;
+  min-height: 130px;
+}
+.feedback-text:focus-visible,
+.feedback-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.feedback-note {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}

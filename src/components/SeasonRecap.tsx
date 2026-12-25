@@ -113,7 +113,7 @@ export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer:
             <div className="recap-line">
               <span className="recap-k">Plus forte progression</span>
               <span className="recap-v">
-                {eventLabel(p.distance, p.stroke)} {courseLabel(p.course)} : <span className="tnum">{formatTime(p.fromCs)}</span> → <span className="tnum">{formatTime(p.toCs)}</span>{' '}
+                {eventLabel(p.distance, p.stroke)} {courseLabel(p.course)}&#8239;: <span className="tnum">{formatTime(p.fromCs)}</span> → <span className="tnum">{formatTime(p.toCs)}</span>{' '}
                 <span className="recap-gain tnum">−{p.pct.toLocaleString('fr-BE', { maximumFractionDigits: 1 })}{NB}%</span>
               </span>
             </div>
