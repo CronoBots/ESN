@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, seasonsSummary, strokeProfile, topRanks } from '../src/lib/profile';
+import { bestPerformances, bestTimesTable, clubRecordsHeld, pointsTrend, recordsByBand, seasonsSummary, strokeProfile, topRanks, type HeldRecord } from '../src/lib/profile';
+import { AGE_BANDS } from '../src/lib/clubRecords';
 import type { NationalRank, Swim, Swimmer } from '../src/store/types';
 
 // Nageurs et courses fictifs
@@ -124,5 +125,14 @@ describe('fiche d’un nageur', () => {
     expect(pointsTrend([line('2025-2026', 310), line('2024-2025', 280)], '2026-2027')).toMatchObject({ delta: 30, season: '2025-2026' });
     expect(pointsTrend([line('2026-2027', 330)], '2026-2027')).toBeNull();
     expect(pointsTrend(Array.from({ length: 9 }, (_, i) => line(`${2026 - i}-${2027 - i}`, 300 - i)), '2026-2027')?.seasons).toHaveLength(6);
+  });
+});
+
+describe('records du club détenus, décompte par catégorie', () => {
+  it('tous âges d’abord, puis de la catégorie la plus âgée à la plus jeune', () => {
+    const band = (id: string) => AGE_BANDS.find((b) => b.id === id)!;
+    const held = (['10', '11', '10', 'all', '11', '11'] as const).map((id) => ({ band: band(id) }) as HeldRecord);
+    expect(recordsByBand(held)).toBe('Tous\u00a0âges\u202f:\u00a01 · 11\u00a0ans\u202f:\u00a03 · 10\u00a0ans\u00a0et\u00a0–\u202f:\u00a02');
+    expect(recordsByBand([])).toBe('');
   });
 });

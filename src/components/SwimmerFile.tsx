@@ -13,7 +13,7 @@ import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT, STROKE_BY_ID } from
 import { formatDelta, formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankLabel } from '../lib/rankings';
-import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
+import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, recordsByBand, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
 import { groupsLabel, publishedMeet, upcomingClubEvents } from '../lib/clubCalendar';
 import { swimrankingsUrl } from '../lib/swimrankings';
@@ -228,8 +228,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       kind: 'record',
       icon: 'trophy',
       title: `${held.length}${NB}record${held.length > 1 ? 's' : ''} du club`,
-      // Tous ses records du club, épreuve et catégorie d'âge
-      detail: held.map((h) => `${eventLabel(h.swim.distance, h.swim.stroke)} ${courseLabel(h.course)} (${h.band.short})`).join(' · '),
+      // Décompte par catégorie d'âge ; le détail des épreuves est sur la page des records du club
+      detail: recordsByBand(held),
       open: () => navigate('/club-records'),
     });
   if (levelTotal > 0)

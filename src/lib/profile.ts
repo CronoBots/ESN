@@ -237,3 +237,15 @@ export function esnArrival(mine: Swim[]): ClubChange | undefined {
     .filter((c) => c.to == null)
     .pop();
 }
+
+/** Décompte des records du club par catégorie d'âge, en une ligne : « Tous âges : 1 · 11 ans : 14 · 10 ans et – : 9 »
+ *  (tous âges d'abord, puis de la catégorie la plus âgée à la plus jeune). */
+export function recordsByBand(held: HeldRecord[]): string {
+  const count = new Map<AgeBand, number>();
+  for (const h of held) count.set(h.band, (count.get(h.band) ?? 0) + 1);
+  const order = (b: AgeBand) => (b.id === 'all' ? -1 : AGE_BANDS.length - AGE_BANDS.indexOf(b));
+  return [...count]
+    .sort(([a], [b]) => order(a) - order(b))
+    .map(([band, n]) => `${band.short.replace(/ /g, '\u00a0')}\u202f:\u00a0${n}`)
+    .join(' · ');
+}

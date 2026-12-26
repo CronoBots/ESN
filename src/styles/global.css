@@ -6247,7 +6247,8 @@ button.pcard-tr:active {
   background: var(--fill);
 }
 
-.pcard-tr > :first-child {
+.pcard-tr > :first-child,
+.pcard-tr > .pcard-ev {
   text-align: left;
 }
 
@@ -6292,6 +6293,11 @@ button.pcard-tr:active {
 .pcard-tr small {
   color: var(--text-2);
   font-size: 11.5px;
+}
+
+/* Le tableau déborde de 16 px vers le bas (fin de carte) : la note qui le suit compense, sinon elle couvre la dernière ligne */
+.pcard-table + .pcard-note {
+  margin-top: 16px;
 }
 
 .pcard-note {
