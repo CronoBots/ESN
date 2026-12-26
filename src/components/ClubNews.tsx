@@ -133,7 +133,7 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
           )}
         </div>
       </div>
-      {n.text && <p className="club-news-text">{frSpaces(n.text)}</p>}
+      <NoticeBody n={n} />
       {!!n.sessions?.length && (
         <ul className="club-sessions" aria-label="Séances">
           {n.sessions.map((s) => (
@@ -220,6 +220,19 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
 }
 
 /** Infos de toute la saison (équipement, règles, encadrement) : repliées, une ligne chacune. */
+/** Texte d'une info : ses points courts s'il y en a, sinon le texte du club. */
+function NoticeBody({ n }: { n: ClubNotice }) {
+  if (n.points?.length)
+    return (
+      <ul className="club-news-points">
+        {n.points.map((x) => (
+          <li key={x}>{frSpaces(x)}</li>
+        ))}
+      </ul>
+    );
+  return n.text ? <p className="club-news-text">{frSpaces(n.text)}</p> : null;
+}
+
 function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
   return (
     <div className="card club-faq">
@@ -230,12 +243,15 @@ function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
             <span className={`club-news-icon small kind-${n.kind ?? 'info'}`} aria-hidden="true">
               <Icon name={iconOf(n)} />
             </span>
-            <span className="grow">{frSpaces(n.title)}</span>
+            <span className="grow club-faq-head">
+              <span>{frSpaces(n.title)}</span>
+              {n.summary && <span className="club-faq-sum">{frSpaces(n.summary)}</span>}
+            </span>
             {isNewInfo(n.date, today) && <NewBadge />}
             <Icon name="chevronDown" className="club-faq-chev" />
           </summary>
           <div className="club-faq-body">
-            <p className="club-news-text">{frSpaces(n.text)}</p>
+            <NoticeBody n={n} />
             <NoticeLinks n={n} />
           </div>
         </details>

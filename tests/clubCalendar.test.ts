@@ -361,3 +361,19 @@ describe('entraînement physique (créneau nommé)', () => {
     expect(items.map((i) => `${i.title} ${i.time}`)).toContain('Entraînement physique horaire à préciser');
   });
 });
+
+describe('infos du club : résumé et points', () => {
+  it('garde un résumé et des points bien formés', () => {
+    const c = parseClubCalendar({
+      events: [],
+      notices: [
+        { title: 'Équipement', text: 'Texte du club.', summary: 'L’essentiel', points: ['Un.', '', 3, 'Deux.'] },
+        { title: 'Autre', text: 'Texte.', summary: '  ', points: [] },
+      ],
+    })!;
+    expect((c.notices ?? []).map((n) => [n.summary, n.points])).toEqual([
+      ['L’essentiel', ['Un.', 'Deux.']],
+      [undefined, undefined],
+    ]);
+  });
+});

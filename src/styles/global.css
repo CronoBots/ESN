@@ -5154,6 +5154,45 @@ button.meet-nav-btn:active {
   margin-top: 0;
 }
 
+.club-faq-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+/* L'essentiel visible sans ouvrir ; caché une fois l'info ouverte (les points le disent) */
+.club-faq-sum {
+  color: var(--text-2);
+  text-wrap: pretty;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.club-faq-item[open] .club-faq-sum {
+  display: none;
+}
+
+.club-news-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.club-news-points li::marker {
+  color: var(--text-3);
+}
+
+.club-faq-body .club-news-points {
+  margin-top: 0;
+}
+
 /* Infos pratiques d'une compétition (piscine, absence à signaler, horaires) */
 .club-practical {
   display: flex;

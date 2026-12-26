@@ -45,6 +45,9 @@ de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos
    seulement si elle date de 3 jours au plus), `groups` si elle ne concerne que certains groupes (la notification ne
    va alors qu'aux familles de ces groupes), `to`/`toLabel` vers l'écran utile (`/meets`, `/esn`, `/records`).
    Retire les infos devenues fausses ; mets `infosUpdated` au jour de la mise à jour.
+   Infos de toute la saison (« Bon à savoir », sans `until`) : garde `text` (texte du club, sert aux notifications) et
+   ajoute `summary` (l'essentiel en quelques mots, une ligne de téléphone, visible sans ouvrir l'info) et `points`
+   (le texte en 2 à 4 points courts, affichés à la place du texte) ; rien d'inventé, seulement le texte du club resserré.
 4. **Contrôle** : `npx vitest run tests/clubCalendar.test.ts`, `npx vitest run`, `npm run build` ; essai des
    notifications sans envoi : `npx rolldown -c scripts/notify-club.rolldown.config.mjs && NOTIFY_DRY=1 node .notify-build/notify-club.mjs`
    (affiche ce qui partira et à quels groupes). Coup d'œil à l'onglet Club et à la fiche de la compétition concernée.

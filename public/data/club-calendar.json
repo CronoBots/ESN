@@ -250,13 +250,25 @@
       "title": "Absence à une compétition",
       "kind": "regle",
       "date": "2026-11-25",
-      "text": "L’absence à une compétition, pour maladie ou raison impérieuse, se signale par courriel au secrétariat du club au plus tard 48\u00a0heures avant son début ; chaque convocation donne l’heure limite. Passé ce délai, les frais d’inscription et l’amende pour forfait sont à charge du nageur."
+      "text": "L’absence à une compétition, pour maladie ou raison impérieuse, se signale par courriel au secrétariat du club au plus tard 48\u00a0heures avant son début ; chaque convocation donne l’heure limite. Passé ce délai, les frais d’inscription et l’amende pour forfait sont à charge du nageur.",
+      "summary": "Courriel au secrétariat, 48\u00a0h avant au plus tard",
+      "points": [
+        "Maladie ou raison impérieuse : prévenir le secrétariat du club par courriel.",
+        "Au plus tard 48\u00a0heures avant le début ; chaque convocation donne l’heure limite.",
+        "Passé ce délai, frais d’inscription et amende pour forfait à charge du nageur."
+      ]
     },
     {
       "title": "Équipement en compétition",
       "kind": "equipement",
       "date": "2026-09-16",
       "text": "Maillot Arena obligatoire en compétition (sponsor du club). Short, tee-shirt et bonnet du club obligatoires en compétition et sur le podium. La convocation de chaque compétition arrive par e-mail du club.",
+      "summary": "Maillot Arena et tenue du club",
+      "points": [
+        "Maillot Arena obligatoire en compétition (sponsor du club).",
+        "Short, tee-shirt et bonnet du club, en compétition et sur le podium.",
+        "La convocation de chaque compétition arrive par e-mail du club."
+      ],
       "url": "https://www.nelaur.com/esn",
       "urlLabel": "Boutique du club (Nelaur)"
     },
@@ -264,13 +276,26 @@
       "title": "Devenir officiel",
       "kind": "regle",
       "date": "2026-11-25",
-      "text": "À chaque compétition, le club doit fournir des officiels selon son nombre de nageurs inscrits (règlement FFBN) : sans eux, des nageurs ne peuvent pas être engagés. Les parents qui veulent devenir officiels le signalent au secrétariat du club, qui leur envoie les documents."
+      "text": "À chaque compétition, le club doit fournir des officiels selon son nombre de nageurs inscrits (règlement FFBN) : sans eux, des nageurs ne peuvent pas être engagés. Les parents qui veulent devenir officiels le signalent au secrétariat du club, qui leur envoie les documents.",
+      "summary": "Indispensables pour engager nos nageurs",
+      "points": [
+        "À chaque compétition, le club doit fournir des officiels selon son nombre de nageurs inscrits (règlement FFBN).",
+        "Sans eux, des nageurs ne peuvent pas être engagés.",
+        "Parent intéressé : le signaler au secrétariat du club, qui envoie les documents."
+      ]
     },
     {
       "title": "Encadrement 2026-2027",
       "kind": "encadrement",
       "date": "2026-08-06",
-      "text": "Groupe A : Guillaume, entraîneur principal, avec Martin et Katya. Groupe B : Emilie. Groupe C : Sinclair. Directeur technique de la section compétition : Martin."
+      "text": "Groupe A : Guillaume, entraîneur principal, avec Martin et Katya. Groupe B : Emilie. Groupe C : Sinclair. Directeur technique de la section compétition : Martin.",
+      "summary": "Guillaume, Emilie et Sinclair",
+      "points": [
+        "Groupe\u00a0A : Guillaume, entraîneur principal, avec Martin et Katya.",
+        "Groupe\u00a0B : Emilie.",
+        "Groupe\u00a0C : Sinclair.",
+        "Directeur technique de la section compétition : Martin."
+      ]
     }
   ]
 }

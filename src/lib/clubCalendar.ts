@@ -99,6 +99,10 @@ export interface ClubNotice {
   /** Page de l'application à ouvrir (« /meets »). */
   to?: string;
   toLabel?: string;
+  /** L'essentiel en quelques mots, visible sans ouvrir l'info (« Bon à savoir »). */
+  summary?: string;
+  /** Le texte en points courts, affichés à la place du texte. */
+  points?: string[];
 }
 
 /** Stage du club (pas une compétition : ni programme ni résultats attendus). */
@@ -169,6 +173,8 @@ function parseNotice(n: unknown): ClubNotice | null {
     ...(r.until ? { until: r.until } : {}),
     ...(sessions?.length ? { sessions } : {}),
     ...(url ? { url, ...(isText(r.urlLabel) ? { urlLabel: r.urlLabel } : {}) } : {}),
+    ...(isText(r.summary) ? { summary: r.summary } : {}),
+    ...(Array.isArray(r.points) && r.points.filter(isText).length ? { points: r.points.filter(isText) } : {}),
   };
 }
 
