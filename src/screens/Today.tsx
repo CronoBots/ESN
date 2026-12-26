@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { actions, useData } from '../store/store';
 import { hasClubMembers, mySwimmers, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section } from '../components/ui';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { navigate } from '../router';
 import { HeadActions, openClubSection } from '../components/HeadActions';
 import { LiveBanner } from '../components/LiveBanner';
@@ -163,22 +163,17 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
     <div className="home-cols">
       <div className="col">
         <LiveBanner />
+        <NewLayoutCard today={today} />
         <ClubReminders swimmers={swimmers} />
         <InstallBanner />
+        {/* La carte ouvre la compétition ; la liste complète est dans l'Agenda (lien de « Cette semaine ») */}
         {next && (
-          <Section
-            title={next.meet.startDate <= today ? 'Compétition en cours' : 'Prochaine compétition'}
-            action={
-              <button className="section-link" onClick={() => navigate(`/meet/${next.meet.id}`)}>
-                Programme
-              </button>
-            }
-          >
+          <Section title={next.meet.startDate <= today ? 'Compétition en cours' : 'Prochaine compétition'}>
             <NextMeetCard meet={next.meet} entries={next.entries} />
           </Section>
         )}
         {clubNext && cal && (
-          <Section title={clubNext.start <= today ? 'Compétition en cours' : 'Prochaine compétition'} action={<AgendaLink />}>
+          <Section title={clubNext.start <= today ? 'Compétition en cours' : 'Prochaine compétition'}>
             <ClubEventCard ev={clubNext} cal={cal} />
           </Section>
         )}
@@ -213,6 +208,57 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
         </Section>
       </div>
     </div>
+  );
+}
+
+/** Jusqu'à fin février 2027 : la nouvelle organisation en un coup d'œil, pour les familles habituées à l'ancienne. */
+const NEW_LAYOUT_KEY = 'esn-vu-nouveaux-onglets';
+const NEW_LAYOUT_TABS: { icon: IconName; label: string; text: string }[] = [
+  { icon: 'home', label: 'Accueil', text: 'aujourd’hui et cette semaine' },
+  { icon: 'calendar', label: 'Agenda', text: 'entraînements et compétitions à venir' },
+  { icon: 'trophy', label: 'Résultats', text: 'temps, records et classements' },
+  { icon: 'person', label: 'Nageur', text: 'la fiche complète de votre nageur' },
+  { icon: 'users', label: 'Club', text: 'infos, horaires, équipement, contact' },
+];
+
+function NewLayoutCard({ today }: { today: string }) {
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(NEW_LAYOUT_KEY) === '1';
+    } catch {
+      return true;
+    }
+  });
+  if (seen || today > '2027-02-28') return null;
+  const close = () => {
+    setSeen(true);
+    try {
+      localStorage.setItem(NEW_LAYOUT_KEY, '1');
+    } catch {
+      /* stockage indisponible : la carte reviendra à la prochaine ouverture */
+    }
+  };
+  return (
+    <section className="card new-layout" aria-label="Nouvelle organisation de l’application">
+      <div className="new-layout-head">
+        <Icon name="sparkles" />
+        <b>L’application est réorganisée</b>
+      </div>
+      <ul>
+        {NEW_LAYOUT_TABS.map((t) => (
+          <li key={t.label}>
+            <Icon name={t.icon} />
+            <span>
+              <b>{t.label}</b> : {t.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">Réglages (nageurs suivis, notifications) : l’engrenage en haut à droite.</p>
+      <button className="btn small" onClick={close}>
+        Compris
+      </button>
+    </section>
   );
 }
 

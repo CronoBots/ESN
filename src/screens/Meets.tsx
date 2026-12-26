@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useData } from '../store/store';
-import { fullName, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
+import { fullName, mySwimmers, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
 import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { CLUB } from '../club';
@@ -49,7 +49,8 @@ function readOrder(): Order {
   }
 }
 
-const MEETS_VIEW = 'esn-competitions-vue';
+// Nouvelle clé avec l'onglet Résultats : chacun repart du réglage par défaut (ses nageurs s'il en suit)
+const MEETS_VIEW = 'esn-resultats-vue';
 
 /** Bilan de chaque compétition du club, gardé d'une ouverture de l'onglet à l'autre (mêmes données). */
 const summariesOf = memoLast(meetSummaries);
@@ -251,8 +252,9 @@ export function AgendaScreen() {
 export function ResultsScreen() {
   const wide = useWide();
   const selected = useSelectedSwimmer();
-  // Deux espaces : toutes les compétitions du club (bilan de l'ESN), ou celles de mes nageurs
-  const [view, setView] = useScope(MEETS_VIEW, 'club');
+  // Deux espaces : celles de mes nageurs (par défaut quand on en suit), ou toutes celles du club (bilan de l'ESN)
+  const follows = mySwimmers(useData().swimmers).length > 0;
+  const [view, setView] = useScope(MEETS_VIEW, follows ? 'mine' : 'club');
   const clubView = view === 'club' || !selected;
   const { swimmer, now, itemRow, clubMeetIds } = useMeetLists(clubView);
   return (

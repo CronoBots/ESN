@@ -6,6 +6,8 @@ import { HeadActions } from '../components/HeadActions';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { useData } from '../store/store';
+import { openShareApp } from '../components/Invite';
+import { isDemo } from '../lib/demo';
 
 /**
  * Onglet Club : le fonctionnement du club, la même page pour tous. D'abord ce qui est daté (infos, stages), puis
@@ -78,6 +80,10 @@ function SwimmersLink() {
           chevron
           onClick={() => navigate('/club')}
         />
+        {/* Le club ou un parent fait venir une autre famille : lien ou QR code d'invitation (avec l'accès au club) */}
+        {club && !isDemo() && (
+          <Row icon="qr" iconBg="#34c759" title="Inviter une famille" sub="Lien ou QR code d’invitation à l’application" chevron onClick={openShareApp} />
+        )}
       </div>
     </Section>
   );

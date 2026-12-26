@@ -8915,3 +8915,80 @@ button.agenda-item:active {
 .tl-season-btn[aria-expanded='true'] .program-fold-chev {
   transform: rotate(90deg);
 }
+
+/* Accueil : la nouvelle organisation en un coup d'œil (jusqu'à fin février 2027) */
+.new-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--separator);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--card);
+  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+}
+
+.new-layout-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.new-layout-head svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.new-layout ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.new-layout li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.new-layout li svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.new-layout p {
+  margin: 0;
+}
+
+.new-layout .btn {
+  align-self: flex-start;
+}
+
+/* Ordinateur : rangées deux par deux ; la dernière, seule sur sa ligne, prend toute la largeur */
+@media (min-width: 1240px) {
+  .list.desk-rows > .row:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    background: var(--card);
+  }
+}
+
+/* Très petit téléphone : le gain d'un record perso sans le pourcentage, pour tenir sur une ligne */
+@media (max-width: 360px) {
+  .tl-time .pb-pct {
+    display: none;
+  }
+}
+
+.tl-season-btn .program-fold-act {
+  font-family: var(--font);
+}

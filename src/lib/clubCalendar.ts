@@ -390,7 +390,7 @@ export function clubReminders(
  * Infos et stages à annoncer par notification : datés d'il y a 3 jours au plus (une info plus ancienne,
  * déjà connue, n'est jamais envoyée). La clé sert à ne l'envoyer qu'une fois.
  */
-export function freshClubNews(cal: ClubCalendar | null, today: string): { key: string; title: string; body: string; groups: string[] }[] {
+export function freshClubNews(cal: ClubCalendar | null, today: string): { key: string; title: string; body: string; groups: string[]; to?: string }[] {
   if (!cal) return [];
   const recent = (d?: string) => !!d && d <= today && daysBetween(d, today) <= 3;
   const notices = (cal.notices ?? [])
@@ -399,7 +399,8 @@ export function freshClubNews(cal: ClubCalendar | null, today: string): { key: s
       const next = n.sessions?.find((x) => x.date >= today);
       // Avec des séances à venir : la première phrase seulement (le détail est dans l'application)
       const body = next ? (/^.*?\.(?=\s|$)/.exec(n.text)?.[0] ?? n.text) : n.text;
-      return { key: `club|${n.date}|${n.title}`, title: n.title, body, groups: n.groups ?? [] };
+      // Écran ouvert en touchant la notification : celui de l'info (« Voir l'Agenda »…), sinon l'onglet Club
+      return { key: `club|${n.date}|${n.title}`, title: n.title, body, groups: n.groups ?? [], ...(n.to ? { to: n.to } : {}) };
     });
   const stages = (cal.stages ?? [])
     .filter((st) => recent(st.date) && (st.end ?? st.start) >= today)

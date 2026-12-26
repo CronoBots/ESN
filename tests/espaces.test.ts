@@ -119,23 +119,24 @@ describe('onglets : Accueil, Agenda, Résultats, Nageur, Club', () => {
     expect(page.indexOf('>Application<')).toBeLessThan(page.indexOf('Partager l’application aux parents'));
   });
 
-  it('résultats : tout le club par défaut, ou mes nageurs', () => {
+  it('résultats : mes nageurs par défaut quand on en suit, ou tout le club', () => {
     setData({
       swimmers: [lina, arthur],
       meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
       swims: [swim('lina', 'm1', '2025-10-11'), swim('arthur', 'm2', '2025-11-15')],
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
+    const mine = html(ResultsScreen, {});
+    expect(mine).toContain('Compétitions de Lina');
+    expect(mine).not.toContain('Résultats du club');
+    // Les compétitions des autres nageurs du club : dans « Tout le club », pas en double
+    expect(mine).not.toContain('Autres compétitions du club');
+    localStorage.setItem('esn-resultats-vue', 'club');
     const club = html(ResultsScreen, {});
     expect(club).toContain('Tout le club');
     expect(club).toContain('Résultats du club');
     expect(club).toContain('Meeting m1');
     expect(club).toContain('Meeting m2');
-    localStorage.setItem('esn-competitions-vue', 'mine');
-    const mine = html(ResultsScreen, {});
-    expect(mine).not.toContain('Résultats du club');
-    // Les compétitions des autres nageurs du club : dans « Tout le club », pas en double
-    expect(mine).not.toContain('Autres compétitions du club');
   });
 
   it('à venir : dans « Mes nageurs », seulement les compétitions du nageur choisi', () => {
@@ -303,6 +304,9 @@ describe('onglets : Accueil, Agenda, Résultats, Nageur, Club', () => {
     expect(at('Mes nageurs')).toBeGreaterThan(at('Derniers résultats'));
     // Arthur n'est pas suivi
     expect(page).not.toContain('Arthur');
+    // Carte « L'application est réorganisée » : plus affichée une fois lue
+    localStorage.setItem('esn-vu-nouveaux-onglets', '1');
+    expect(html(Today, {})).not.toContain('L’application est réorganisée');
   });
 
   it('accueil sans nageur suivi : choisir les nageurs', () => {

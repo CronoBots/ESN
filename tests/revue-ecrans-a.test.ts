@@ -224,7 +224,7 @@ describe('liste des compétitions', () => {
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
     // Vue « Mes nageurs » (la liste s'ouvre sur « Tout le club » sinon)
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'esn-competitions-vue' ? 'mine' : null), setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'esn-resultats-vue' ? 'mine' : null), setItem: () => {}, removeItem: () => {} });
     const page = html(ResultsScreen, {});
     vi.unstubAllGlobals();
     expect(page).toContain('1 compétition nagée<');

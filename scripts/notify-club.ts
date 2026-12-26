@@ -105,6 +105,8 @@ interface Message {
   groups: string[];
   /** Type d'abonnement qui reçoit ce message. */
   kind: string;
+  /** Écran ouvert en touchant la notification. */
+  url: string;
 }
 
 /** Envoi de chaque message (une seule fois) aux téléphones abonnés à son type et qui suivent un nageur de ses groupes. */
@@ -123,7 +125,7 @@ async function send(messages: Message[], groupOf: Map<string, string>, ttl: numb
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: n.title, body: n.body, tag, url: './#/esn' }),
+          JSON.stringify({ title: n.title, body: n.body, tag, url: n.url }),
           { TTL: ttl, urgency: 'normal' },
         );
         sent++;
@@ -141,7 +143,7 @@ async function send(messages: Message[], groupOf: Map<string, string>, ttl: numb
 }
 
 function dryRun(messages: Message[]) {
-  for (const m of messages) console.log(`[essai] ${m.title}\n        ${m.body}\n        → ${m.kind}, groupes : ${m.groups.join(', ') || 'tous'}`);
+  for (const m of messages) console.log(`[essai] ${m.title}\n        ${m.body}\n        → ${m.kind}, groupes : ${m.groups.join(', ') || 'tous'}, ouvre ${m.url}`);
 }
 
 async function news() {
@@ -151,7 +153,7 @@ async function news() {
     console.log('Infos du club : rien de nouveau à annoncer.');
     return;
   }
-  const messages = fresh.map((n) => ({ ...n, ...messageOf(n), kind: 'club' }));
+  const messages = fresh.map((n) => ({ ...n, ...messageOf(n), kind: 'club', url: n.to?.startsWith('/') ? `./#${n.to}` : './#/esn' }));
   if (DRY) return dryRun(messages);
   if (!TOKEN) throw new Error('jeton du robot absent');
   const groupOf = await rosterGroups();
@@ -169,7 +171,8 @@ async function trainings() {
     console.log('Rappels d’entraînement : aucun à envoyer maintenant.');
     return;
   }
-  const messages = due.map((r) => ({ key: r.key, title: r.title, body: r.body, groups: r.groups, kind: `training-${r.mode}` }));
+  // Rappel d'une séance : l'Accueil la montre en tête (« À ne pas manquer »)
+  const messages = due.map((r) => ({ key: r.key, title: r.title, body: r.body, groups: r.groups, kind: `training-${r.mode}`, url: './#/' }));
   if (DRY) return dryRun(messages);
   if (!TOKEN) throw new Error('jeton du robot absent');
   // Un rappel n'a plus de sens après la séance : il expire au bout de 6 heures
