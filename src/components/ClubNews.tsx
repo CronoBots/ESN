@@ -9,6 +9,9 @@ import {
   shownWeekly,
   upcomingStages,
   weeklyBreakOn,
+  weeklyByGroup,
+  weekdaysLabel,
+  groupsLabel,
   type ClubCalendar,
   type ClubNotice,
   type ClubReminder,
@@ -144,13 +147,15 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
   );
 }
 
-const DAY_NAMES = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-
-/** Horaires habituels des groupes : un créneau par ligne, ceux des nageurs suivis ressortent, prochaine pause annoncée. */
+/** Horaires habituels par groupe (groupes aux mêmes créneaux ensemble), ceux des nageurs suivis d'abord, prochaine pause annoncée. */
 function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const pause = nextWeeklyBreak(cal, today);
   const paused = !!weeklyBreakOn(cal, today);
   const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
+  const weekday = !paused && today >= w.from ? isoWeekday(today) : 0;
+  const blocks = weeklyByGroup(w)
+    .map((b) => ({ ...b, names: [...new Set(b.groups.flatMap((g) => mine.get(g) ?? []))] }))
+    .sort((a, b) => Number(b.names.length > 0) - Number(a.names.length > 0));
   return (
     <article className="card club-news-card">
       <div className="club-news-head">
@@ -168,27 +173,24 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
           {pause.note ? ` (${frSpaces(pause.note)})` : ''}
         </p>
       )}
-      <ul className="club-sessions" aria-label="Créneaux de la semaine">
-        {w.slots.map((slot) => {
-          const names = [...new Set(slot.groups.flatMap((g) => mine.get(g) ?? []))];
-          return (
-            <li
-              key={`${slot.day}-${slot.time}-${slot.groups.join('')}`}
-              className={`club-session${names.length ? ' mine' : ''}${!paused && slot.day === isoWeekday(today) && today >= w.from ? ' today' : ''}`}
-            >
-              <div className="club-session-when">
-                <b>{DAY_NAMES[slot.day]}</b>
-                <span className="tnum">{slot.time}</span>
-                {slot.place && <span className="club-session-place">{slot.place}</span>}
-              </div>
-              <div className="club-session-who">
-                <GroupsBadge groups={slot.groups} names={cal.groupNames} />
-                {names.length > 0 && <span className="badge first">{names.join(', ')}</span>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {blocks.map((b) => (
+        <section key={b.groups.join('')} className={`club-weekly-group${b.names.length ? ' mine' : ''}`} aria-label={groupsLabel(b.groups, cal.groupNames)}>
+          <div className="club-weekly-group-head">
+            <Icon name="users" />
+            <b>{groupsLabel(b.groups, cal.groupNames)}</b>
+            {b.names.length > 0 && <span className="badge first">{b.names.join(', ')}</span>}
+          </div>
+          <ul className="club-weekly-lines">
+            {b.lines.map((l) => (
+              <li key={`${l.time}-${l.place ?? ''}`} className={l.days.includes(weekday) ? 'today' : undefined}>
+                <span className="club-weekly-days">{weekdaysLabel(l.days)}</span>
+                <span className="club-weekly-time tnum">{l.time.replace(/ – /g, '\u00a0–\u00a0')}</span>
+                {l.place && <span className="club-weekly-place">{l.place}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <TrainingReminderLink />
     </article>
   );

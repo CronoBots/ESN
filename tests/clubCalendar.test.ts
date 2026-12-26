@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weeklySessions } from '../src/lib/clubCalendar';
+import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weekdaysLabel, weeklyByGroup, weeklySessions } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -279,5 +279,42 @@ describe('horaires habituels des entraînements', () => {
     expect(shownWeekly(withWeekly, '2026-12-20')).toBeUndefined();
     expect(shownWeekly(withWeekly, '2026-12-21')?.from).toBe('2027-01-04');
     expect(shownWeekly(withWeekly, '2027-07-01')).toBeUndefined();
+  });
+});
+
+describe('horaires habituels par groupe', () => {
+  const w = parseClubCalendar({
+    events: [],
+    weekly: {
+      from: '2027-01-04',
+      until: '2027-06-30',
+      slots: [
+        { day: 1, time: '18 h 30 – 20 h 30', groups: ['A', 'B'] },
+        { day: 2, time: '18 h 30 – 20 h 30', groups: ['A', 'B'] },
+        { day: 2, time: '18 h 45 – 20 h 30', groups: ['C'] },
+        { day: 3, time: '18 h 45 – 20 h 30', groups: ['C'] },
+        { day: 4, time: '18 h 45 – 20 h 30', groups: ['C'] },
+        { day: 5, time: '18 h 30 – 20 h 30', groups: ['A', 'B'] },
+        { day: 6, time: '8 h – 10 h', groups: ['A', 'B'] },
+        { day: 6, time: '8 h – 10 h', groups: ['C'], place: 'Autre piscine' },
+      ],
+    },
+  })!.weekly!;
+
+  it('groupes aux mêmes créneaux ensemble, un horaire par ligne avec ses jours', () => {
+    const blocks = weeklyByGroup(w);
+    expect(blocks.map((b) => b.groups.join(''))).toEqual(['AB', 'C']);
+    expect(blocks[0].lines).toEqual([
+      { days: [1, 2, 5], time: '18 h 30 – 20 h 30' },
+      { days: [6], time: '8 h – 10 h' },
+    ]);
+    expect(blocks[1].lines.map((l) => `${weekdaysLabel(l.days)} ${l.place ?? ''}`.trim())).toEqual(['Du mardi au jeudi', 'Samedi Autre piscine']);
+  });
+
+  it('jours en clair', () => {
+    expect(weekdaysLabel([5, 1, 2, 3])).toBe('Lundi, mardi, mercredi et vendredi');
+    expect(weekdaysLabel([2, 3, 4, 5])).toBe('Du mardi au vendredi');
+    expect(weekdaysLabel([6, 7])).toBe('Samedi et dimanche');
+    expect(weekdaysLabel([])).toBe('');
   });
 });

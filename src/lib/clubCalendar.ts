@@ -429,6 +429,55 @@ export function weeklySessions(cal: ClubCalendar | null, from: string, to: strin
   return out;
 }
 
+/** Un horaire d'un groupe et ses jours (1 = lundi … 7 = dimanche). */
+export interface WeeklyLine {
+  days: number[];
+  time: string;
+  place?: string;
+}
+
+/** Groupes qui ont exactement les mêmes créneaux, et leurs horaires. */
+export interface WeeklyGroup {
+  groups: string[];
+  lines: WeeklyLine[];
+}
+
+/**
+ * Horaires habituels par groupe : les groupes aux créneaux identiques ensemble (A et B), puis un horaire par ligne
+ * avec tous ses jours (« Lundi, mardi, mercredi et vendredi · 18 h 30 – 20 h 30 »).
+ */
+export function weeklyByGroup(w: WeeklySchedule): WeeklyGroup[] {
+  const letters = [...new Set(w.slots.flatMap((s) => s.groups))].sort();
+  const signature = (g: string) =>
+    w.slots
+      .filter((s) => s.groups.includes(g))
+      .map((s) => `${s.day}|${s.time}|${s.place ?? ''}`)
+      .join(';');
+  const blocks = new Map<string, string[]>();
+  for (const g of letters) blocks.set(signature(g), [...(blocks.get(signature(g)) ?? []), g]);
+  return [...blocks.values()].map((groups) => {
+    const lines: WeeklyLine[] = [];
+    for (const s of w.slots) {
+      if (!s.groups.includes(groups[0])) continue;
+      const same = lines.find((l) => l.time === s.time && l.place === s.place);
+      if (same) {
+        if (!same.days.includes(s.day)) same.days.push(s.day);
+      } else lines.push({ days: [s.day], time: s.time, ...(s.place ? { place: s.place } : {}) });
+    }
+    return { groups, lines };
+  });
+}
+
+const WEEKDAYS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+/** « Du mardi au vendredi » (au moins 3 jours qui se suivent), sinon « Lundi, mardi, mercredi et vendredi ». */
+export function weekdaysLabel(days: number[]): string {
+  const d = [...new Set(days)].sort((a, b) => a - b);
+  if (!d.length) return '';
+  const label = d.length >= 3 && d[d.length - 1] - d[0] === d.length - 1 ? `du ${WEEKDAYS[d[0]]} au ${WEEKDAYS[d[d.length - 1]]}` : joinFr(d.map((x) => WEEKDAYS[x]));
+  return label[0].toUpperCase() + label.slice(1);
+}
+
 /** Horaires habituels à montrer : en cours, ou qui commencent dans les 14 jours. */
 export function shownWeekly(cal: ClubCalendar | null, today: string): WeeklySchedule | undefined {
   const w = cal?.weekly;

@@ -5239,6 +5239,80 @@ button.meet-nav-btn:active {
   color: var(--text-2);
 }
 
+/* Horaires habituels : un bloc par groupe, un horaire par ligne avec ses jours */
+.club-weekly-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--separator);
+}
+
+.club-weekly-group.mine {
+  margin: 10px -8px 0;
+  padding: 10px 8px 6px;
+  border-top-color: transparent;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.club-weekly-group.mine + .club-weekly-group {
+  border-top-color: transparent;
+}
+
+.club-weekly-group.mine .badge.first {
+  background: var(--card);
+}
+
+.club-weekly-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.club-weekly-group-head svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--text-2);
+}
+
+.club-weekly-lines {
+  margin: 4px 0 0;
+  padding: 0 0 0 25px;
+  list-style: none;
+}
+
+.club-weekly-lines li {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.club-weekly-days {
+  min-width: 0;
+}
+
+.club-weekly-time {
+  color: var(--text-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.club-weekly-place {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.club-weekly-lines li.today .club-weekly-days,
+.club-weekly-lines li.today .club-weekly-time {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* Séance du groupe d'un nageur suivi */
 .club-session.mine {
   margin: 0 -8px;
