@@ -1,6 +1,7 @@
 import { navigate } from '../router';
 import { Icon } from './Icon';
 import { RefreshButton } from './Refresh';
+import { smooth } from '../lib/motion';
 
 /**
  * Boutons en haut à droite de chaque onglet : « Actualiser » puis l'engrenage des Réglages (les réglages ne
@@ -15,4 +16,11 @@ export function HeadActions() {
       </button>
     </>
   );
+}
+
+/** Ouvre l'onglet Club sur une de ses sections (horaires des groupes, infos…). */
+export function openClubSection(id: string) {
+  navigate('/esn');
+  // L'onglet s'affiche puis la section est amenée à l'écran
+  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: smooth(), block: 'start' }), 350);
 }

@@ -23,8 +23,8 @@ export function SwimmerTab() {
   if (noChild) {
     return (
       <>
-        <NavBar title="Nageur" crest action={<HeadActions />} />
-        <div className="page">
+        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest action={<HeadActions />} />
+        <div className="page wide">
           <Empty
             icon="person"
             title="Quels nageurs suivre ?"
@@ -34,8 +34,8 @@ export function SwimmerTab() {
                 <button className="btn block" onClick={() => openFollowPicker()}>
                   <Icon name="heart" /> Choisir les nageurs suivis
                 </button>
-                <button className="btn ghost block" onClick={() => navigate('/esn')}>
-                  <Icon name="users" /> Voir l’espace du club
+                <button className="btn ghost block" onClick={() => navigate('/club?chercher=1')}>
+                  <Icon name="search" /> Rechercher un nageur
                 </button>
               </div>
             }
@@ -48,8 +48,8 @@ export function SwimmerTab() {
   if (!swimmer) {
     return (
       <>
-        <NavBar title="Nageur" crest action={<HeadActions />} />
-        <div className="page">
+        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest action={<HeadActions />} />
+        <div className="page wide">
           <Empty
             icon="person"
             title="Aucun nageur suivi"

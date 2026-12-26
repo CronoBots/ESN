@@ -4,7 +4,7 @@ import { hasClubMembers, mySwimmers, swimsOf, usePbFlags } from '../store/hooks'
 import { Avatar, Empty, NavBar, Section } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
-import { HeadActions } from '../components/HeadActions';
+import { HeadActions, openClubSection } from '../components/HeadActions';
 import { LiveBanner } from '../components/LiveBanner';
 import { ClubReminders } from '../components/ClubNews';
 import { NextMeetCard } from '../components/NextMeet';
@@ -182,7 +182,7 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
             <ClubEventCard ev={clubNext} cal={cal} />
           </Section>
         )}
-        <WeekSection week={week} cal={cal} today={today} />
+        <WeekSection week={week} cal={cal} today={today} noGroup={swimmers.filter((sw) => !sw.group).map((sw) => sw.firstName)} />
       </div>
       <div className="col">
         {swum && (
@@ -216,7 +216,7 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
   );
 }
 
-function WeekSection({ week, cal, today }: { week: AgendaItem[]; cal: ClubCalendar | null; today: string }) {
+function WeekSection({ week, cal, today, noGroup }: { week: AgendaItem[]; cal: ClubCalendar | null; today: string; noGroup: string[] }) {
   // Au plus 6 lignes : la suite est dans l'Agenda
   const shown = week.slice(0, 6);
   return (
@@ -224,7 +224,16 @@ function WeekSection({ week, cal, today }: { week: AgendaItem[]; cal: ClubCalend
       {shown.length ? (
         <AgendaDays items={shown} cal={cal} from={today} />
       ) : (
-        <div className="card pad muted small">Rien d’annoncé d’ici 7 jours. Les horaires habituels des groupes sont dans l’onglet Club.</div>
+        <div className="card pad muted small">
+          Rien d’annoncé d’ici 7 jours.{noGroup.length ? '' : ' Les horaires habituels des groupes sont dans l’onglet Club.'}
+        </div>
+      )}
+      {noGroup.length > 0 && (
+        // Groupe inconnu (liste du club pas encore à jour) : ses entraînements ne peuvent pas s'afficher ici
+        <button className="section-more" onClick={() => openClubSection('horaires')}>
+          {noGroup.length > 1 ? `Groupes de ${noGroup.join(' et ')} pas encore connus` : `Groupe de ${noGroup[0]} pas encore connu`} : horaires de
+          tous les groupes
+        </button>
       )}
       {week.length > shown.length && (
         <button className="section-more" onClick={() => navigate('/agenda')}>

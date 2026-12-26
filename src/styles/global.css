@@ -8835,7 +8835,8 @@ button.agenda-item:active {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px 2px;
+  /* Aligné sur les courses (retrait de la date de la compétition) */
+  padding: 10px 16px 2px 74px;
   font-weight: 600;
   font-size: 14px;
 }
@@ -8860,6 +8861,12 @@ button.agenda-item:active {
 .tl-more svg {
   width: 18px;
   height: 18px;
+}
+
+@media (max-width: 420px) {
+  .tl-who {
+    padding-left: 16px;
+  }
 }
 
 .club-record-more {

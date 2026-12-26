@@ -36,7 +36,7 @@ import { Agenda } from '../components/Agenda';
 import { ClubRecordsHub } from '../components/ClubRecordsHub';
 import { ClubWeekendCard } from './ClubWeekend';
 import { InfoNote } from '../components/InfoNote';
-import { smooth } from '../lib/motion';
+import { openClubSection } from '../components/HeadActions';
 
 
 type Order = 'recent' | 'chrono';
@@ -242,13 +242,6 @@ export function AgendaScreen() {
       </div>
     </>
   );
-}
-
-/** Ouvre l'onglet Club sur une de ses sections (horaires des groupes, infos du club). */
-export function openClubSection(id: string) {
-  navigate('/esn');
-  // L'onglet s'affiche puis la section est amenée à l'écran
-  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: smooth(), block: 'start' }), 350);
 }
 
 /**
