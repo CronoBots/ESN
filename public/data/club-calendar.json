@@ -220,6 +220,16 @@
         "items": [
           { "name": "Sweat et pantalon ESN", "detail": "Tailles junior, par âge." }
         ]
+      },
+      {
+        "title": "Officiels",
+        "items": [
+          {
+            "name": "Polo Arena / FFBN",
+            "tag": "Obligatoire",
+            "detail": "Seul polo admis pour les officiels en compétition depuis que la fédération est partenaire d’Arena (2025) ; les autres marques, Speedo compris, ne sont plus autorisées. Pas encore reçu : il se demande au district (nom, grade, club et taille)."
+          }
+        ]
       }
     ],
     "shop": {
