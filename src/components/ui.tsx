@@ -546,6 +546,15 @@ export function StrokeDot({ stroke }: { stroke: Stroke }) {
   return <span className="stroke-dot" style={{ background: `var(${STROKE_BY_ID[stroke].colorVar})` }} aria-hidden="true" />;
 }
 
+/** Pastille du sélecteur : sous le bouton choisi (position et largeur réelles), sans glisser au premier affichage. */
+function placeThumb(el: HTMLDivElement | null) {
+  const active = el?.querySelector<HTMLElement>('button.active');
+  if (!el || !active || !active.offsetWidth) return;
+  el.style.setProperty('--seg-x', `${active.offsetLeft}px`);
+  el.style.setProperty('--seg-w', `${active.offsetWidth}px`);
+  if (!el.classList.contains('has-thumb')) requestAnimationFrame(() => el.classList.add('has-thumb'));
+}
+
 export function Segmented<T extends string>({
   value,
   options,
@@ -557,8 +566,19 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   ariaLabel?: string;
 }) {
+  // Pastille qui glisse sous l'option choisie (placée d'après la largeur réelle des boutons)
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => placeThumb(box.current));
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => placeThumb(el));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="segmented" role="group" aria-label={ariaLabel}>
+    <div className="segmented" role="group" aria-label={ariaLabel} ref={box}>
+      <span className="seg-thumb" aria-hidden="true" />
       {options.map((o) => (
         <button
           key={o.id}

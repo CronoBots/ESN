@@ -207,8 +207,9 @@ export function ProgressChart({
             : null;
           return (
             <g key={s.id}>
-              {area && <path d={area} fill={s.color} opacity={0.1} />}
-              <path d={path} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              {area && <path className="chart-area-in" d={area} fill={s.color} opacity={0.1} />}
+              {/* La courbe se dévoile de gauche à droite à l'ouverture (voir .chart-draw) */}
+              <path className="chart-draw" d={path} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
               {pts.map((p, i) => (
                 <circle
                   key={i}

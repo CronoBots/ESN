@@ -8992,3 +8992,398 @@ button.agenda-item:active {
 .tl-season-btn .program-fold-act {
   font-family: var(--font);
 }
+
+/* =========================================================================
+   Mouvement : changements d'écran, onglets, carte du nageur « bassin »,
+   chiffres du tableau d'affichage, barres et courbes. Une animation répond
+   à un geste ou montre une donnée ; tout s'arrête si le téléphone demande
+   de réduire les animations.
+   ========================================================================= */
+
+:root {
+  /* Glissement des pages, comme une application du téléphone */
+  --ease-nav: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Petit rebond : pastilles qui suivent le doigt */
+  --ease-spring: cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+/* --- Changements d'écran (View Transitions) : la barre d'onglets et la barre latérale restent en place --- */
+.tabbar {
+  view-transition-name: tabbar;
+}
+.tabbar-fade {
+  view-transition-name: tabbar-fade;
+}
+.sidebar {
+  view-transition-name: sidebar;
+}
+
+::view-transition-old(tabbar),
+::view-transition-old(tabbar-fade),
+::view-transition-old(sidebar) {
+  display: none;
+}
+::view-transition-group(tabbar),
+::view-transition-group(tabbar-fade),
+::view-transition-group(sidebar),
+::view-transition-new(tabbar),
+::view-transition-new(tabbar-fade),
+::view-transition-new(sidebar) {
+  animation: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+/* Page ouverte : arrive de la droite par-dessus l'ancienne, qui recule un peu */
+html[data-nav='push']::view-transition-old(root) {
+  animation: vt-recede 0.4s var(--ease-nav) both;
+}
+html[data-nav='push']::view-transition-new(root) {
+  animation: vt-from-right 0.4s var(--ease-nav) both;
+}
+/* Retour : la page repart vers la droite et découvre la précédente */
+html[data-nav='back']::view-transition-old(root) {
+  z-index: 1;
+  animation: vt-to-right 0.34s var(--ease-nav) both;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation: vt-come-back 0.34s var(--ease-nav) both;
+}
+/* Onglet : fondu court, la nouvelle page monte à peine */
+html[data-nav='tab']::view-transition-old(root) {
+  animation: vt-fade-out 0.14s ease-out both;
+}
+html[data-nav='tab']::view-transition-new(root) {
+  animation: vt-tab-in 0.3s var(--ease) 0.04s both;
+}
+
+@keyframes vt-from-right {
+  from {
+    transform: translateX(100%);
+    box-shadow: -12px 0 32px rgba(24, 24, 27, 0);
+  }
+  to {
+    box-shadow: -12px 0 32px rgba(24, 24, 27, 0.14);
+  }
+}
+@keyframes vt-recede {
+  to {
+    transform: translateX(-26%);
+    opacity: 0.6;
+  }
+}
+@keyframes vt-to-right {
+  from {
+    box-shadow: -12px 0 32px rgba(24, 24, 27, 0.14);
+  }
+  to {
+    transform: translateX(100%);
+    box-shadow: -12px 0 32px rgba(24, 24, 27, 0);
+  }
+}
+@keyframes vt-come-back {
+  from {
+    transform: translateX(-26%);
+    opacity: 0.6;
+  }
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Ordinateur : glissement court et fondu (une page entière qui traverse un grand écran fatigue l'œil) */
+@media (min-width: 900px) {
+  html[data-nav='push']::view-transition-new(root) {
+    animation-name: vt-desk-in;
+  }
+  html[data-nav='push']::view-transition-old(root),
+  html[data-nav='back']::view-transition-old(root) {
+    animation: vt-fade-out 0.16s ease-out both;
+  }
+  html[data-nav='back']::view-transition-new(root) {
+    animation: vt-desk-back 0.3s var(--ease-nav) both;
+  }
+}
+@keyframes vt-desk-in {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes vt-desk-back {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+/* Avec les transitions d'écran, les blocs de la page n'apparaissent plus un à un */
+html.vt .page > :nth-child(-n + 6) {
+  animation: none;
+}
+
+/* --- Barre d'onglets : la pastille glisse vers l'onglet touché, l'icône rebondit --- */
+.tab {
+  position: relative;
+  z-index: 1;
+}
+
+.tab-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px - 8px) / 5);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  transform: translateX(calc(var(--i) * (100% + 2px)));
+  transition:
+    transform 0.5s var(--ease-spring),
+    opacity 0.2s var(--ease);
+  pointer-events: none;
+}
+
+.tab-pill.off {
+  opacity: 0;
+}
+
+.tabbar .tab.active {
+  background: transparent;
+}
+
+.tab.active svg {
+  animation: tab-pop 0.45s var(--ease-spring);
+}
+
+@keyframes tab-pop {
+  40% {
+    transform: translateY(-3px) scale(1.12);
+  }
+}
+
+/* Petit téléphone : onglets de largeurs différentes, fond posé sur l'onglet lui-même */
+@media (max-width: 360px) {
+  .tab-pill {
+    display: none;
+  }
+  .tabbar .tab.active {
+    background: var(--accent-soft);
+  }
+}
+
+/* --- Sélecteurs (Mes nageurs / Tout le club…) : la pastille blanche glisse sous le choix --- */
+.seg-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: var(--seg-w, 0);
+  border-radius: 7px;
+  background: var(--card);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 0 1px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  transform: translateX(var(--seg-x, 0));
+  transition:
+    transform 0.38s var(--ease-spring),
+    width 0.38s var(--ease);
+  pointer-events: none;
+}
+
+.segmented:not(.has-thumb) .seg-thumb {
+  transition: none;
+}
+
+.segmented.has-thumb .seg-thumb {
+  opacity: 1;
+}
+
+.segmented.has-thumb button.active {
+  background: none;
+  box-shadow: none;
+}
+
+/* --- Carte du nageur : la surface de l'eau (reflets qui ondulent lentement) et la ligne d'eau --- */
+.pcard-head {
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.pcard-head::before {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  z-index: -1;
+  background:
+    radial-gradient(26% 20% at 24% 30%, rgba(255, 255, 255, 0.16), transparent 70%),
+    radial-gradient(24% 20% at 72% 62%, rgba(150, 205, 255, 0.22), transparent 70%),
+    radial-gradient(18% 14% at 48% 86%, rgba(255, 255, 255, 0.1), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.085' stroke-width='1.2'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Ligne d'eau du club : flotteurs blancs et verts au bord du couloir */
+.pcard-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)),
+    repeating-linear-gradient(90deg, transparent 0 10px, rgba(12, 34, 100, 0.6) 10px 11.5px),
+    repeating-linear-gradient(90deg, #f4f7ff 0 57.5px, #2fb35a 57.5px 115px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pcard-head::before {
+    animation: pool-drift 16s ease-in-out infinite alternate;
+  }
+  /* La ligne d'eau se déroule d'un bord à l'autre à l'ouverture de la fiche */
+  .pcard-head::after {
+    animation: rope-in 1s var(--ease) 0.15s both;
+  }
+}
+
+@keyframes pool-drift {
+  from {
+    transform: translate3d(-5%, -3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(5%, 3%, 0) scale(1.08);
+  }
+}
+
+@keyframes rope-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* --- Chiffres du tableau d'affichage : chaque chiffre défile de 0 jusqu'à sa valeur --- */
+.roll-col {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0);
+}
+
+.roll-ph {
+  visibility: hidden;
+}
+
+.roll-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  transform: translateY(calc(var(--d) * -10%));
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--k) * 70ms + 120ms);
+}
+
+/* --- Données : barres qui se remplissent, courbes qui se tracent --- */
+@media (prefers-reduced-motion: no-preference) {
+  .pcard-stroke-bar i,
+  .allround-bar > span,
+  .meter > div,
+  .hbar-fill {
+    transform-origin: left center;
+    animation: bar-grow 0.9s var(--ease) 0.15s both;
+  }
+  .pcard-stroke:nth-child(2) .pcard-stroke-bar i {
+    animation-delay: 0.22s;
+  }
+  .pcard-stroke:nth-child(3) .pcard-stroke-bar i {
+    animation-delay: 0.29s;
+  }
+  .pcard-stroke:nth-child(4) .pcard-stroke-bar i {
+    animation-delay: 0.36s;
+  }
+  .pcard-stroke:nth-child(5) .pcard-stroke-bar i {
+    animation-delay: 0.43s;
+  }
+
+  .chart-draw {
+    animation: chart-draw 1.2s cubic-bezier(0.45, 0.05, 0.2, 1) 0.1s both;
+  }
+  .chart-area-in {
+    animation: area-in 0.8s ease 0.6s both;
+  }
+
+  /* Records perso des derniers résultats (Accueil) : un éclat doré passe une fois */
+  .tl-highlights .badge.pb {
+    background:
+      linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%) no-repeat,
+      var(--gold-bg);
+    background-size:
+      300% 100%,
+      100% 100%;
+    animation: glint 1.2s ease-in-out 0.8s both;
+  }
+
+  /* Toucher une carte : elle s'enfonce légèrement sous le doigt */
+  button.card,
+  button.tile,
+  .pcard-kpi {
+    transition: transform 0.18s var(--ease);
+  }
+  button.card:active,
+  button.tile:active,
+  .pcard-kpi:active {
+    transform: scale(0.985);
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* La courbe se dévoile de la première à la dernière saison (de gauche à droite) */
+@keyframes chart-draw {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
+  }
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+
+@keyframes area-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes glint {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0% 0,
+      0 0;
+  }
+}

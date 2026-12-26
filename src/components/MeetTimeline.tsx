@@ -163,7 +163,7 @@ export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimm
   const pbs = items.reduce((n, x) => n + x.entry.pbs, 0);
   const many = items.length > 1;
   return (
-    <article className="tl-card">
+    <article className="tl-card tl-highlights">
       <button className="tl-head" type="button" onClick={open} disabled={!open}>
         <DateBlock iso={entry.startDate} />
         <div className="row-body">

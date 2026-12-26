@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { canTransition, navTransition, pageReady, type NavKind } from './lib/motion';
 
 /**
  * Routeur minimal basé sur le hash (#/chemin?param=valeur) : fonctionne sur
@@ -41,6 +43,39 @@ const listeners = new Set<() => void>();
 
 function emit() {
   listeners.forEach((l) => l());
+}
+
+/** Écrans du premier niveau (onglets, réglages) : passer de l'un à l'autre est un changement d'onglet. */
+const ROOTS = new Set(['', 'agenda', 'resultats', 'nageur', 'esn', 'settings', 'meets', 'records', 'club']);
+const isRoot = (r: Route) => r.path.length === 0 || (r.path.length === 1 && ROOTS.has(r.path[0]));
+
+/** Nouvel écran affiché, animé selon le sens (la page est rendue tout de suite pour la transition). */
+/**
+ * Écran demandé mais pas encore affiché (le temps que la transition capture l'ancienne page) : sert aux
+ * comparaisons de la navigation (retour suivi d'un « hashchange », double appui), jamais à l'affichage.
+ */
+let target: Route | null = null;
+const latest = () => target ?? current;
+
+function show(next: Route, kind: NavKind, animate = true) {
+  if (kind === 'push' && isRoot(next) && isRoot(latest())) kind = 'tab';
+  if (!animate || !canTransition()) {
+    target = null;
+    current = next;
+    emit();
+    scrollTop();
+    return;
+  }
+  target = next;
+  navTransition(kind, () => {
+    if (target) {
+      current = target;
+      target = null;
+    }
+    flushSync(emit);
+    scrollTop();
+    return pageReady();
+  });
 }
 
 function setUrl(raw: string, mode: 'push' | 'replace') {
@@ -147,7 +182,11 @@ export function popLayer(token: string) {
   if (window.history.state?.layer === token) ownBack();
 }
 
-function onPopState() {
+/** Retour par geste de Safari (la page glisse déjà sous le doigt) : pas de seconde animation. */
+let uaTransition = false;
+
+function onPopState(e: PopStateEvent) {
+  uaTransition = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition;
   if (ownBacks > 0) {
     ownBacks--;
     if (!ownBacks) flushDeferred();
@@ -164,14 +203,16 @@ function onPopState() {
 // Changement d'adresse venu de l'extérieur (bouton retour du navigateur, lien, favori)
 function syncFromLocation() {
   const raw = parse(window.location.hash).raw;
-  if (raw === current.raw) return;
+  if (raw === latest().raw) return;
+  let back = false;
   if (stack.length && stack[stack.length - 1] === raw) {
+    back = true;
     stack.pop();
     pushed = Math.max(0, pushed - 1);
-  } else stack.push(current.raw);
-  current = parse(raw);
-  emit();
-  scrollTop();
+  } else stack.push(latest().raw);
+  // Geste retour de Safari : le navigateur anime déjà le changement de page
+  show(parse(raw), back ? 'back' : 'push', !uaTransition);
+  uaTransition = false;
 }
 window.addEventListener('hashchange', syncFromLocation);
 window.addEventListener('popstate', onPopState);
@@ -190,24 +231,22 @@ export function useRoute(): Route {
 
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
   const raw = parse(to.replace(/^#/, '')).raw;
-  if (raw === current.raw && !opts.replace) return;
-  if (!opts.replace) stack.push(current.raw);
-  current = parse(raw);
+  if (raw === latest().raw && !opts.replace) return;
+  if (!opts.replace) stack.push(latest().raw);
   setUrl(raw, opts.replace ? 'replace' : 'push');
-  emit();
-  scrollTop();
+  show(parse(raw), 'push');
 }
 
 /** Retour arrière : page précédente si elle existe, sinon page parente. */
 export function goBack(fallback = '/') {
   // Revient dans l'historique du navigateur quand l'entrée a été ajoutée par l'app
   if (pushed > 0 && stack.length) {
-    const before = current.raw;
+    const before = latest().raw;
     try {
       window.history.back();
       // Si l'historique ne répond pas (cadre restreint), on recule en mémoire
       setTimeout(() => {
-        if (current.raw === before) memoryBack(fallback);
+        if (latest().raw === before) memoryBack(fallback);
       }, 250);
       return;
     } catch {
@@ -220,10 +259,8 @@ export function goBack(fallback = '/') {
 function memoryBack(fallback: string) {
   const prev = stack.pop();
   const raw = prev ?? parse(fallback).raw;
-  current = parse(raw);
   setUrl(raw, 'replace');
-  emit();
-  scrollTop();
+  show(parse(raw), 'back');
 }
 
 export function href(path: string): string {

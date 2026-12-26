@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState, type CSSProperties } from 'react';
 import { isDemo } from './lib/demo';
 import { DemoBanner } from './components/Demo';
 import { getState, useData } from './store/store';
@@ -200,6 +200,22 @@ export function App() {
   const data = useData();
 
   const showOnboarding = data.swimmers.length === 0 && !data.settings.onboarded && route.path[0] !== 'about';
+
+  // Écrans des onglets et pages les plus ouvertes : téléchargés quand l'appli est au repos, pour qu'ils
+  // s'affichent (et glissent) sans page blanche au premier toucher
+  useEffect(() => {
+    const load = () => {
+      void import('./screens/Meets');
+      void import('./screens/Club');
+      void import('./screens/Records');
+      void import('./screens/EventDetail');
+      void import('./screens/Progression');
+      void import('./screens/Settings');
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const timer = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 4000 }) : load()), 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Résultats du club : vérification discrète à l'ouverture et au retour dans l'app
   useEffect(() => {
@@ -408,6 +424,12 @@ export function App() {
       </main>
       <div className="tabbar-fade" aria-hidden="true" />
       <nav className="tabbar" aria-label="Navigation principale">
+        {/* Pastille de l'onglet actif : glisse d'un onglet à l'autre */}
+        <span
+          className={`tab-pill${TABS.some((t) => t.id === tab) ? '' : ' off'}`}
+          style={{ '--i': Math.max(0, TABS.findIndex((t) => t.id === tab)) } as CSSProperties}
+          aria-hidden="true"
+        />
         {TABS.map((t) => (
           <button key={t.id} className={`tab${tab === t.id ? ' active' : ''}`} onClick={() => navigate(t.path)} aria-current={tab === t.id ? 'page' : undefined}>
             <Icon name={t.icon} />

@@ -26,6 +26,7 @@ import { ClubReminders } from './ClubNews';
 import { SeasonRecapCard } from './SeasonRecap';
 import { NextMeetCard } from './NextMeet';
 import { useMedia, useWide } from './Desk';
+import { Roll } from './Roll';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
 import type { Swimmer } from '../store/types';
@@ -445,7 +446,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           {facts.map((f) => (
             <div key={f.label}>
               <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
+              <dd>{f.label.startsWith('Né') ? f.value : <Roll text={f.value} id={`${id}-${f.label}`} />}</dd>
             </div>
           ))}
         </dl>
@@ -459,7 +460,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                   <>
                     <span className="pcard-kpi-label">{k.label}</span>
                     <b className="pcard-kpi-value tnum">
-                      {k.value}
+                      <Roll text={k.value} id={`${id}-${k.key}`} />
                       {k.unit && <small>{NB}{k.unit}</small>}
                     </b>
                     {k.sub && <span className="pcard-kpi-sub">{k.sub}</span>}
@@ -775,8 +776,8 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
             role="img"
             aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
           >
-            <path d={area} style={{ fill: 'var(--trend-area)' }} />
-            <polyline points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path className="chart-area-in" d={area} style={{ fill: 'var(--trend-area)' }} />
+            <polyline className="chart-draw" points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             {trend.ongoing && (
               <polyline
                 points={`${pt(vals.length - 2)} ${pt(vals.length - 1)}`}
