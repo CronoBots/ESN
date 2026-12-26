@@ -23,5 +23,47 @@ export function swimmerPhotoUrls(s: Partial<Pick<Swimmer, 'member' | 'former' | 
 
 /** Adresses déjà en échec pendant cette session (pas de photo, ou refusée) : pas redemandées. */
 const failed = new Set<string>();
+/** Adresses affichées avec succès pendant cette session. */
+const loaded = new Set<string>();
+const listeners = new Set<() => void>();
+let version = 0;
+const changed = () => {
+  version++;
+  listeners.forEach((l) => l());
+};
 export const photoFailed = (url: string) => failed.has(url);
-export const markPhotoFailed = (url: string) => failed.add(url);
+export function markPhotoFailed(url: string) {
+  if (failed.has(url)) return;
+  failed.add(url);
+  changed();
+}
+export function markPhotoLoaded(url: string) {
+  if (loaded.has(url)) return;
+  loaded.add(url);
+  changed();
+}
+/** Abonnement aux photos chargées ou en échec (pour savoir qu'un nageur n'a pas de photo). */
+export function subscribePhotos(cb: () => void) {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+export const photosVersion = () => version;
+
+/**
+ * Photo d'un nageur : « shown » (affichée), « pending » (en cours de chargement) ou « none » (pas de photo :
+ * pas d'identifiant swimrankings, ou aucune adresse trouvée).
+ */
+export type PhotoState = 'shown' | 'pending' | 'none';
+export function photoState(s: Partial<Pick<Swimmer, 'member' | 'former' | 'swimrankingsId'>>): PhotoState {
+  const urls = swimmerPhotoUrls(s);
+  if (urls.some((u) => loaded.has(u))) return 'shown';
+  return urls.some((u) => !failed.has(u)) ? 'pending' : 'none';
+}
+
+/**
+ * Nageur actif du club sans photo : la fiche explique comment l'ajouter (application SplashMe, qui met la photo sur
+ * la fiche swimrankings). Les autres nageurs (autres clubs, anciens membres) n'ont jamais de photo dans l'application.
+ */
+export const canAddPhoto = (s: Partial<Pick<Swimmer, 'member' | 'former' | 'swimrankingsId'>>) => !!s.member && !s.former && photoState(s) === 'none';

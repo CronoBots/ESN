@@ -27,6 +27,7 @@ import { SeasonRecapCard } from './SeasonRecap';
 import { NextMeetCard } from './NextMeet';
 import { useMedia, useWide } from './Desk';
 import { Roll } from './Roll';
+import { openPhotoHelp, usePhotoMissing } from './PhotoHelp';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
 import type { Swimmer } from '../store/types';
@@ -118,6 +119,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   };
   // Nageur de l'ESN : le club va de soi dans l'application ; sinon son club (ou « ancien membre »)
   const esn = isActiveMember(swimmer);
+  // Nageur du club sans photo : la pastille et un bouton expliquent comment en ajouter une (SplashMe)
+  const photoMissing = usePhotoMissing(swimmer);
   const club = esn ? CLUB.name : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
   // Arrivé d'un autre club : depuis quand à l'ESN (première course pour l'ESN) et le club d'avant ; le détail
   // (dernière course pour l'ancien club) est dans l'historique
@@ -414,7 +417,17 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
         {/* En-tête : photo, prénom et NOM, club */}
         <header className="pcard-head">
-          <Avatar swimmer={swimmer} size={84} onBrand />
+          {/* Nageur du club sans photo : touchez la pastille pour savoir comment en ajouter une */}
+          {photoMissing ? (
+            <button type="button" className="pcard-photo" onClick={() => openPhotoHelp(swimmer)} aria-label={`Ajouter une photo de ${swimmer.firstName}`}>
+              <Avatar swimmer={swimmer} size={84} onBrand />
+              <span className="pcard-photo-badge" aria-hidden="true">
+                <Icon name="camera" />
+              </span>
+            </button>
+          ) : (
+            <Avatar swimmer={swimmer} size={84} onBrand />
+          )}
           <div className="pcard-id">
             <h2 className="pcard-name">
               <span className="pcard-first">{swimmer.firstName}</span> <span className="pcard-last">{swimmer.lastName.toUpperCase()}</span>
@@ -436,6 +449,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               <div className="pcard-strong">
                 <span>Nages fortes&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
               </div>
+            )}
+            {photoMissing && (
+              <button type="button" className="pcard-photo-link" onClick={() => openPhotoHelp(swimmer)}>
+                <Icon name="camera" /> Ajouter une photo
+              </button>
             )}
           </div>
           {!home && <FollowButton swimmer={swimmer} />}

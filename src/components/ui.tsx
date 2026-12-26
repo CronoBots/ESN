@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
 import { haptic } from '../lib/motion';
 import { useTheme } from '../lib/theme';
-import { markPhotoFailed, photoFailed, swimmerPhotoUrls } from '../lib/photo';
+import { markPhotoFailed, markPhotoLoaded, photoFailed, swimmerPhotoUrls } from '../lib/photo';
 import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer } from '../router';
 import { STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatDeltaPct } from '../lib/time';
@@ -589,6 +589,7 @@ export function Avatar({
           alt=""
           loading="lazy"
           decoding="async"
+          onLoad={() => markPhotoLoaded(photo)}
           onError={() => {
             markPhotoFailed(photo);
             retry((n) => n + 1);

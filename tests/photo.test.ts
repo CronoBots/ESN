@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { markPhotoFailed, swimmerPhotoUrls } from '../src/lib/photo';
+import { canAddPhoto, markPhotoFailed, markPhotoLoaded, photoState, swimmerPhotoUrls } from '../src/lib/photo';
 import type { Swimmer } from '../src/store/types';
 
 // Le routeur lit window.location au chargement : remplacé (aucune navigation ici)
@@ -54,5 +54,32 @@ describe('photo swimrankings d’un nageur du club', () => {
     expect(renderToStaticMarkup(createElement(Avatar, { swimmer: s }))).toContain(`src="${URL}/31/7654031.jpg"`);
     markPhotoFailed(`${URL}/31/7654031.jpg`);
     expect(renderToStaticMarkup(createElement(Avatar, { swimmer: s }))).not.toContain('<img');
+  });
+});
+
+describe('nageur du club sans photo : explication pour en ajouter une', () => {
+  it('membre actif sans identifiant swimrankings : pas de photo, explication proposée', () => {
+    expect(photoState(sw({}))).toBe('none');
+    expect(canAddPhoto(sw({}))).toBe(true);
+  });
+
+  it('jamais pour un ancien membre ni pour un nageur d’un autre club', () => {
+    expect(canAddPhoto(sw({ former: true }))).toBe(false);
+    expect(canAddPhoto(sw({ member: false }))).toBe(false);
+  });
+
+  it('photo en cours de chargement : rien ; toutes les adresses en échec : explication ; photo affichée : rien', () => {
+    const s = sw({ swimrankingsId: '5550012' });
+    expect(photoState(s)).toBe('pending');
+    expect(canAddPhoto(s)).toBe(false);
+    markPhotoFailed(`${URL}/012/5550012.jpg`);
+    expect(photoState(s)).toBe('pending');
+    markPhotoFailed(`${URL}/12/5550012.jpg`);
+    expect(photoState(s)).toBe('none');
+    expect(canAddPhoto(s)).toBe(true);
+    const t = sw({ swimrankingsId: '5550987' });
+    markPhotoLoaded(`${URL}/987/5550987.jpg`);
+    expect(photoState(t)).toBe('shown');
+    expect(canAddPhoto(t)).toBe(false);
   });
 });

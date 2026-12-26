@@ -9634,3 +9634,76 @@ html.vt-theme::view-transition-new(sidebar) {
 [data-theme='dark'] .lvl-mark.q-mark.on {
   background: #17803a;
 }
+
+/* Fiche d'un nageur du club sans photo : pastille avec un appareil photo et bouton « Ajouter une photo »
+   (explication SplashMe), sur l'en-tête bleu */
+.pcard-photo {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pcard-photo-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--brand-solid);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+.pcard-photo-badge svg {
+  width: 17px;
+  height: 17px;
+}
+.pcard-photo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pcard-photo-link svg {
+  width: 16px;
+  height: 16px;
+}
+.pcard-photo:focus-visible,
+.pcard-photo-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .pcard-photo-link:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+}
+.photo-help-intro {
+  margin: 4px 2px 0;
+  line-height: 1.45;
+}
+.photo-help-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}

@@ -162,6 +162,18 @@ const PATHS = {
       <circle cx="12" cy="7.6" r="1.3" fill="currentColor" />
     </>
   ),
+  camera: (
+    <>
+      <path
+        d="M8.6 5.5 10.1 3.5h3.8l1.5 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12.6" r="3.6" fill="none" stroke="currentColor" strokeWidth="2" />
+    </>
+  ),
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5" fill="currentColor" />,
   bell: (
     <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
