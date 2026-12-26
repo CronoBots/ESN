@@ -61,6 +61,9 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
   séance. L'application montre les créneaux dans Club › Infos du club (14 jours avant `from` jusqu'à `until`), la séance
   du jour ou du lendemain dans Mon espace, et le robot `.github/workflows/trainings.yml` les rappelle chaque semaine.
   Ne recopie que des horaires donnés par le club : jamais d'horaire deviné.
+  Source publique des horaires habituels du groupe compétition : page « Horaires NS » du site du club
+  (https://www.esn-seraing.be/horaires-ns, groupes A et B, groupe C) ; à relire à chaque rentrée et à chaque reprise
+  annoncée par le club. Lieu commun dans `place` : l'application ne le répète pas sur chaque séance du calendrier.
 - `groupNames` : recopie l'en-tête « Groupes concernés » du document (« A Guillaume B Emilie C Sinclair » ; le document écrit parfois « Synclair », l'orthographe retenue est « Sinclair », celle des courriels du club). L'application affiche « Groupes de Guillaume et d’Emilie » et, dans les badges, « Guillaume, Emilie ».
 - Dates au format `AAAA-MM-JJ` ; `end` absent pour une compétition d'un jour.
 - Nom en clair et en français (« Championnats FFBN 25 m Jeunes », « Dernière Chance »), sans abréviation obscure (« Champ » → « Championnats »).

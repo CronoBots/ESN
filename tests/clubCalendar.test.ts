@@ -175,6 +175,8 @@ describe('calendrier du club', () => {
 describe('rappel des entraînements', () => {
   const c = parseClubCalendar({
     ...JSON.parse(readFileSync('public/data/club-calendar.json', 'utf8')),
+    // Séances annoncées seules : les horaires habituels du fichier sont testés à part
+    weekly: undefined,
     notices: [
       {
         title: 'Entraînements à la piscine Test',

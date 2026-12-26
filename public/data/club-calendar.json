@@ -6,6 +6,23 @@
   "infosUpdated": "2026-12-23",
   "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Sinclair" },
   "note": "Calendrier de base de la saison : il peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. La deuxième partie de la saison est consacrée aux compétitions en 50\u00a0m (nouvelles règles FRBN). Le calendrier du groupe C n’est pas encore parvenu au club. Après mai, la suite sera précisée plus tard : il n’y a plus de championnats en juillet. Les sélections se font comme pour les championnats de Belgique 25\u00a0m de Bastogne.",
+  "weekly": {
+    "title": "Entraînements de la semaine",
+    "from": "2027-01-04",
+    "until": "2027-06-30",
+    "place": "Piscine olympique de Seraing",
+    "slots": [
+      { "day": 1, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
+      { "day": 2, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
+      { "day": 2, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
+      { "day": 3, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
+      { "day": 3, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
+      { "day": 4, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
+      { "day": 5, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
+      { "day": 5, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
+      { "day": 6, "time": "8\u00a0h – 10\u00a0h", "groups": ["A", "B"] }
+    ]
+  },
   "events": [
     {
       "start": "2026-10-10",

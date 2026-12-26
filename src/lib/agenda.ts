@@ -51,7 +51,8 @@ export function agendaItems(
   const trains = (s: ClubSession) => !who || (!!who.member && !who.former && !!who.group && s.groups.includes(who.group));
   for (const s of [...(cal?.notices ?? []).flatMap((n) => n.sessions ?? []), ...weeklySessions(cal, from, to)])
     if (trains(s))
-      add({ key: `t-${s.date}-${s.time ?? ''}-${s.groups.join('')}`, kind: 'training', start: s.date, end: s.date, title: 'Entraînement', city: s.place, time: s.time, groups: s.groups });
+      // Lieu seulement s'il change de la piscine habituelle (sinon répété sur chaque séance)
+      add({ key: `t-${s.date}-${s.time ?? ''}-${s.groups.join('')}`, kind: 'training', start: s.date, end: s.date, title: 'Entraînement', city: s.place && s.place !== cal?.weekly?.place ? s.place : undefined, time: s.time, groups: s.groups });
   return out.sort((a, b) => a.start.localeCompare(b.start) || RANK[a.kind] - RANK[b.kind] || (sessionStart(a.time) ?? 0) - (sessionStart(b.time) ?? 0));
 }
 

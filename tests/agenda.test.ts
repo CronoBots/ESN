@@ -49,6 +49,15 @@ describe('calendrier semaine / mois / saison', () => {
     expect(of({ member: true, former: true, group: 'A' }, '2027-04-25', '2027-04-26')).toEqual([]);
   });
 
+  it('séance habituelle : la piscine habituelle n’est pas répétée, un autre lieu l’est', () => {
+    const c = parseClubCalendar({
+      events: [],
+      weekly: { from: '2027-01-04', until: '2027-06-30', place: 'Piscine habituelle', slots: [{ day: 1, time: '18 h – 20 h', groups: ['A'] }, { day: 2, time: '18 h – 20 h', groups: ['A'], place: 'Autre piscine' }] },
+    })!;
+    const items = agendaItems({ cal: c, meets: [], events: [] }, '2027-01-04', '2027-01-05');
+    expect(items.map((i) => i.city)).toEqual([undefined, 'Autre piscine']);
+  });
+
   it('une compétition de plusieurs jours est sur chacun de ses jours', () => {
     const items = agendaItems({ cal, meets: [meet], events: [] }, '2026-12-28', '2027-01-03');
     expect(['2026-12-30', '2026-12-31', '2027-01-02', '2027-01-03'].map((d) => itemsOn(items, d).filter((i) => i.meet).length)).toEqual([0, 1, 1, 0]);
