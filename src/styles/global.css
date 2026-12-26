@@ -202,8 +202,8 @@ p a:not([class]),
   z-index: 200;
   padding: 10px 14px;
   border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
   font-weight: 600;
   transform: translateY(-200%);
 }
@@ -1509,8 +1509,8 @@ a.row:active {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
@@ -2212,7 +2212,7 @@ a.row:active {
 }
 
 .pick-mark.on {
-  background: var(--accent);
+  background: var(--accent-fill);
   box-shadow: none;
 }
 
@@ -2913,8 +2913,8 @@ textarea.textinput {
 }
 
 .switcher button.active {
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
   box-shadow: 0 2px 8px rgba(35, 87, 208, 0.3);
 }
 
@@ -9471,4 +9471,166 @@ html.vt .page > :nth-child(-n + 6) {
 .roll-col {
   -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
   mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+
+/* =========================================================================
+   Thème foncé (Réglages › Thème : Auto, Clair, Foncé) : fond presque noir, cartes anthracite, texte blanc.
+   « Auto » le prend quand le téléphone est en mode sombre (souvent programmé le soir).
+   Contrastes vérifiés (WCAG AA, 4,5:1 et plus) : textes secondaires 6,3:1 sur les cartes, bleu des liens
+   6,8:1, blanc sur les badges de nage 4,6:1. Couleurs des nages : palette validée sur fond sombre
+   (daltonisme et vision normale). Les couleurs de base sont redéfinies ici ; quelques éléments suivent.
+   ========================================================================= */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c0c0e;
+  --bg-solid: #0c0c0e;
+  --card: #1c1c1f;
+  --card-2: #26262a;
+  --card-3: #333338;
+  --fill: rgba(235, 235, 245, 0.09);
+  --fill-2: rgba(235, 235, 245, 0.16);
+  --separator: rgba(235, 235, 245, 0.12);
+  --text: #f4f4f5;
+  --text-2: rgba(244, 244, 245, 0.72);
+  --text-3: rgba(244, 244, 245, 0.6);
+  --accent: #7aa2ff;
+  --accent-fill: #2e64de;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(122, 162, 255, 0.18);
+  --success: #3fd36a;
+  --success-soft: rgba(48, 209, 88, 0.18);
+  --danger: #ff6961;
+  --danger-soft: rgba(255, 69, 58, 0.2);
+  --warning: #ffb340;
+  --gold: #f5c542;
+  --bar-bg: rgba(12, 12, 14, 0.8);
+  --glass: rgba(36, 36, 40, 0.82);
+  --glass-border: rgba(235, 235, 245, 0.1);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  /* Un liseré à la place de l'ombre (une ombre ne se voit pas sur le noir) */
+  --shadow: 0 0 0 0.5px rgba(235, 235, 245, 0.08);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
+  --brand-green: #4caf6a;
+  --brand-blue: #7aa2ff;
+  --brand-solid: #2357d0;
+  --stroke-free: #3987e5;
+  --stroke-back: #199e70;
+  --stroke-breast: #9085e9;
+  --stroke-fly: #0ca30c;
+  --stroke-im: #d55181;
+  --stroke-free-tag: #2575d1;
+  --stroke-back-tag: #08855d;
+  --stroke-breast-tag: #7467c8;
+  --stroke-fly-tag: #058805;
+  --stroke-im-tag: #c74475;
+  --chart-line: #4b93ea;
+  --chart-2: #e0703f;
+  --chart-3: #1fb07d;
+  --chart-grid: rgba(235, 235, 245, 0.1);
+  --chart-goal: #f5c542;
+  /* Niveaux FFBN : fonds sous un texte blanc (4,6:1 et plus) */
+  --lvl-mistral: #0d8478;
+  --lvl-trident: #3a6ae0;
+  --lvl-requin: #3b55a8;
+}
+
+/* Niveaux FFBN écrits en couleur : teintes éclaircies, lisibles sur les cartes foncées */
+[data-theme='dark'] .lv-tile.on.lvl-mistral,
+[data-theme='dark'] .lv-cell.next.lvl-mistral b,
+[data-theme='dark'] .lvl-chip.lvl-mistral {
+  color: #2fbfae;
+}
+[data-theme='dark'] .lv-tile.on.lvl-trident,
+[data-theme='dark'] .lv-cell.next.lvl-trident b,
+[data-theme='dark'] .lv-legend b,
+[data-theme='dark'] .lvl-chip.lvl-trident {
+  color: #8aa9ff;
+}
+[data-theme='dark'] .lv-tile.on.lvl-requin,
+[data-theme='dark'] .lv-cell.next.lvl-requin b {
+  color: #a9b8f0;
+}
+
+/* Sélecteur : la pastille de l'option choisie, un gris plus clair que la carte (le blanc ne s'y prête plus) */
+[data-theme='dark'] .seg-thumb,
+[data-theme='dark'] .segmented button.active {
+  background: var(--card-3);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+[data-theme='dark'] .segmented.has-thumb button.active {
+  background: none;
+  box-shadow: none;
+}
+
+/* Places 1 à 3 : pastilles teintées, textes clairs */
+[data-theme='dark'] .place-pill.place-1 {
+  background: rgba(245, 197, 66, 0.2);
+  color: #f5d27a;
+}
+[data-theme='dark'] .place-pill.place-2 {
+  background: rgba(200, 206, 216, 0.18);
+  color: #d5dae2;
+}
+[data-theme='dark'] .place-pill.place-3 {
+  background: rgba(225, 150, 90, 0.2);
+  color: #eab48a;
+}
+
+/* Carte du nageur : ombre portée noire sous l'en-tête bleu */
+[data-theme='dark'] .pcard {
+  box-shadow:
+    var(--shadow),
+    0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* Passage d'un thème à l'autre (réglage) : fondu enchaîné de tout l'écran, sans glissement */
+html.vt-theme::view-transition-old(root),
+html.vt-theme::view-transition-new(root) {
+  animation-duration: 0.45s;
+  animation-timing-function: ease;
+}
+html.vt-theme::view-transition-old(root) {
+  animation-name: fade-out;
+}
+html.vt-theme::view-transition-new(root) {
+  animation-name: fade-in;
+}
+/* La barre d'onglets et la barre latérale changent de couleur avec le reste (elles restent en place) */
+html.vt-theme::view-transition-old(tabbar),
+html.vt-theme::view-transition-old(tabbar-fade),
+html.vt-theme::view-transition-old(sidebar) {
+  display: block;
+  animation: fade-out 0.45s ease both;
+}
+html.vt-theme::view-transition-new(tabbar),
+html.vt-theme::view-transition-new(tabbar-fade),
+html.vt-theme::view-transition-new(sidebar) {
+  animation: fade-in 0.45s ease both;
+}
+
+/* Réglages : le choix du thème à côté de son libellé */
+.theme-choice {
+  flex: 1;
+  max-width: 240px;
+  margin-left: auto;
+}
+
+/* Fonds colorés sous un texte blanc : teintes pleines (les couleurs éclaircies du thème foncé servent aux textes) */
+[data-theme='dark'] .live-banner {
+  background: var(--brand-solid);
+}
+[data-theme='dark'] .demo-banner {
+  background: linear-gradient(90deg, #1d7a3c, var(--brand-solid));
+}
+[data-theme='dark'] .demo-btn.quit {
+  color: var(--brand-solid);
+}
+[data-theme='dark'] .pool-water .pool-lane {
+  background: #c8202e;
+}
+[data-theme='dark'] .agenda-mini-day.stage {
+  background: #b25000;
+}
+[data-theme='dark'] .lvl-mark.q-mark.on {
+  background: #17803a;
 }

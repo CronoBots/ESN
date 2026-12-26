@@ -45,6 +45,7 @@ import {
 } from '../lib/push';
 
 import { APP_VERSION } from '../version';
+import { setThemePref, useThemePref } from '../lib/theme';
 export { APP_VERSION };
 declare const __BUILD_TIME__: string | undefined;
 /** Date et heure (Belgique) de la version installée, ex. « 24/11 à 20:05 ». */
@@ -174,6 +175,7 @@ export function Settings() {
 
               <Section title="Préférences">
                 <div className="list">
+                  <ThemeField />
                   <div className="field">
                     <span className="label">Bassin par défaut</span>
                     <div style={{ flex: 1, maxWidth: 200, marginLeft: 'auto' }}>
@@ -687,3 +689,24 @@ function NotificationsSection() {
   );
 }
 
+/** Thème : automatique (foncé quand le téléphone est en mode sombre, souvent le soir), clair ou foncé. */
+function ThemeField() {
+  const pref = useThemePref();
+  return (
+    <div className="field theme-field">
+      <span className="label">Thème</span>
+      <div className="theme-choice">
+        <Segmented
+          ariaLabel="Thème de l’application"
+          value={pref}
+          onChange={setThemePref}
+          options={[
+            { id: 'auto', label: 'Auto' },
+            { id: 'light', label: 'Clair' },
+            { id: 'dark', label: 'Foncé' },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}

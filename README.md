@@ -21,7 +21,7 @@ Gratuit, sans publicité, sans compte : les données restent sur l'appareil du p
 | 👥 **Nageurs du club** | Liste des membres par année de naissance (ou par groupe A, B, C), ouverte par le lien d'invitation du club, sans connexion : chaque parent y choisit les nageurs qu'il suit, résultats de tout le club, classements du club. |
 | ⚡ **Tout automatique** | Aucune saisie ni import : résultats officiels (LENEX et feuilles PDF de live.swimrankings.net), programme des compétitions, historique des saisons passées relevé par le club, nouveaux nageurs de l'ESN ajoutés à la liste. |
 | 💾 **Export** | Export CSV des résultats pour Excel. Sur un autre téléphone, il suffit d'ouvrir l'application : tout revient automatiquement. |
-| 🌗 **Design** | Logo officiel du club décliné en « ESN Compétition », couleurs du club (vert ESN et bleu du « S »), style iOS natif, mode sombre et clair, onglets sur mobile et barre latérale sur ordinateur. |
+| 🌗 **Design** | Logo officiel du club décliné en « ESN Compétition », couleurs du club (vert ESN et bleu du « S »), style iOS natif, thème clair ou foncé (Réglages › Thème ; « Auto » suit le mode sombre du téléphone, souvent programmé le soir), onglets sur mobile et barre latérale sur ordinateur. |
 
 ## Résultats en direct des compétitions (LENEX)
 

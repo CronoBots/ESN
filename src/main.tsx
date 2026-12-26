@@ -4,6 +4,7 @@ import { App } from './App';
 import { getState, initStore } from './store/store';
 import { ensureClub } from './screens/Club';
 import { hasClubCalendar, loadClubCalendar } from './components/ClubCalendar';
+import { initTheme } from './lib/theme';
 // Polices embarquées (fonctionnent hors-ligne) : Barlow pour le texte, Barlow Condensed pour les titres et les temps
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
@@ -24,6 +25,9 @@ function hideSplash() {
     setTimeout(() => splash.remove(), 400);
   }, Math.max(0, min - performance.now()));
 }
+
+// Thème (déjà posé par index.html) : suivi du téléphone en automatique
+initTheme();
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

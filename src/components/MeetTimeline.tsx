@@ -167,9 +167,11 @@ export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimm
   // Compétition récente avec des records perso : petite fête une seule fois (puis plus jamais pour elle)
   const pbRef = useRef<HTMLSpanElement>(null);
   const end = entry.endDate ?? entry.startDate;
+  // Réglages › « Célébrer les records » coupé : pas de fête
+  const celebrateOn = useData().settings.celebrate !== false;
   useEffect(() => {
     const badge = pbRef.current;
-    if (pbs === 0 || !badge || typeof IntersectionObserver === 'undefined') return;
+    if (!celebrateOn || pbs === 0 || !badge || typeof IntersectionObserver === 'undefined') return;
     if (!isDemo() && addDays(end, 10) < todayISO()) return;
     // Démo : une fête par visite ; club : une seule pour cette compétition
     const key = `esn-fete-${entry.key}`;
@@ -201,7 +203,7 @@ export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimm
       io.disconnect();
       clearTimeout(timer);
     };
-  }, [entry.key, end, pbs]);
+  }, [entry.key, end, pbs, celebrateOn]);
   return (
     <article className="tl-card tl-highlights">
       <button className="tl-head" type="button" onClick={open} disabled={!open}>

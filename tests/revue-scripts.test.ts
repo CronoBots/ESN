@@ -217,8 +217,12 @@ describe('scripts/roster.mjs chiffrer', () => {
 });
 
 describe('logos et README', () => {
-  it('scripts-12 : npm run icons ne recrée pas les logos sombres retirés du précache', () => {
-    expect(readFileSync(join(ROOT, 'scripts/generate-icons.mjs'), 'utf8')).not.toMatch(/-dark\.png/);
+  it('scripts-12 : npm run icons recrée aussi les logos éclaircis du thème foncé (fichiers présents)', () => {
+    const script = readFileSync(join(ROOT, 'scripts/generate-icons.mjs'), 'utf8');
+    for (const name of ['esn-competition-dark.png', 'esn-mark-dark.png']) {
+      expect(script).toContain(`'${name}'`);
+      expect(existsSync(join(ROOT, 'public/brand', name)), name).toBe(true);
+    }
   });
 
   it('scripts-6 : le README ne donne aucun code à passer à « chiffrer »', () => {

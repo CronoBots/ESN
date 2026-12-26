@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
 import { haptic } from '../lib/motion';
+import { useTheme } from '../lib/theme';
 import { markPhotoFailed, photoFailed, swimmerPhotoUrls } from '../lib/photo';
 import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer } from '../router';
 import { STROKE_BY_ID } from '../lib/events';
@@ -912,9 +913,11 @@ export function BrandLogo({
   className?: string;
 }) {
   const base = variant === 'full' ? 'esn-competition' : 'esn-mark';
+  // Thème foncé : même logo, vert et bleu éclaircis pour rester lisibles sur le fond noir
+  const dark = useTheme() === 'dark';
   return (
     <span className={`brand-logo ${className}`} style={{ height }} role="img" aria-label={variant === 'full' ? 'ESN Compétition' : 'ESN Seraing'}>
-      <img src={`./brand/${base}.png`} alt="" height={height} />
+      <img src={`./brand/${base}${dark ? '-dark' : ''}.png`} alt="" height={height} />
     </span>
   );
 }

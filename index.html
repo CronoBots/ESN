@@ -8,7 +8,7 @@
     <!-- Application réservée aux familles du club : pas dans les moteurs de recherche -->
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#f4f4f5" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="ESN Compétition" />
@@ -26,13 +26,24 @@
       document.documentElement.classList.add(
         matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'pwa' : 'web',
       );
+      // Thème clair, foncé ou automatique (comme le téléphone), posé avant le premier affichage : pas
+      // d'éclair blanc à l'ouverture le soir (même logique que src/lib/theme.ts)
+      (function () {
+        var pref = null;
+        try { pref = localStorage.getItem('esn-theme'); } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0c0c0e');
+      })();
     </script>
     <style>
       html { background: #f4f4f5; }
+      html[data-theme='dark'] { background: #0c0c0e; }
       /* Écran d'ouverture : le logo du club en couleurs sur fond blanc, le temps que l'application démarre */
       #splash { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: #ffffff; transition: opacity 0.35s ease; }
       #splash img { width: min(62vw, 280px); height: auto; animation: splash-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
       #splash.hide { opacity: 0; pointer-events: none; }
+      html[data-theme='dark'] #splash { background: #0c0c0e; }
       @keyframes splash-in { from { opacity: 0; transform: scale(0.94); } }
       @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
     </style>
@@ -41,6 +52,10 @@
   </head>
   <body>
     <div id="splash" aria-hidden="true"><img src="./brand/esn-competition.png" alt="" /></div>
+    <script>
+      // Thème foncé : logo éclairci (vert et bleu lisibles sur le fond noir)
+      if (document.documentElement.dataset.theme === 'dark') document.querySelector('#splash img').src = './brand/esn-competition-dark.png';
+    </script>
     <div id="root"></div>
     <noscript>ESN Compétition a besoin de JavaScript pour fonctionner.</noscript>
     <script type="module" src="/src/main.tsx"></script>
