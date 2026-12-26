@@ -9387,3 +9387,68 @@ html.vt .page > :nth-child(-n + 6) {
       0 0;
   }
 }
+
+/* --- Barre latérale (ordinateur) : la pastille glisse d'une entrée à l'autre --- */
+.side-tabs {
+  display: contents;
+}
+
+@media (min-width: 900px) {
+  .side-tabs {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .side-tabs .side-item {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+  }
+  .side-tabs .side-item.active {
+    background: transparent;
+  }
+  .side-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    transform: translateY(calc(var(--i) * 48px));
+    transition:
+      transform 0.45s var(--ease-spring),
+      opacity 0.2s var(--ease);
+    pointer-events: none;
+  }
+  .side-pill.off {
+    opacity: 0;
+  }
+}
+
+.side-pill {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .side-pill {
+    display: block;
+  }
+}
+
+/* --- Confettis des records perso : au-dessus de tout, sans capter les touchers --- */
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* --- Chiffres du tableau d'affichage : bords adoucis pendant le défilement --- */
+.roll-col {
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}

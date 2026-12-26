@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Roll } from './Roll';
 import { useData } from '../store/store';
 import { fullName, usePbFlags } from '../store/hooks';
 import { Avatar, overlay, PbDelta, PlaceLabel, Section, Segmented } from './ui';
@@ -121,24 +122,24 @@ export function ClubMeetRecap({ meet, onJump }: { meet: Meet; onJump?: (swimmerI
         <div className="tiles four">
           <div className="tile">
             <div className="tile-label">Nageurs</div>
-            <div className="tile-value">{r.swimmers.length}</div>
+            <div className="tile-value"><Roll text={String(r.swimmers.length)} id={`${meet.id}-${shownDay}-n`} /></div>
             <div className="tile-sub">de l’ESN</div>
           </div>
           <div className="tile">
             <div className="tile-label">Courses</div>
-            <div className="tile-value">{r.swum}</div>
+            <div className="tile-value"><Roll text={String(r.swum)} id={`${meet.id}-${shownDay}-c`} /></div>
             <div className="tile-sub">{r.total > r.swum ? `sur ${r.total} au programme` : 'nagées'}</div>
           </div>
           <div className="tile">
             <div className="tile-label">Records perso</div>
-            <div className="tile-value gold">{r.pbs}</div>
+            <div className="tile-value gold"><Roll text={String(r.pbs)} id={`${meet.id}-${shownDay}-pb`} /></div>
             <div className="tile-sub">
               {r.pbs ? `${plural(r.pbSwimmers, 'nageur')} sur ${r.swimmers.length}${r.gain > 0 ? ` · −${formatTime(r.gain)}` : ''}` : 'pas encore'}
             </div>
           </div>
           <div className="tile">
             <div className="tile-label">Podiums</div>
-            <div className="tile-value">{r.podiums}</div>
+            <div className="tile-value"><Roll text={String(r.podiums)} id={`${meet.id}-${shownDay}-p`} /></div>
             <div className="tile-sub">{r.finals.length ? `${plural(r.finals.length, 'finale')} · sans relais` : 'places 1 à 3 · sans relais'}</div>
           </div>
         </div>

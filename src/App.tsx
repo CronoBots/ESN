@@ -388,6 +388,13 @@ export function App() {
         Aller au contenu
       </button>
       <nav className="sidebar" aria-label="Navigation principale">
+        <div className="side-tabs">
+        {/* Pastille de l'onglet actif : glisse d'une entrée à l'autre */}
+        <span
+          className={`side-pill${TABS.some((t) => t.id === tab) ? '' : ' off'}`}
+          style={{ '--i': Math.max(0, TABS.findIndex((t) => t.id === tab)) } as CSSProperties}
+          aria-hidden="true"
+        />
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -401,6 +408,7 @@ export function App() {
             {t.label}
           </button>
         ))}
+        </div>
         <SidebarExtras tab={tab} />
         <button
           className={`side-item side-settings${tab === 'settings' ? ' active' : ''}`}

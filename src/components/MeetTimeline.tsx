@@ -1,16 +1,18 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { Swim, Swimmer } from '../store/types';
 import { useData } from '../store/store';
 import { swimsOf, usePbFlags } from '../store/hooks';
 import { meetTimeline, pointsFor, type PbLookup, type TimelineEntry } from '../lib/stats';
 import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/events';
-import { formatRange, fromISO } from '../lib/dates';
+import { addDays, formatRange, fromISO, todayISO } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { navigate } from '../router';
 import { Avatar, PbDelta, PlaceLabel, StrokeTag } from './ui';
 import { Icon } from './Icon';
 import { ColumnChart } from './Chart';
 import { deName } from '../lib/text';
+import { isDemo } from '../lib/demo';
+import { celebrate } from '../lib/confetti';
 
 const MONTHS = ['JANV', 'FÉVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
 
@@ -162,6 +164,44 @@ export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimm
   const races = items.reduce((n, x) => n + x.entry.swims.length, 0);
   const pbs = items.reduce((n, x) => n + x.entry.pbs, 0);
   const many = items.length > 1;
+  // Compétition récente avec des records perso : petite fête une seule fois (puis plus jamais pour elle)
+  const pbRef = useRef<HTMLSpanElement>(null);
+  const end = entry.endDate ?? entry.startDate;
+  useEffect(() => {
+    const badge = pbRef.current;
+    if (pbs === 0 || !badge || typeof IntersectionObserver === 'undefined') return;
+    if (!isDemo() && addDays(end, 10) < todayISO()) return;
+    // Démo : une fête par visite ; club : une seule pour cette compétition
+    const key = `esn-fete-${entry.key}`;
+    const store = () => (isDemo() ? sessionStorage : localStorage);
+    try {
+      if (store().getItem(key) === '1') return;
+    } catch {
+      return; // stockage indisponible : pas de fête plutôt qu'une fête à chaque ouverture
+    }
+    let timer = 0;
+    // Quand le badge « records perso » est bien visible à l'écran
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e?.isIntersecting) return;
+        io.disconnect();
+        timer = window.setTimeout(() => {
+          try {
+            store().setItem(key, '1');
+          } catch {
+            /* ignore */
+          }
+          celebrate(badge);
+        }, 450);
+      },
+      { threshold: 1 },
+    );
+    io.observe(badge);
+    return () => {
+      io.disconnect();
+      clearTimeout(timer);
+    };
+  }, [entry.key, end, pbs]);
   return (
     <article className="tl-card tl-highlights">
       <button className="tl-head" type="button" onClick={open} disabled={!open}>
@@ -171,7 +211,11 @@ export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimm
           <div className="row-sub">{meta.join('\u00a0· ')}</div>
           <div className="tl-badges">
             <span className="badge">{plural(races, 'course')}</span>
-            {pbs > 0 && <span className="badge pb">{plural(pbs, 'record')} perso</span>}
+            {pbs > 0 && (
+              <span className="badge pb" ref={pbRef}>
+                {plural(pbs, 'record')} perso
+              </span>
+            )}
           </div>
         </div>
         {open && <Icon name="chevronRight" className="chev" />}

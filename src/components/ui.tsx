@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
+import { haptic } from '../lib/motion';
 import { markPhotoFailed, photoFailed, swimmerPhotoUrls } from '../lib/photo';
 import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer } from '../router';
 import { STROKE_BY_ID } from '../lib/events';
@@ -309,6 +310,76 @@ function ActionSheet({ action }: { action: NonNullable<UiState['action']> }) {
   );
 }
 
+/**
+ * Feuille fermée d'un glissé vers le bas, depuis son en-tête (la barrette grise) : elle suit le doigt, se
+ * ferme si on la tire assez loin ou d'un geste vif, sinon revient en place. Au toucher seulement.
+ */
+function useSwipeToClose(ref: { current: HTMLDivElement | null }, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const backdrop = el.previousElementSibling instanceof HTMLElement ? el.previousElementSibling : null;
+    let id: number | null = null;
+    let y0 = 0;
+    let t0 = 0;
+    let dy = 0;
+    const down = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.pointerType === 'mouse' || !t.closest('.sheet-head') || t.closest('button, a, input, select, textarea')) return;
+      id = e.pointerId;
+      y0 = e.clientY;
+      t0 = performance.now();
+      dy = 0;
+      try {
+        el.setPointerCapture(id);
+      } catch {
+        /* pointeur déjà relâché */
+      }
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      dy = Math.max(0, e.clientY - y0);
+      el.style.animation = 'none';
+      el.style.transition = 'none';
+      el.style.transform = `translateY(${dy}px)`;
+      if (backdrop) {
+        backdrop.style.transition = 'none';
+        backdrop.style.opacity = String(1 - Math.min(1, dy / Math.max(1, el.offsetHeight)) * 0.8);
+      }
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      const speed = dy / Math.max(1, performance.now() - t0);
+      if (e.type === 'pointerup' && (dy > Math.min(140, el.offsetHeight * 0.3) || (speed > 0.5 && dy > 30))) {
+        // Fermeture : l'animation de sortie part de la position du doigt
+        el.style.animation = '';
+        el.style.transition = '';
+        closeRef.current();
+        return;
+      }
+      el.style.transition = 'transform 0.32s var(--ease-spring)';
+      el.style.transform = '';
+      if (backdrop) {
+        backdrop.style.transition = 'opacity 0.3s ease';
+        backdrop.style.opacity = '';
+      }
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+  }, [ref]);
+}
+
 function SheetFrame({ entry, covered }: { entry: SheetEntry; covered: boolean }) {
   const close = () => closeSheet(entry.id);
   const ref = useRef<HTMLDivElement>(null);
@@ -325,6 +396,7 @@ function SheetFrame({ entry, covered }: { entry: SheetEntry; covered: boolean })
     } else el.removeAttribute('aria-labelledby');
   });
   useDialogFocus(ref);
+  useSwipeToClose(ref, close);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !ui.action && ui.sheets[ui.sheets.length - 1]?.id === entry.id) close();
@@ -603,7 +675,10 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
       aria-label={label}
       className={`toggle${on ? ' on' : ''}`}
       disabled={disabled}
-      onClick={() => onChange(!on)}
+      onClick={() => {
+        haptic();
+        onChange(!on);
+      }}
     />
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from './Icon';
+import { haptic } from '../lib/motion';
 import { overlay } from './ui';
 import { reloadClubCalendar } from './ClubCalendar';
 import { forgetMeetDocs, syncLive } from '../lib/liveResults';
@@ -196,7 +197,10 @@ export function PullToRefresh() {
       el.style.transition = 'none';
       el.style.transform = `translate(-50%, ${pull - 56}px) rotate(${pull * 3}deg)`;
       el.style.opacity = String(Math.min(1, pull / (THRESHOLD * 0.6)));
-      el.classList.toggle('ready', pull >= THRESHOLD);
+      const ready = pull >= THRESHOLD;
+      // Seuil franchi : un tic sous le doigt, une seule fois
+      if (ready && !el.classList.contains('ready')) haptic();
+      el.classList.toggle('ready', ready);
     };
     const hide = () => {
       el.style.transition = '';

@@ -26,9 +26,13 @@ export function canTransition(): boolean {
 }
 
 export function navTransition(kind: NavKind, update: () => void | Promise<void>) {
+  if (!canTransition()) {
+    void update();
+    return;
+  }
   const doc = document as ViewTransitionDoc;
-  if (!canTransition() || !doc.startViewTransition) {
-    update();
+  if (!doc.startViewTransition) {
+    void update();
     return;
   }
   const root = doc.documentElement;
@@ -68,4 +72,13 @@ export function pageReady(): Promise<void> {
     mo.observe(document.querySelector('.main') ?? document.body, { childList: true, subtree: true });
     const timer = setTimeout(done, 400);
   });
+}
+
+/** Petit « tic » sous le doigt (téléphones Android ; ignoré ailleurs) : seuil d'actualisation atteint, interrupteur. */
+export function haptic() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(8);
+  } catch {
+    /* vibration indisponible */
+  }
 }
