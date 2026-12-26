@@ -3251,6 +3251,25 @@ textarea.textinput {
   text-overflow: ellipsis;
 }
 
+/* Comparaison sur téléphone : date et compétition entières, place réservée (deux lignes, trois à 320 px) */
+@media (max-width: 420px) {
+  .chart-readout:not(.single) .readout-body {
+    min-height: 50px;
+  }
+  .chart-readout:not(.single) .readout-sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 350px) {
+  .chart-readout:not(.single) .readout-body {
+    min-height: 65px;
+  }
+}
+
 /* Série sans temps à la date pointée : son dernier temps connu, en retrait */
 .readout-row.before .readout-value {
   color: var(--text-2);
