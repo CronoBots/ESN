@@ -5101,6 +5101,108 @@ button.meet-nav-btn:active {
   font-weight: 700;
 }
 
+/* Équipement du club : tenue de compétition, vêtements, boutique, code de réduction */
+.club-equip-section {
+  margin-top: 14px;
+}
+
+.club-equip-head {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.club-equip-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-equip-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 16px;
+}
+
+.club-equip-items p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.club-equip-shop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  margin-top: 6px;
+}
+
+.club-equip-shop .club-news-link {
+  margin-right: 8px;
+}
+
+.club-equip-discount {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.club-equip-code {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 56px;
+  padding: 4px 10px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--accent);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.club-equip-code span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.club-equip-code b {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+}
+
+.club-equip-code svg {
+  width: 13px;
+  height: 13px;
+}
+
+.club-equip-notes {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
 /* « Bon à savoir » : infos de toute la saison, une ligne repliable chacune */
 .club-faq {
   padding: 4px 16px;

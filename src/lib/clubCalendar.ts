@@ -105,6 +105,27 @@ export interface ClubNotice {
   points?: string[];
 }
 
+/** Article de l'équipement du club (« Maillot Arena », « Sweat ESN »). */
+export interface EquipmentItem {
+  name: string;
+  detail?: string;
+  /** Mention courte en évidence (« Obligatoire », « Offert »). */
+  tag?: string;
+}
+
+/** Équipement du club : tenue de compétition, vêtements du club, boutique et réduction du sponsor. */
+export interface ClubEquipment {
+  title: string;
+  /** L'essentiel en quelques mots, sous le titre. */
+  summary?: string;
+  /** Date de l'info (courriel du club) : « Nouveau » pendant 14 jours. */
+  date?: string;
+  sections: { title: string; items: EquipmentItem[] }[];
+  shop?: { url: string; label?: string; note?: string };
+  discount?: { code: string; text: string; except?: string };
+  notes?: string[];
+}
+
 /** Stage du club (pas une compétition : ni programme ni résultats attendus). */
 export interface ClubStage {
   start: string;
@@ -134,6 +155,8 @@ export interface ClubCalendar {
   notices?: ClubNotice[];
   /** Horaires habituels des entraînements (facultatif). */
   weekly?: WeeklySchedule;
+  /** Équipement du club (facultatif). */
+  equipment?: ClubEquipment;
   /** Dernière lecture des courriels du club (AAAA-MM-JJ). */
   infosUpdated?: string;
 }
@@ -148,6 +171,7 @@ function isDate(s: unknown): s is string {
 
 const isGroups = (g: unknown): g is string[] => Array.isArray(g) && g.every((x) => typeof x === 'string');
 const isText = (t: unknown): t is string => typeof t === 'string' && !!t.trim();
+const texts = (x: unknown): string[] => (Array.isArray(x) ? x.filter(isText) : []);
 
 function parseNotice(n: unknown): ClubNotice | null {
   const r = n as Partial<ClubNotice> | null;
@@ -174,7 +198,34 @@ function parseNotice(n: unknown): ClubNotice | null {
     ...(sessions?.length ? { sessions } : {}),
     ...(url ? { url, ...(isText(r.urlLabel) ? { urlLabel: r.urlLabel } : {}) } : {}),
     ...(isText(r.summary) ? { summary: r.summary } : {}),
-    ...(Array.isArray(r.points) && r.points.filter(isText).length ? { points: r.points.filter(isText) } : {}),
+    ...(texts(r.points).length ? { points: texts(r.points) } : {}),
+  };
+}
+
+/** Équipement du club : sections d'articles nommés, lien https vers la boutique, code de réduction. */
+function parseEquipment(raw: unknown): ClubEquipment | undefined {
+  const r = raw as Partial<ClubEquipment> | null;
+  if (!r || typeof r !== 'object' || !isText(r.title)) return undefined;
+  const sections = (Array.isArray(r.sections) ? r.sections : [])
+    .map((sec) => ({
+      title: isText(sec?.title) ? sec.title : '',
+      items: (Array.isArray(sec?.items) ? sec.items : [])
+        .filter((it): it is EquipmentItem => !!it && isText(it.name))
+        .map((it) => ({ name: it.name, ...(isText(it.detail) ? { detail: it.detail } : {}), ...(isText(it.tag) ? { tag: it.tag } : {}) })),
+    }))
+    .filter((sec) => sec.title && sec.items.length);
+  const shop = r.shop && typeof r.shop.url === 'string' && /^https:\/\//.test(r.shop.url) ? r.shop : undefined;
+  const discount = r.discount && isText(r.discount.code) && isText(r.discount.text) ? r.discount : undefined;
+  const notes = texts(r.notes);
+  if (!sections.length && !shop && !discount) return undefined;
+  return {
+    title: r.title,
+    ...(isText(r.summary) ? { summary: r.summary } : {}),
+    ...(isDate(r.date) ? { date: r.date } : {}),
+    sections,
+    ...(shop ? { shop: { url: shop.url, ...(isText(shop.label) ? { label: shop.label } : {}), ...(isText(shop.note) ? { note: shop.note } : {}) } } : {}),
+    ...(discount ? { discount: { code: discount.code.trim(), text: discount.text, ...(isText(discount.except) ? { except: discount.except } : {}) } } : {}),
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -256,6 +307,7 @@ export function parseClubCalendar(raw: unknown): ClubCalendar | null {
       .sort((a, b) => (a.start < b.start ? -1 : 1)),
     notices: (Array.isArray(r.notices) ? r.notices : []).map(parseNotice).filter((n): n is ClubNotice => !!n),
     ...(parseWeekly(r.weekly) ? { weekly: parseWeekly(r.weekly) } : {}),
+    ...(parseEquipment(r.equipment) ? { equipment: parseEquipment(r.equipment) } : {}),
     ...(isDate(r.infosUpdated) ? { infosUpdated: r.infosUpdated } : {}),
   };
 }

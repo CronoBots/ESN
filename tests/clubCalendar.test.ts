@@ -377,3 +377,35 @@ describe('infos du club : résumé et points', () => {
     ]);
   });
 });
+
+describe('équipement du club', () => {
+  it('garde les articles nommés, une boutique https et un code de réduction', () => {
+    const c = parseClubCalendar({
+      events: [],
+      equipment: {
+        title: 'Équipement',
+        date: '2026-10-16',
+        sections: [
+          { title: 'En compétition', items: [{ name: 'Maillot', tag: 'Obligatoire' }, { name: '' }, null] },
+          { title: 'Vide', items: [] },
+        ],
+        shop: { url: 'https://boutique.example/club', label: 'Boutique' },
+        discount: { code: ' CLUB ', text: '−10 %', except: 'Sauf bonnets.' },
+        notes: ['Dites que vous êtes du club.', ''],
+      },
+    })!;
+    expect(c.equipment).toEqual({
+      title: 'Équipement',
+      date: '2026-10-16',
+      sections: [{ title: 'En compétition', items: [{ name: 'Maillot', tag: 'Obligatoire' }] }],
+      shop: { url: 'https://boutique.example/club', label: 'Boutique' },
+      discount: { code: 'CLUB', text: '−10 %', except: 'Sauf bonnets.' },
+      notes: ['Dites que vous êtes du club.'],
+    });
+  });
+
+  it('écarte une boutique sans https et un équipement vide', () => {
+    expect(parseClubCalendar({ events: [], equipment: { title: 'É', sections: [], shop: { url: 'http://x' } } })!.equipment).toBeUndefined();
+    expect(parseClubCalendar({ events: [], equipment: { sections: [{ title: 'A', items: [{ name: 'B' }] }] } })!.equipment).toBeUndefined();
+  });
+});

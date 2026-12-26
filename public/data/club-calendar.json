@@ -195,6 +195,48 @@
       "note": "Préparation des championnats de Belgique de mai. 15\u00a0places, priorité aux nageurs qualifiés selon les normes FRBN ; le stage est obligatoire pour nager les championnats de Belgique. Un stage à Seraing est prévu en principe à la même période, s’il réunit assez de nageurs."
     }
   ],
+  "equipment": {
+    "title": "Équipement ESN",
+    "summary": "Maillot Arena, tenue du club et boutique Nelaur",
+    "date": "2026-10-16",
+    "sections": [
+      {
+        "title": "En compétition",
+        "items": [
+          {
+            "name": "Maillot Arena",
+            "tag": "Obligatoire",
+            "detail": "Seule marque autorisée en compétition : Arena sponsorise le club, par l’intermédiaire de Nelaur."
+          },
+          {
+            "name": "Short, tee-shirt et bonnet ESN",
+            "tag": "Offerts",
+            "detail": "Remis gratuitement par le club avec la licence (secrétariat). À porter en compétition et sur le podium. En cas de perte : petit stock au club, article alors payant."
+          }
+        ]
+      },
+      {
+        "title": "Vêtements du club",
+        "items": [
+          { "name": "Sweat et pantalon ESN", "detail": "Tailles junior, par âge." }
+        ]
+      }
+    ],
+    "shop": {
+      "url": "https://www.nelaur.com/esn",
+      "label": "Boutique ESN chez Nelaur",
+      "note": "Vide pour le moment (décembre 2026)."
+    },
+    "discount": {
+      "code": "ESN",
+      "text": "−15\u00a0% sur le webshop nelaur.com",
+      "except": "Sauf vêtements du club, bonnets, gourdes et boîtes à lunettes."
+    },
+    "notes": [
+      "Au stand Nelaur d’une compétition, dites que vous êtes membre de l’ESN.",
+      "Chaque achat chez Nelaur augmente le sponsoring au profit des nageurs et du club."
+    ]
+  },
   "notices": [
     {
       "title": "Entraînements des fêtes au Blanc Gravier",
@@ -257,20 +299,6 @@
         "Au plus tard 48\u00a0heures avant le début ; chaque convocation donne l’heure limite.",
         "Passé ce délai, frais d’inscription et amende pour forfait à charge du nageur."
       ]
-    },
-    {
-      "title": "Équipement en compétition",
-      "kind": "equipement",
-      "date": "2026-09-16",
-      "text": "Maillot Arena obligatoire en compétition (sponsor du club). Short, tee-shirt et bonnet du club obligatoires en compétition et sur le podium. La convocation de chaque compétition arrive par e-mail du club.",
-      "summary": "Maillot Arena et tenue du club",
-      "points": [
-        "Maillot Arena obligatoire en compétition (sponsor du club).",
-        "Short, tee-shirt et bonnet du club, en compétition et sur le podium.",
-        "La convocation de chaque compétition arrive par e-mail du club."
-      ],
-      "url": "https://www.nelaur.com/esn",
-      "urlLabel": "Boutique du club (Nelaur)"
     },
     {
       "title": "Devenir officiel",

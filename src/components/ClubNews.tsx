@@ -13,6 +13,7 @@ import {
   weekdaysLabel,
   groupsLabel,
   type ClubCalendar,
+  type ClubEquipment,
   type ClubNotice,
   type ClubReminder,
   type ClubSession,
@@ -28,7 +29,7 @@ import { useData } from '../store/store';
 import type { Swimmer } from '../store/types';
 import { GroupsBadge, deadlineLabel, nowClock, openClubEvent, useClubCalendar } from './ClubCalendar';
 import { DateBlock } from './MeetTimeline';
-import { Row, Section } from './ui';
+import { overlay, Row, Section } from './ui';
 import { Icon, type IconName } from './Icon';
 
 /** Icône de chaque type d'info du club. */
@@ -219,7 +220,82 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
   );
 }
 
-/** Infos de toute la saison (équipement, règles, encadrement) : repliées, une ligne chacune. */
+async function copyCode(code: string) {
+  try {
+    await navigator.clipboard.writeText(code);
+    overlay.toast(`Code ${code} copié`, '📋');
+  } catch {
+    overlay.toast('Copie impossible sur cet appareil', '⚠️');
+  }
+}
+
+/** Équipement du club : tenue de compétition, vêtements du club, boutique et code de réduction du sponsor. */
+function EquipmentCard({ eq, today }: { eq: ClubEquipment; today: string }) {
+  return (
+    <article className="card club-news-card club-equip">
+      <div className="club-news-head">
+        <span className="club-news-icon kind-equipement" aria-hidden="true">
+          <Icon name="shield" />
+        </span>
+        <div className="grow">
+          <h3 className="club-news-title">{frSpaces(eq.title)}</h3>
+          {eq.summary && <div className="muted small">{frSpaces(eq.summary)}</div>}
+          {isNewInfo(eq.date, today) && (
+            <div className="tl-badges">
+              <NewBadge />
+            </div>
+          )}
+        </div>
+      </div>
+      {eq.sections.map((sec) => (
+        <section key={sec.title} className="club-equip-section">
+          <h4 className="club-equip-head">{frSpaces(sec.title)}</h4>
+          <ul className="club-equip-items">
+            {sec.items.map((it) => (
+              <li key={it.name}>
+                <div className="club-equip-name">
+                  <b>{frSpaces(it.name)}</b>
+                  {it.tag && <span className="badge first">{it.tag}</span>}
+                </div>
+                {it.detail && <p>{frSpaces(it.detail)}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {eq.shop && (
+        <div className="club-equip-shop">
+          <a className="club-news-link" href={eq.shop.url} target="_blank" rel="noopener noreferrer">
+            {eq.shop.label ?? eq.shop.url.replace(/^https:\/\//, '')} <Icon name="external" />
+          </a>
+          {eq.shop.note && <span className="muted small">{frSpaces(eq.shop.note)}</span>}
+        </div>
+      )}
+      {eq.discount && (
+        <div className="club-equip-discount">
+          <button type="button" className="club-equip-code" onClick={() => void copyCode(eq.discount!.code)} aria-label={`Copier le code ${eq.discount.code}`}>
+            <span>Code</span>
+            <b>{eq.discount.code}</b>
+            <Icon name="clipboard" />
+          </button>
+          <div className="grow">
+            <b>{frSpaces(eq.discount.text)}</b>
+            {eq.discount.except && <div className="muted small">{frSpaces(eq.discount.except)}</div>}
+          </div>
+        </div>
+      )}
+      {eq.notes && (
+        <ul className="club-news-points club-equip-notes">
+          {eq.notes.map((x) => (
+            <li key={x}>{frSpaces(x)}</li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+/** Infos de toute la saison (règles, encadrement) : repliées, une ligne chacune. */
 /** Texte d'une info : ses points courts s'il y en a, sinon le texte du club. */
 function NoticeBody({ n }: { n: ClubNotice }) {
   if (n.points?.length)
@@ -271,7 +347,7 @@ export function ClubNews() {
   const notices = currentNotices(cal, today);
   const stages = upcomingStages(cal, today);
   const weekly = shownWeekly(cal, today);
-  if (!cal || (!notices.length && !stages.length && !weekly)) return null;
+  if (!cal || (!notices.length && !stages.length && !weekly && !cal.equipment)) return null;
   const dated = notices.filter((n) => n.until);
   const lasting = notices.filter((n) => !n.until);
   return (
@@ -288,6 +364,7 @@ export function ClubNews() {
         {stages.map((st) => (
           <StageCard key={`${st.start}-${st.name}`} st={st} cal={cal} today={today} />
         ))}
+        {cal.equipment && <EquipmentCard eq={cal.equipment} today={today} />}
         {lasting.length > 0 && <KnowHow list={lasting} today={today} />}
       </div>
     </Section>

@@ -39,7 +39,8 @@ de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos
    | Horaires habituels des groupes (début de saison, de trimestre) | `weekly` (format : skill `calendrier-club`) : un créneau par jour et par heure (`day` 1 = lundi … 7 = dimanche, `time`, `groups`), `from`/`until`, `breaks` pour les congés sans entraînement ; rappel des entraînements chaque semaine. Les séances datées d'une info « horaires » remplacent les créneaux habituels de leur première à leur dernière séance |
    | Stage (lieu, dates, conditions) | `stages` (avec `date`), jamais dans `events` |
    | Règle du club (absence, officiels, certificat médical) | `notices` : `kind: "regle"`, sans dates |
-   | Équipement, boutique, encadrement de la saison | `notices` : `equipement`, `encadrement` (remplace l'ancienne) |
+   | Équipement, boutique du sponsor, réduction | `equipment` (carte « Équipement ESN » de l'onglet Club) : `sections` d'articles (`name`, `detail`, `tag` « Obligatoire » / « Offerts »), `shop` (`url` https, `label`, `note` : « Vide pour le moment (mois année) » si la boutique est vide), `discount` (`code`, `text`, `except`), `notes` ; jamais de prix |
+   | Encadrement de la saison | `notices` : `encadrement` (remplace l'ancienne) |
    | Résultats, photos, félicitations, courriels personnels, paiements | rien |
 3. **Écris** le fichier : pour chaque info, `date` = jour d'envoi par le club (« Nouveau » 14 jours, notification
    seulement si elle date de 3 jours au plus), `groups` si elle ne concerne que certains groupes (la notification ne
