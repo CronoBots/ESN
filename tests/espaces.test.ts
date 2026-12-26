@@ -180,7 +180,11 @@ describe('deux espaces : Mon espace et Club', () => {
       expect(at('En cours')).toBeGreaterThan(-1);
       expect(at('En cours')).toBeLessThan(at('Meeting m5'));
       expect(at('Meeting m5')).toBeLessThan(at('À venir'));
-      expect(at('À venir')).toBeLessThan(at('Meeting m6'));
+      // Entre les deux, le calendrier du mois cite aussi m6 : « En cours » ne l'a pas, « À venir » l'a
+      const calendar = at('Calendrier de Lina');
+      expect(page.slice(at('En cours'), calendar)).not.toContain('Meeting m6');
+      expect(calendar).toBeLessThan(at('À venir'));
+      expect(page.slice(at('À venir'))).toContain('Meeting m6');
       expect(page).toContain('Jour 1 sur 2');
       // Plus rien après : « aucune autre », la compétition en cours reste affichée
       setData({

@@ -31,6 +31,7 @@ import { useQualifying } from '../components/Qualifying';
 import { DeskColumns, useWide, byPointer } from '../components/Desk';
 import type { Championship } from '../lib/qualifying';
 import { RefreshButton } from '../components/Refresh';
+import { Agenda } from '../components/Agenda';
 
 
 type Order = 'recent' | 'chrono';
@@ -137,6 +138,11 @@ export function Meets() {
     () => upcomingClubEvents(cal, data.meets, today).filter((ev) => !mine || clubEventFor(ev, mine)),
     [cal, data.meets, today, mine],
   );
+  // Calendrier semaine / mois / saison : les mêmes compétitions que les listes, passées comprises
+  const agendaMeets = useMemo(
+    () => data.meets.filter((m) => (mine ? (entriesByMeet.get(m.id) ?? 0) > 0 : clubMeetIds.has(m.id))),
+    [data.meets, mine, entriesByMeet, clubMeetIds],
+  );
   const comingUp: ({ meet: Meet } | { ev: ClubEvent })[] = [...upcoming.map((meet) => ({ meet })), ...calEvents.map((ev) => ({ ev }))].sort((a, b) =>
     ('meet' in a ? a.meet.startDate : a.ev.start) < ('meet' in b ? b.meet.startDate : b.ev.start) ? -1 : 1,
   );
@@ -223,6 +229,7 @@ export function Meets() {
             <div className="list desk-rows">{now.map(itemRow)}</div>
           </Section>
         )}
+        <Agenda cal={cal} meets={agendaMeets} events={calEvents} swimmer={mine} />
         {later.length > 0 && (
           <Section title="À venir">
             <div className="list desk-rows">
