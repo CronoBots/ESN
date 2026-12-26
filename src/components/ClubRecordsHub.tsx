@@ -48,11 +48,11 @@ export function ClubRecordsHub() {
                 <div className="row-body">
                   <div className="row-title">{fullName(swimmer)}</div>
                   <div className="row-sub">
-                    {eventLabel(swim.distance, swim.stroke)} {courseLabel(swim.course)} · {band} · {swimDate(swim)}
+                    {eventLabel(swim.distance, swim.stroke)} {courseLabel(swim.course)}&nbsp;· {band.replace(/ /g, '\u00a0')}&nbsp;· {swimDate(swim)}
                   </div>
                   {previousCs != null && swim.timeCs != null && previousCs > swim.timeCs && (
                     <div className="row-sub">
-                      Ancien record <span className="tnum">{formatTime(previousCs)}</span> ·{' '}
+                      Ancien record <span className="tnum">{formatTime(previousCs)}</span>&nbsp;·{' '}
                       <span className="good tnum">−{formatTime(previousCs - swim.timeCs)}</span>
                     </div>
                   )}

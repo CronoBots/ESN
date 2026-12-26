@@ -1003,7 +1003,7 @@ a.row:active {
 
 /* Ligne titre + valeur longue (« Compétition … Meeting Liège Natation Invite ») : le titre garde ses mots entiers */
 .row-body:has(+ .row-value) {
-  min-width: 120px;
+  min-width: min-content;
 }
 
 .row-title {
@@ -1032,7 +1032,28 @@ a.row:active {
   max-width: 62%;
   color: var(--text-2);
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* Un temps ne se coupe jamais (« Comparer » : un chiffre par ligne sur téléphone) */
+.row-value.tnum:not(.q-limits) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Petit téléphone : marges et pastille resserrées, le texte des lignes gagne une vingtaine de pixels */
+@media (max-width: 360px) {
+  .row {
+    gap: 9px;
+    padding-inline: 13px;
+  }
+  .row .stroke-tag {
+    max-width: 36px;
+    max-height: 36px;
+  }
+  .row-end {
+    gap: 3px;
+  }
 }
 
 .row-end {
@@ -1294,6 +1315,14 @@ a.row:active {
   font-weight: 500;
   white-space: nowrap;
   transition: background 0.2s;
+}
+
+/* Petit téléphone : trois intitulés tiennent côte à côte (« Relevés 50 m » sortait du cadre) */
+@media (max-width: 360px) {
+  .segmented button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
 }
 
 .segmented button.active {
@@ -2535,6 +2564,7 @@ textarea.textinput {
 
 .sheet-head .icon-btn {
   margin-top: 8px;
+  white-space: nowrap;
 }
 
 .sheet-head .icon-btn.strong {
@@ -3197,6 +3227,19 @@ textarea.textinput {
 
 .readout-title .badge {
   flex-shrink: 0;
+}
+
+/* Téléphone : nom de la compétition sur deux lignes, place réservée pour que la page ne bouge pas */
+@media (max-width: 420px) {
+  .chart-readout.single .readout-body {
+    min-height: 51px;
+  }
+  .chart-readout.single .readout-title .t {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
 }
 
 .readout-sub {
@@ -4838,6 +4881,22 @@ button.meet-nav-btn:active {
   background: var(--accent-soft);
 }
 
+.heat-row.with-laps {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.heat-laps {
+  flex: 1 0 100%;
+  padding-left: 42px;
+}
+
+@media (max-width: 420px) {
+  .heat-laps {
+    padding-left: 0;
+  }
+}
+
 .heat-row.mine .row-title {
   font-weight: 700;
 }
@@ -4901,6 +4960,12 @@ button.meet-nav-btn:active {
   .rank-row .avatar {
     display: none;
   }
+}
+
+/* « Niveaux FFBN » et « Filles · 11 ans en 2026 » : une ligne chacun */
+.lvl-who {
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 /* Fenêtre ouverte : glisser sur le fond ou l'en-tête ne fait rien défiler (voir UiHost) */
@@ -6355,6 +6420,30 @@ button.pcard-tr:active {
   font-size: 11.5px;
 }
 
+/* Téléphone : colonnes chiffrées resserrées, l'épreuve tient sur une ligne */
+.pcard-ev small {
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .pcard-tr {
+    grid-template-columns: minmax(0, 1fr) 58px 28px 44px;
+    column-gap: 6px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+  .pcard-ev {
+    gap: 6px;
+  }
+  .pcard-th {
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+  }
+  .pcard-tr > .tnum small {
+    display: block;
+  }
+}
+
 /* Le tableau déborde de 16 px vers le bas (fin de carte) : la note qui le suit compense, sinon elle couvre la dernière ligne */
 .pcard-table + .pcard-note {
   margin-top: 16px;
@@ -6639,6 +6728,11 @@ button.pcard-tr:active {
   text-decoration: none;
 }
 
+/* Lien seul sous une liste : 40 px à toucher */
+.section-foot > .ev-source {
+  min-height: 40px;
+}
+
 .ev-source svg {
   width: 14px;
   height: 14px;
@@ -6648,7 +6742,7 @@ button.pcard-tr:active {
 .meets-calendar {
   margin-top: 10px;
   padding: 4px 4px;
-  min-height: 32px;
+  min-height: 40px;
 }
 
 /* Chargement : squelette de l'en-tête et des premières lignes */
@@ -7213,6 +7307,26 @@ button.pcard-tr:active {
   line-height: 1.1;
 }
 
+/* Petit téléphone : le nom complet passe avant la largeur de la case */
+@media (max-width: 380px) {
+  .pool-row {
+    gap: 9px;
+    padding-inline: 12px 8px;
+  }
+  .pool-lane {
+    width: 40px;
+  }
+  .pool-row + .pool-row::before {
+    left: 61px;
+  }
+  .pool-name {
+    font-size: 17px;
+  }
+  .pool-time {
+    font-size: 21px;
+  }
+}
+
 /* À l'appel : le nageur à envoyer à la chambre d'appel ; dans l'eau : la course en cours */
 .pool-call .pool-lane {
   background: var(--accent-fill);
@@ -7383,8 +7497,7 @@ button.pcard-tr:active {
   min-width: 0;
   overflow: hidden;
   flex: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .followed-meet-name > span {
   color: var(--text-2);
@@ -7468,6 +7581,11 @@ button.pcard-tr:active {
   border-left: 3px solid var(--danger);
   background: var(--danger-soft);
 }
+.followed-meet-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .followed-meet-delta {
   color: var(--brand-green);
   font-weight: 700;
@@ -7482,8 +7600,15 @@ button.pcard-tr:active {
     gap: 5px;
     padding-inline: 10px;
   }
+  /* Temps et place, puis PB et gain en dessous : l'épreuve garde sa largeur */
   .followed-meet-result {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
     font-size: 12px;
+  }
+  .followed-meet-result.has-dsq-reason {
+    max-width: 150px;
   }
 }
 
@@ -7766,4 +7891,16 @@ button.pcard-tr:active {
 .allround-rank {
   color: var(--accent);
   font-weight: 500;
+}
+
+/* Relais : choix du relais collé aux filtres */
+.relays .segmented + .pool-chips {
+  margin-top: 12px;
+}
+
+/* Petit téléphone : le nom d'un nageur suivi (cœur devant) tient à côté du PB et du temps */
+@media (max-width: 360px) {
+  .program-row .program-esn {
+    grid-column: 1 / -1;
+  }
 }

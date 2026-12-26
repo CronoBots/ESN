@@ -43,8 +43,8 @@ describe('jour non relevé : lecture de l’historique', () => {
 
   it('affichage : dates de la compétition au lieu du jour', () => {
     const unread = { date: '2018-11-17', dayRange: { from: '2018-11-17', to: '2018-11-18' } };
-    expect(swimDate(unread)).toBe('17 – 18 nov. 2018');
-    expect(swimLongDay(unread)).toBe('17 – 18 nov. 2018');
+    expect(swimDate(unread)).toBe('17 –\u2060 18 nov. 2018');
+    expect(swimLongDay(unread)).toBe('17 –\u2060 18 nov. 2018');
     expect(swimDayKey(unread)).toBe('2018-11-17/2018-11-18');
     // Jour relevé : inchangé
     expect(swimDate({ date: '2018-11-17' })).toBe('17 nov. 2018');

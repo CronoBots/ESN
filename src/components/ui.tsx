@@ -808,7 +808,8 @@ export function BrandLogo({
 /** Place d'une course, aux couleurs du podium ; `group` : catégorie d'âge du classement (« benjamine »). */
 export function PlaceLabel({ place, round, group }: { place: number; round?: Round; group?: string }) {
   const label = `${place}${place === 1 ? 're' : 'e'}\u00a0place`;
-  const cat = group ? ` · ${group}` : '';
+  // Tranche d'âge (« 11 – 12 ans ») jamais coupée en deux lignes
+  const cat = group ? `\u00a0· ${group.replace(/(\d)\s*([-–])\s*(?=\d)/g, '$1\u00a0$2\u2060\u00a0').replace(/(\d)\s+ans/g, '$1\u00a0ans')}` : '';
   if (place > 3 || (round && round !== 'TIM' && round !== 'FINAL')) return <>{label + cat}</>;
   return (
     <>

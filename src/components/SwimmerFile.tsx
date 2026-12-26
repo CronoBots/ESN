@@ -157,7 +157,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       label: 'Meilleure perf.',
       value: String(signature.points),
       unit: 'pts',
-      sub: `${eventLabel(signature.swim.distance, signature.swim.stroke)} · ${formatTime(signature.swim.timeCs!)}`,
+      sub: `${eventLabel(signature.swim.distance, signature.swim.stroke)}${NB}· ${formatTime(signature.swim.timeCs!)}`,
       open: () => navigate(`/event/${id}/${signature.swim.course}/${signature.swim.distance}/${signature.swim.stroke}`),
     });
   if (bestRank)
@@ -166,7 +166,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       label: 'Classement belge',
       value: rankLabel(bestRank.rank),
       unit: bestRank.of ? `sur${NB}${bestRank.of}` : undefined,
-      sub: `${eventLabel(bestRank.distance, bestRank.stroke)} · ${courseLabel(bestRank.course)}`,
+      sub: `${eventLabel(bestRank.distance, bestRank.stroke)}${NB}· ${courseLabel(bestRank.course)}`,
       open: () => navigate(`/event/${id}/${bestRank.course}/${bestRank.distance}/${bestRank.stroke}`),
     });
   if (medals && medals.total > 0)
@@ -271,7 +271,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
               <span>
                 {eventLabel(sw.distance, sw.stroke)}
                 <small>
-                  {courseLabel(sw.course)} · {sw.date.slice(0, 4)}
+                  {courseLabel(sw.course)}&nbsp;·&nbsp;{sw.date.slice(0, 4)}
                 </small>
               </span>
             </span>

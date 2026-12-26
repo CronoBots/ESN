@@ -56,13 +56,13 @@ export function formatMonthYear(iso: string): string {
   return `${MONTHS_LONG[d.getMonth()]}\u00a0${d.getFullYear()}`;
 }
 
-/** "13 – 15 nov. 2026" */
+/** "13 – 15 nov. 2026" (U+2060 après le tiret : sans lui, la ligne peut se couper entre le tiret et « 15 ») */
 export function formatRange(start: string, end?: string): string {
   if (!end || end === start) return formatDate(start);
   const a = fromISO(start);
   const b = fromISO(end);
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
-    return `${a.getDate()}\u00a0–\u00a0${b.getDate()}\u00a0${MONTHS_SHORT[b.getMonth()]}\u00a0${b.getFullYear()}`;
+    return `${a.getDate()}\u00a0–\u2060\u00a0${b.getDate()}\u00a0${MONTHS_SHORT[b.getMonth()]}\u00a0${b.getFullYear()}`;
   }
   if (a.getFullYear() === b.getFullYear()) {
     return `${a.getDate()}\u00a0${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()}\u00a0${MONTHS_SHORT[b.getMonth()]}\u00a0${b.getFullYear()}`;

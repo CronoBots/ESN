@@ -305,9 +305,9 @@ export function Poolside({ id }: { id: string }) {
                   {dsqReason && <span className="pool-dsq-reason">Motif : {dsqReason}</span>}
                 </>
               ) : (
-                [s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null, s.entryCs && s.timeCs != null ? `eng. ${formatTime(s.entryCs)} (${formatDelta(s.timeCs - s.entryCs)})` : null]
+                [s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null, s.entryCs && s.timeCs != null ? `eng.\u00a0${formatTime(s.entryCs)} (${formatDelta(s.timeCs - s.entryCs)})` : null]
                   .filter(Boolean)
-                  .reduce<ReactNode[]>((acc, x, i) => (i ? [...acc, ' · ', x] : [x]), [])
+                  .reduce<ReactNode[]>((acc, x, i) => (i ? [...acc, '\u00a0· ', x] : [x]), [])
               )
             ) : null}
             {fin && (
@@ -322,7 +322,7 @@ export function Poolside({ id }: { id: string }) {
             {swum ? null : it.pending ? (
               'Résultats publiés, lecture en cours…'
             ) : (
-              [s.entryCs ? `eng. ${formatTime(s.entryCs)}` : 'sans temps', best != null ? `PB ${formatTime(best)}` : null].filter(Boolean).join(' · ')
+              [s.entryCs ? `eng.\u00a0${formatTime(s.entryCs)}` : 'sans temps', best != null ? `PB\u00a0${formatTime(best)}` : null].filter(Boolean).join('\u00a0· ')
             )}
           </div>
         </div>

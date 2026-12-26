@@ -27,8 +27,8 @@ export function LevelLadder({ status, course }: { status: LevelStatus; course: C
     <Section
       title="Niveaux FFBN"
       action={
-        <span className="muted">
-          {status.gender === 'F' ? 'Filles' : 'Garçons'} · {status.age >= 19 ? '19 ans et plus' : `${status.age} ans`} en {status.year}
+        <span className="muted lvl-who">
+          {status.gender === 'F' ? 'Filles' : 'Garçons'}&nbsp;· {status.age >= 19 ? '19 ans et plus' : `${status.age} ans`} en {status.year}
         </span>
       }
     >
@@ -111,10 +111,10 @@ export function LevelGoals({ swimmer, swims }: { swimmer: Swimmer; swims: Swim[]
             <StrokeTag stroke={g.stroke} distance={g.distance} />
             <div className="row-body">
               <div className="row-title">
-                {eventLabel(g.distance, g.stroke)} · {courseLabel(g.course)}
+                {eventLabel(g.distance, g.stroke)}&nbsp;· {courseLabel(g.course)}
               </div>
               <div className="row-sub">
-                <LevelChip level={g.status.next!.level} /> {formatTime(g.status.next!.cs)} · record {formatTime(g.bestCs)}
+                <LevelChip level={g.status.next!.level} /> {formatTime(g.status.next!.cs)}&nbsp;· record&nbsp;{formatTime(g.bestCs)}
               </div>
             </div>
             <div className="row-end">

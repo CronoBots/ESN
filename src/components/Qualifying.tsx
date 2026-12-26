@@ -488,7 +488,7 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
           <Empty
             icon="trophy"
             title="Pas encore de limite à portée"
-            text={`Les championnats apparaissent ici dès ${queName(swimmer.firstName)} réalise un temps limite ou s’en approche (moins de 10 % d’écart).`}
+            text={`Les championnats apparaissent ici dès ${queName(swimmer.firstName)} réalise un temps limite ou s’en approche (moins de 10\u00a0% d’écart).`}
           />
         </div>
       </Section>

@@ -107,7 +107,7 @@ export function RankRow({
   ].filter(Boolean);
   const Tag = onOpen ? 'button' : 'div';
   return (
-    <Tag className={`row heat-row${mine ? ' mine' : ''}`} {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}>
+    <Tag className={`row heat-row${mine ? ' mine' : ''}${laps ? ' with-laps' : ''}`} {...(onOpen ? { type: 'button' as const, onClick: onOpen } : {})}>
       <span className={`lane tnum${podium ? ` medal-${podium}` : ''}`} title={podium ? (rank != null ? `${placeLabel(podium)} toutes catégories` : `Médaille d’${MEDAL[podium]}`) : undefined}>
         {lead}
       </span>
@@ -115,7 +115,6 @@ export function RankRow({
         <div className="row-title">{displayName(row.name)}</div>
         {sub && <div className="row-sub">{sub}</div>}
         {row.status === 'DSQ' && row.reason && <div className="rank-note">{row.reason}</div>}
-        {laps && <div className="rank-note tnum">{laps}</div>}
       </div>
       <span className="row-end heat-end">
         <span className={`tnum heat-time${row.status !== 'OK' ? ' out' : ''}`}>
@@ -137,6 +136,8 @@ export function RankRow({
           )
         )}
       </span>
+      {/* Passages sous la ligne, sur toute la largeur : à côté du temps, un 1500 m prenait 15 lignes sur téléphone */}
+      {laps && <div className="rank-note heat-laps tnum">{laps}</div>}
     </Tag>
   );
 }

@@ -203,8 +203,8 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   </div>
                   <div className="muted small" style={{ marginTop: 2 }}>
                     {swimDate(best!)}
-                    {best!.meetId && meetsById.get(best!.meetId) ? ` · ${meetsById.get(best!.meetId)!.name}` : ''}
-                    {bestPts != null ? ` · ${bestPts} pts` : ''}
+                    {best!.meetId && meetsById.get(best!.meetId) ? `\u00a0· ${meetsById.get(best!.meetId)!.name}` : ''}
+                    {bestPts != null ? `\u00a0· ${bestPts}\u00a0pts` : ''}
                   </div>
                 </div>
               </div>

@@ -310,9 +310,13 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
                     </span>
                     {done ? (
                       <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
-                        {pb?.isPB && <span className="badge pb">PB</span>}
                         <span>{result}</span>
-                        {pb?.isPB && pb.deltaCs != null && <span className="followed-meet-delta">−{formatTime(Math.abs(pb.deltaCs))}</span>}
+                        {pb?.isPB && (
+                          <span className="followed-meet-gain">
+                            <span className="badge pb">PB</span>
+                            {pb.deltaCs != null && <span className="followed-meet-delta">−{formatTime(Math.abs(pb.deltaCs))}</span>}
+                          </span>
+                        )}
                       </span>
                     ) : (
                       <span className="followed-meet-result upcoming">

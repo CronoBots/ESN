@@ -78,7 +78,7 @@ export function ClubEventPractical({ ev }: { ev: ClubEvent }) {
       {!!ev.practical?.length && (
         <ul className="club-practical-lines">
           {ev.practical.map((line) => (
-            <li key={line}>{line}</li>
+            <li key={line}>{frSpaces(line)}</li>
           ))}
         </ul>
       )}

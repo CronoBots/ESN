@@ -179,7 +179,7 @@ export function ClubRecords() {
                           <div className="row-title">{eventLabel(d, st.id)}</div>
                           <div className="row-sub record-holder">
                             <b className={isFollowed(swimmer) ? 'followed' : undefined}>{fullName(swimmer)}</b>
-                            {age != null ? ` · à ${age} ans` : ''}
+                            {age != null ? ` · à ${age} ans` : ''}
                           </div>
                           <div className="row-sub">{[swimmer.former ? 'Ancien membre' : '', swimDate(swim), meet?.name].filter(Boolean).join(' · ')}</div>
                           {!recordComplete(course, d, st.id) && <div className="row-sub record-partial">Meilleur temps connu : anciens membres pas encore relevés</div>}
@@ -279,7 +279,7 @@ function OfficialRow({ row, target }: { row: OfficialStanding; target?: boolean 
           <div className="row-title">{eventLabel(distance, stroke)}</div>
           <div className="row-sub record-holder">
             <b className={isFollowed(swimmer) ? 'followed' : undefined}>{fullName(swimmer)}</b>
-            {age != null ? ` · à ${age} ans` : ''}
+            {age != null ? ` · à ${age} ans` : ''}
           </div>
           <div className="row-sub">{[swimDate(swim), courseLabel(swim.course)].join(' · ')}</div>
           {official && (
@@ -300,7 +300,7 @@ function OfficialRow({ row, target }: { row: OfficialStanding; target?: boolean 
     );
   }
   if (!official) return null;
-  const where = [official.place ? placeName(official.place) : undefined, official.course ? courseLabel(official.course) : undefined].filter(Boolean).join(' · ');
+  const where = [official.place ? placeName(official.place) : undefined, official.course ? courseLabel(official.course) : undefined].filter(Boolean).join('\u00a0· ');
   const body = (
     <>
       <StrokeTag stroke={stroke} distance={distance} />

@@ -50,7 +50,7 @@ function WeekendTiles({ w }: { w: ClubWeekend }) {
       <div className="tile">
         <div className="tile-label">Records perso</div>
         <div className="tile-value">{w.pbs}</div>
-        <div className="tile-sub">{w.firsts ? `+ ${w.firsts} premier${w.firsts > 1 ? 's' : ''} temps` : 'battus'}</div>
+        <div className="tile-sub">{w.firsts ? `+ ${w.firsts} premier${w.firsts > 1 ? 's' : ''} temps` : 'battus'}</div>
       </div>
       {/* Podiums seulement quand toutes les places du week-end sont connues : sinon le total serait faux */}
       {w.swims.every((s) => s.place != null) ? (

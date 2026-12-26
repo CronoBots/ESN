@@ -168,7 +168,7 @@ export function Settings() {
                 </div>
                 <div className="section-foot">
                   Les données sont gardées sur cet appareil. Sur un autre téléphone, il suffit d’ouvrir l’application : la liste du club et
-                  les résultats reviennent automatiquement ; choisissez à nouveau vos nageurs suivis.
+                  les résultats reviennent automatiquement&nbsp;; choisissez à nouveau vos nageurs suivis.
                 </div>
               </Section>
 
@@ -232,7 +232,7 @@ export function Settings() {
           ESN Compétition {APP_VERSION}
           {BUILD_LABEL && ` · ${BUILD_LABEL}`} · gratuit, sans publicité, sans compte
           <br />
-          {data.swims.length} courses · {data.meets.length} compétitions · {formatDate(todayISO())}
+          {data.swims.length} courses · {data.meets.length} compétitions&nbsp;· {formatDate(todayISO())}
         </div>
       </div>
     </>

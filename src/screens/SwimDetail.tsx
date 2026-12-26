@@ -95,7 +95,7 @@ export function SwimDetail({ id }: { id: string }) {
                 <div className="hstack" style={{ justifyContent: 'center' }}>
                   <StrokeTag stroke={swim.stroke} distance={swim.distance} size={34} />
                   <span className="muted">
-                    {swimmer ? fullName(swimmer) : ''} · {courseLabel(swim.course)}
+                    {swimmer ? fullName(swimmer) : ''}&nbsp;· {courseLabel(swim.course)}
                   </span>
                 </div>
                 {t == null && swim.status === 'OK' ? (
