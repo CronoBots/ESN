@@ -25,7 +25,7 @@ import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { ClubReminders } from './ClubNews';
 import { SeasonRecapCard } from './SeasonRecap';
 import { NextMeetCard } from './NextMeet';
-import { useWide } from './Desk';
+import { useMedia, useWide } from './Desk';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
 import type { Swimmer } from '../store/types';
@@ -45,6 +45,7 @@ const NB = '\u00a0';
 
 export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: Swimmer; home?: boolean; afterHero?: ReactNode; children?: ReactNode }) {
   const wide = useWide();
+  const twoCols = useMedia('(min-width: 1100px)');
   const data = useData();
   const pbFlags = usePbFlags();
   const id = swimmer.id;
@@ -339,6 +340,74 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     </section>
   );
 
+  // Deux colonnes (grand écran) : quand la colonne de gauche n'a ni compétition à venir ni dernière compétition
+  // (onglet Nageur), les niveaux, la saison par saison et les liens y passent, pour équilibrer les colonnes
+  const showUpcoming = !home && (!!upcoming || !!clubMeet || (!!clubNext && !!cal) || !!lastMeet);
+  const light = twoCols && !showUpcoming;
+  const levels = !swimmer.former && <LevelGoals swimmer={swimmer} swims={mine} />;
+  const more = (
+    <>
+      {seasons.length > 1 && (
+        <Section title="Saison par saison">
+          <div className="card season-table">
+            <div className="st-head" aria-hidden="true">
+              <span>Saison</span>
+              <span>Compét.</span>
+              <span>Courses</span>
+              <span>Records</span>
+              <span>Points</span>
+            </div>
+            {seasons.map((s) => (
+              <div key={s.season} className="st-row">
+                <span>{seasonLabel(s.season).replace('Saison ', '')}</span>
+                <span className="tnum">{s.meets}</span>
+                <span className="tnum">{s.races}</span>
+                <span className="tnum">{s.pbs}</span>
+                <span className="tnum">{s.bestPoints ?? '–'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="section-foot">Records : records personnels battus dans la saison. Points : meilleur total World Aquatics d’une course.</div>
+        </Section>
+      )}
+
+      <Section>
+        <div className="list">
+          <Row
+            icon="list"
+            title="Toutes les courses"
+            sub={summary.distanceRaced ? `${(summary.distanceRaced / 1000).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}${NB}km nagés en compétition` : undefined}
+            value={count}
+            chevron
+            onClick={() => navigate(`/swimmer/${id}/history`)}
+          />
+          <Row
+            icon="chart"
+            iconBg="#30d158"
+            title="Progression"
+            sub={`Courbes par épreuve · ${unlocked}${NB}trophée${unlocked > 1 ? 's' : ''} sur ${trophies.length}`}
+            chevron
+            onClick={openFor('/progress')}
+          />
+          {swimmer.swimrankingsId && <Row title="Profil sur swimrankings.net" href={swimrankingsUrl(swimmer.swimrankingsId)} external />}
+          <div className="field">
+            <span className="label grow">{swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}</span>
+            <Toggle
+              on={swimmer.favorite || swimmer.relation === 'child'}
+              onChange={(v) => actions.follow(id, v)}
+              label={swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}
+            />
+          </div>
+        </div>
+      </Section>
+
+      <div className="section-foot profile-updated">
+        <Icon name="sparkles" /> Fiche mise à jour automatiquement
+        {lastCheck ? ` · résultats vérifiés ${sinceLabel(lastCheck)}` : ''}.
+      </div>
+    </>
+  );
+
   return (
     <>
       <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
@@ -619,74 +688,21 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
 
           <SeasonRecapCard swimmer={swimmer} mine={mine} pbFlags={pbFlags} rankings={data.rankings} />
 
+          {light && levels}
+
+          {light && more}
+
 
         </div>
 
         <div className="col">
-          {!swimmer.former && <LevelGoals swimmer={swimmer} swims={mine} />}
+          {!light && levels}
 
           {!swimmer.former && <QualifyingGoals swimmer={swimmer} swims={mine} />}
 
           {!swimmer.former && <AllroundCard swimmer={swimmer} swims={mine} />}
 
-          {seasons.length > 1 && (
-            <Section title="Saison par saison">
-              <div className="card season-table">
-                <div className="st-head" aria-hidden="true">
-                  <span>Saison</span>
-                  <span>Compét.</span>
-                  <span>Courses</span>
-                  <span>Records</span>
-                  <span>Points</span>
-                </div>
-                {seasons.map((s) => (
-                  <div key={s.season} className="st-row">
-                    <span>{seasonLabel(s.season).replace('Saison ', '')}</span>
-                    <span className="tnum">{s.meets}</span>
-                    <span className="tnum">{s.races}</span>
-                    <span className="tnum">{s.pbs}</span>
-                    <span className="tnum">{s.bestPoints ?? '–'}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="section-foot">Records : records personnels battus dans la saison. Points : meilleur total World Aquatics d’une course.</div>
-            </Section>
-          )}
-
-          <Section>
-            <div className="list">
-              <Row
-                icon="list"
-                title="Toutes les courses"
-                sub={summary.distanceRaced ? `${(summary.distanceRaced / 1000).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}${NB}km nagés en compétition` : undefined}
-                value={count}
-                chevron
-                onClick={() => navigate(`/swimmer/${id}/history`)}
-              />
-              <Row
-                icon="chart"
-                iconBg="#30d158"
-                title="Progression"
-                sub={`Courbes par épreuve · ${unlocked}${NB}trophée${unlocked > 1 ? 's' : ''} sur ${trophies.length}`}
-                chevron
-                onClick={openFor('/progress')}
-              />
-              {swimmer.swimrankingsId && <Row title="Profil sur swimrankings.net" href={swimrankingsUrl(swimmer.swimrankingsId)} external />}
-              <div className="field">
-                <span className="label grow">{swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}</span>
-                <Toggle
-                  on={swimmer.favorite || swimmer.relation === 'child'}
-                  onChange={(v) => actions.follow(id, v)}
-                  label={swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}
-                />
-              </div>
-            </div>
-          </Section>
-
-          <div className="section-foot profile-updated">
-            <Icon name="sparkles" /> Fiche mise à jour automatiquement
-            {lastCheck ? ` · résultats vérifiés ${sinceLabel(lastCheck)}` : ''}.
-          </div>
+          {!light && more}
 
           {children}
         </div>
