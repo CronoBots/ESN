@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { smooth } from '../lib/motion';
 import {
   clubReminders,
@@ -29,7 +29,7 @@ import { useData } from '../store/store';
 import type { Swimmer } from '../store/types';
 import { GroupsBadge, deadlineLabel, nowClock, openClubEvent, useClubCalendar } from './ClubCalendar';
 import { DateBlock } from './MeetTimeline';
-import { overlay, Row, Section } from './ui';
+import { overlay, Row, Section, Segmented } from './ui';
 import { Icon, type IconName } from './Icon';
 
 /** Icône de chaque type d'info du club. */
@@ -148,23 +148,28 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
   );
 }
 
-/** Horaires habituels, un bloc par groupe (A, B, C), celui des nageurs suivis en évidence, prochaine pause annoncée. */
+/**
+ * Horaires habituels, groupe par groupe (A, B, C) : celui des nageurs suivis s'ouvre d'abord, les autres d'un
+ * toucher ; prochaine pause annoncée ; rappel par notification.
+ */
 function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const pause = nextWeeklyBreak(cal, today);
   const paused = !!weeklyBreakOn(cal, today);
   const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
   const weekday = !paused && today >= w.from ? isoWeekday(today) : 0;
   const blocks = weeklyByGroup(w).map((b) => ({ ...b, names: mine.get(b.group) ?? [] }));
+  const [picked, setPicked] = useState<string | null>(null);
+  const shown = blocks.find((b) => b.group === picked) ?? blocks.find((b) => b.names.length) ?? blocks[0];
   return (
-    <article className="card club-news-card">
-      <div className="club-news-head">
-        <span className="club-news-icon kind-horaires" aria-hidden="true">
-          <Icon name="calendar" />
-        </span>
-        <div className="grow">
-          <h3 className="club-news-title">{frSpaces(w.title)}</h3>
-        </div>
-      </div>
+    <article className="card club-news-card club-weekly">
+      {blocks.length > 1 && (
+        <Segmented
+          value={shown?.group ?? ''}
+          onChange={setPicked}
+          ariaLabel="Groupe d’entraînement"
+          options={blocks.map((b) => ({ id: b.group, label: `Groupe ${b.group}` }))}
+        />
+      )}
       {intro && <p className="club-news-text">{frSpaces(intro)}</p>}
       {pause && (
         <p className="club-news-text club-weekly-pause">
@@ -172,16 +177,15 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
           {pause.note ? ` (${frSpaces(pause.note)})` : ''}
         </p>
       )}
-      {blocks.map((b) => (
-        <section key={b.group} className={`club-weekly-group${b.names.length ? ' mine' : ''}`} aria-label={groupsLabel([b.group], cal.groupNames)}>
+      {shown && (
+        <section key={shown.group} className={`club-weekly-group${shown.names.length ? ' mine' : ''}`} aria-label={groupsLabel([shown.group], cal.groupNames)}>
           <div className="club-weekly-group-head">
             <Icon name="users" />
-            <b>Groupe {b.group}</b>
-            {cal.groupNames[b.group] && <span className="club-weekly-coach">{cal.groupNames[b.group]}</span>}
-            {b.names.length > 0 && <span className="badge first">{b.names.join(', ')}</span>}
+            <b>{cal.groupNames[shown.group] ? `Entraîneur : ${cal.groupNames[shown.group]}` : `Groupe ${shown.group}`}</b>
+            {shown.names.length > 0 && <span className="badge first">{shown.names.join(', ')}</span>}
           </div>
           <ul className="club-weekly-lines">
-            {b.lines.map((l) => (
+            {shown.lines.map((l) => (
               <li key={`${l.time ?? ''}-${l.place ?? ''}-${l.label ?? ''}`} className={l.days.includes(weekday) ? 'today' : undefined}>
                 <span className="club-weekly-days">{weekdaysLabel(l.days)}</span>
                 <span className="club-weekly-time tnum">
@@ -192,7 +196,7 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
             ))}
           </ul>
         </section>
-      ))}
+      )}
       <TrainingReminderLink />
     </article>
   );
@@ -247,6 +251,11 @@ function EquipmentCard({ eq, today }: { eq: ClubEquipment; today: string }) {
           )}
         </div>
       </div>
+      <details className="club-equip-more">
+        <summary>
+          Tenue, vêtements et boutique
+          <Icon name="chevronDown" className="club-faq-chev" />
+        </summary>
       {eq.sections.map((sec) => (
         <section key={sec.title} className="club-equip-section">
           <h4 className="club-equip-head">{frSpaces(sec.title)}</h4>
@@ -271,6 +280,7 @@ function EquipmentCard({ eq, today }: { eq: ClubEquipment; today: string }) {
           {eq.shop.note && <span className="muted small">{frSpaces(eq.shop.note)}</span>}
         </div>
       )}
+      </details>
       {eq.discount && (
         <div className="club-equip-discount">
           <button type="button" className="club-equip-code" onClick={() => void copyCode(eq.discount!.code)} aria-label={`Copier le code ${eq.discount.code}`}>
@@ -312,7 +322,6 @@ function NoticeBody({ n }: { n: ClubNotice }) {
 function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
   return (
     <div className="card club-faq">
-      <div className="club-faq-title">Bon à savoir</div>
       {list.map((n) => (
         <details key={n.title} className="club-faq-item">
           <summary>
@@ -337,36 +346,63 @@ function KnowHow({ list, today }: { list: ClubNotice[]; today: string }) {
 }
 
 /**
- * Onglet Club : infos pratiques transmises par le club aux parents (courriels) : horaires exceptionnels
- * (vacances, piscine fermée), annonces, stages, puis ce qu'il est bon de savoir toute la saison.
+ * Onglet Club, d'abord ce qui est daté : horaires exceptionnels (vacances, piscine fermée), annonces, stages.
  */
-export function ClubNews() {
+export function ClubInfos() {
   const cal = useClubCalendar();
   const mine = useMineByGroup();
   const today = todayISO();
-  const notices = currentNotices(cal, today);
+  const dated = currentNotices(cal, today).filter((n) => n.until);
   const stages = upcomingStages(cal, today);
-  const weekly = shownWeekly(cal, today);
-  if (!cal || (!notices.length && !stages.length && !weekly && !cal.equipment)) return null;
-  const dated = notices.filter((n) => n.until);
-  const lasting = notices.filter((n) => !n.until);
+  if (!cal || (!dated.length && !stages.length)) return null;
   return (
-    <Section
-      title="Infos du club"
-      id="club-news"
-      footer={cal.infosUpdated ? `Transmises par le club aux parents ; mises à jour le ${formatDate(cal.infosUpdated)}.` : undefined}
-    >
+    <Section title="Infos du club" id="club-news" footer={cal.infosUpdated ? `Transmises par le club aux parents ; mises à jour le ${formatDate(cal.infosUpdated)}.` : undefined}>
       <div className="club-news">
         {dated.map((n) => (
           <NoticeCard key={n.title} n={n} cal={cal} mine={mine} today={today} />
         ))}
-        {weekly && <WeeklyCard w={weekly} cal={cal} mine={mine} today={today} />}
         {stages.map((st) => (
           <StageCard key={`${st.start}-${st.name}`} st={st} cal={cal} today={today} />
         ))}
-        {cal.equipment && <EquipmentCard eq={cal.equipment} today={today} />}
-        {lasting.length > 0 && <KnowHow list={lasting} today={today} />}
       </div>
+    </Section>
+  );
+}
+
+/** Horaires habituels des groupes (Agenda › « Horaires habituels des groupes » y mène). */
+export function ClubSchedule() {
+  const cal = useClubCalendar();
+  const mine = useMineByGroup();
+  const today = todayISO();
+  const weekly = shownWeekly(cal, today);
+  if (!cal || !weekly) return null;
+  return (
+    <Section title="Horaires des groupes" id="horaires">
+      <WeeklyCard w={weekly} cal={cal} mine={mine} today={today} />
+    </Section>
+  );
+}
+
+/** Ce qu'il est bon de savoir toute la saison (règles, encadrement) : une ligne chacune, dépliée d'un toucher. */
+export function ClubKnowHow() {
+  const cal = useClubCalendar();
+  const today = todayISO();
+  const lasting = currentNotices(cal, today).filter((n) => !n.until);
+  if (!lasting.length) return null;
+  return (
+    <Section title="Bon à savoir">
+      <KnowHow list={lasting} today={today} />
+    </Section>
+  );
+}
+
+/** Tenue de compétition, vêtements du club, boutique et code de réduction du sponsor. */
+export function ClubEquipment() {
+  const cal = useClubCalendar();
+  if (!cal?.equipment) return null;
+  return (
+    <Section title="Équipement">
+      <EquipmentCard eq={cal.equipment} today={todayISO()} />
     </Section>
   );
 }
@@ -388,7 +424,7 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
           title={`Entraînement ${relativeDay(r.session.date, today) === 'demain' ? 'demain' : relativeDay(r.session.date, today) === "aujourd'hui" ? 'aujourd’hui' : formatLongDay(r.session.date)}${r.session.time ? ` · ${r.session.time.replace(/ – /g, '\u00a0–\u00a0')}` : ''}`}
           sub={`${r.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
           chevron
-          onClick={openClubNews}
+          onClick={() => navigate('/agenda')}
         />
       );
     case 'absence':
@@ -429,20 +465,40 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
   }
 }
 
+/** Un rappel ne s'affiche qu'une fois, même s'il concerne plusieurs nageurs suivis (frères et sœurs du même groupe). */
+function reminderKey(r: ClubReminder): string {
+  switch (r.kind) {
+    case 'session':
+      return `s-${r.session.date}-${r.session.time ?? ''}-${r.title}`;
+    case 'absence':
+    case 'practical':
+      return `${r.kind}-${r.event.start}-${r.event.name}`;
+    case 'new':
+      return `n-${r.notice?.title ?? r.stage?.name}`;
+  }
+}
+
 /**
- * Mon espace : ce que le club rappelle pour ce nageur (séance exceptionnelle de son groupe, absence à
- * signaler, infos pratiques de sa prochaine compétition, nouveautés). Rien quand il n'y a rien à rappeler.
+ * Accueil (et fiche d'un nageur) : ce que le club rappelle pour les nageurs suivis (séance exceptionnelle de leur
+ * groupe, absence à signaler, infos pratiques de la prochaine compétition, nouveautés), chaque rappel une seule
+ * fois. Rien quand il n'y a rien à rappeler.
  */
-export function ClubReminders({ swimmer }: { swimmer: Swimmer }) {
+export function ClubReminders({ swimmers }: { swimmers: Swimmer[] }) {
   const cal = useClubCalendar();
   const now = nowClock();
-  const list = clubReminders(cal, swimmer, now);
+  const seen = new Set<string>();
+  const list = swimmers.flatMap((sw) => clubReminders(cal, sw, now)).filter((r) => {
+    const k = reminderKey(r);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   if (!cal || !list.length) return null;
   return (
     <Section title="À ne pas manquer" id="club-reminders">
       <div className="list">
-        {list.map((r, i) => (
-          <ReminderRow key={i} r={r} cal={cal} today={now.date} />
+        {list.slice(0, 5).map((r) => (
+          <ReminderRow key={reminderKey(r)} r={r} cal={cal} today={now.date} />
         ))}
       </div>
     </Section>

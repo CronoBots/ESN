@@ -209,7 +209,7 @@ export function Poolside({ id }: { id: string }) {
   if (!meet) {
     return (
       <>
-        <NavBar title="Bord de bassin" back="/meets" large={false} />
+        <NavBar title="Bord de bassin" back="/resultats" large={false} />
         <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
         </div>

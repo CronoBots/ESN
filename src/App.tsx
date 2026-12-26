@@ -8,7 +8,8 @@ import { isSyncing, mirroredChanged, shouldAutoSyncLive, syncLive, type LiveSync
 import { Icon, type IconName } from './components/Icon';
 import { SidebarExtras } from './components/SidebarExtras';
 import { PullToRefresh, resumeRefresh } from './components/Refresh';
-import { Home } from './screens/Home';
+import { Today } from './screens/Today';
+import { SwimmerTab } from './screens/Home';
 import { SwimmerHistory, SwimmerProfile } from './screens/Swimmer';
 import { APP_VERSION } from './version';
 import { Onboarding } from './screens/Onboarding';
@@ -24,12 +25,14 @@ import type { Course, Stroke } from './store/types';
 
 // Écrans chargés à leur première ouverture (code plus léger au démarrage ; ils restent disponibles hors ligne,
 // le service worker garde tous les fichiers de l'application)
-const Meets = lazy(() => import('./screens/Meets').then((m) => ({ default: m.Meets })));
+const AgendaScreen = lazy(() => import('./screens/Meets').then((m) => ({ default: m.AgendaScreen })));
+const ResultsScreen = lazy(() => import('./screens/Meets').then((m) => ({ default: m.ResultsScreen })));
 const MeetDetail = lazy(() => import('./screens/Meets').then((m) => ({ default: m.MeetDetail })));
 const Poolside = lazy(() => import('./screens/Poolside').then((m) => ({ default: m.Poolside })));
 const Relays = lazy(() => import('./screens/Relays').then((m) => ({ default: m.Relays })));
 const Records = lazy(() => import('./screens/Records').then((m) => ({ default: m.Records })));
 const Rankings = lazy(() => import('./screens/Records').then((m) => ({ default: m.Rankings })));
+const ClubDirectoryScreen = lazy(() => import('./screens/Club').then((m) => ({ default: m.ClubDirectoryScreen })));
 const ClubRecords = lazy(() => import('./screens/ClubRecords').then((m) => ({ default: m.ClubRecords })));
 const ClubWeekendScreen = lazy(() => import('./screens/ClubWeekend').then((m) => ({ default: m.ClubWeekendScreen })));
 const EventDetail = lazy(() => import('./screens/EventDetail').then((m) => ({ default: m.EventDetail })));
@@ -41,37 +44,56 @@ const LevelsScreen = lazy(() => import('./screens/Levels').then((m) => ({ defaul
 const ChampionshipsScreen = lazy(() => import('./screens/Championships').then((m) => ({ default: m.ChampionshipsScreen })));
 
 type Tab = { id: string; path: string; label: string; icon: IconName };
-/** Deux espaces : le mien (mes nageurs ; la progression est dans leur fiche) et celui du club. */
+/**
+ * Cinq onglets, dans l'ordre où un parent cherche : ce qui se passe maintenant (Accueil), ce qui arrive (Agenda),
+ * ce qui s'est passé (Résultats), où en est son nageur (Nageur), le fonctionnement du club (Club). Les réglages
+ * s'ouvrent par l'engrenage en haut de chaque onglet (et dans la barre latérale sur ordinateur).
+ */
 const TABS: Tab[] = [
-  { id: 'home', path: '/', label: 'Mon espace', icon: 'person' },
+  { id: 'home', path: '/', label: 'Accueil', icon: 'home' },
+  { id: 'agenda', path: '/agenda', label: 'Agenda', icon: 'calendar' },
+  { id: 'results', path: '/resultats', label: 'Résultats', icon: 'trophy' },
+  { id: 'swimmer', path: '/nageur', label: 'Nageur', icon: 'person' },
   { id: 'club', path: '/esn', label: 'Club', icon: 'users' },
-  { id: 'meets', path: '/meets', label: 'Compétitions', icon: 'calendar' },
-  { id: 'records', path: '/records', label: 'Performances', icon: 'trophy' },
-  { id: 'settings', path: '/settings', label: 'Réglages', icon: 'gear' },
 ];
 
-/** Onglet de la dernière page rattachée à un onglet : une fiche (course, nageur, club)
- * ouverte depuis Compétitions garde Compétitions en surbrillance. */
+/** Onglet de la dernière page rattachée à un onglet : une fiche (compétition, course, nageur) ouverte depuis
+ * l'Agenda garde l'Agenda en surbrillance. */
 let lastTab = 'home';
 
 function activeTab(path: string[]): string {
   const p = path[0] ?? '';
-  // Pages du club ouvertes depuis l'espace du club : l'onglet Club reste en surbrillance
-  if (p === 'esn') return (lastTab = 'club');
-  if (p === 'progress') return (lastTab = 'home');
-  if (p === 'club' || p === 'club-weekend' || p === 'club-records' || p === 'rankings') return lastTab === 'records' ? 'records' : (lastTab = 'club');
-  if (p === 'swim' || p === 'swimmer' || p === 'club' || p === 'event' || p === 'club-weekend' || p === 'levels' || p === 'championships') return lastTab;
-  if (p === 'meets' || p === 'meet' || p === 'live') lastTab = 'meets';
-  else if (p === 'records' || p === 'rankings' || p === 'club-records') lastTab = 'records';
-  else if (p === 'progress') lastTab = 'progress';
-  else if (p === 'settings' || p === 'about') lastTab = 'settings';
-  else lastTab = 'home';
-  return lastTab;
+  switch (p) {
+    case '':
+      return (lastTab = 'home');
+    case 'agenda':
+      return (lastTab = 'agenda');
+    case 'resultats':
+    case 'club-weekend':
+      return (lastTab = 'results');
+    case 'nageur':
+    case 'records':
+    case 'progress':
+      return (lastTab = 'swimmer');
+    case 'esn':
+    case 'club':
+      return (lastTab = 'club');
+    case 'settings':
+    case 'about':
+      return (lastTab = 'settings');
+    case 'club-records':
+    case 'rankings':
+      // Records et classements du club : depuis Résultats, ou depuis la fiche d'un nageur
+      return lastTab === 'swimmer' ? 'swimmer' : (lastTab = 'results');
+    default:
+      // Compétition, course, fiche d'un nageur, niveaux, championnats : l'onglet d'où on vient
+      return lastTab === 'settings' ? 'home' : lastTab;
+  }
 }
 
 /**
  * « / » : champ de recherche de la page (ou de la fenêtre ouverte) ; sans recherche sur la page, celle des
- * nageurs du club (onglet Club), dès qu'elle est affichée.
+ * nageurs du club (Club › Nageurs de l'ESN), dès qu'elle est affichée.
  */
 function focusSearch(inSheet: boolean) {
   const find = () =>
@@ -83,7 +105,7 @@ function focusSearch(inSheet: boolean) {
     here?.focus();
     return;
   }
-  navigate('/esn');
+  navigate('/club');
   let tries = 0;
   const wait = () => {
     const el = find();
@@ -95,13 +117,21 @@ function focusSearch(inSheet: boolean) {
   requestAnimationFrame(wait);
 }
 
-function Screen({ path }: { path: string[] }) {
+function Screen({ path, query }: { path: string[]; query: URLSearchParams }) {
   const [a, b, c, d, e] = path;
   switch (a) {
     case undefined:
-      return <Home />;
+      return <Today />;
+    case 'agenda':
+      return <AgendaScreen />;
+    case 'resultats':
+      return <ResultsScreen />;
+    case 'nageur':
+      return <SwimmerTab />;
     case 'meets':
-      return <Meets />;
+      // Ancien onglet Compétitions (liens des notifications, anciennes infos du club) : résultats d'un nageur
+      // (« ?vue=mine ») ou calendrier
+      return <Redirect to={query.get('vue') === 'mine' ? '/resultats?vue=mine' : '/agenda'} />;
     case 'meet':
       if (c === 'bassin') return <Poolside id={b} key={`bassin-${b}`} />;
       if (c === 'relais') return <Relays id={b} key={`relais-${b}`} />;
@@ -109,7 +139,8 @@ function Screen({ path }: { path: string[] }) {
     case 'live':
       return <LiveRedirect liveId={b} poolside={c === 'bassin'} />;
     case 'records':
-      return <Records />;
+      // Meilleurs temps d'un nageur (Nageur › Tout voir) ; l'ancien « Tout le club » est dans Résultats
+      return query.get('vue') === 'club' ? <Redirect to="/resultats?vue=club" /> : <Records />;
     case 'rankings':
       return <Rankings />;
     case 'club-records':
@@ -133,13 +164,21 @@ function Screen({ path }: { path: string[] }) {
     case 'about':
       return <About />;
     case 'club':
-      // Ancienne page « Le club » : la liste des nageurs est dans l'onglet Club
-      return <ClubHome />;
+      // Nageurs de l'ESN : liste complète, recherche et filtres (Club › Nageurs de l'ESN)
+      return <ClubDirectoryScreen />;
     case 'esn':
       return <ClubHome />;
     default:
-      return <Home />;
+      return <Today />;
   }
+}
+
+/** Ancienne adresse : remplacée par la nouvelle dans l'historique (le bouton Retour n'y revient pas). */
+function Redirect({ to }: { to: string }) {
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to]);
+  return null;
 }
 
 /**
@@ -151,7 +190,7 @@ function LiveRedirect({ liveId, poolside }: { liveId?: string; poolside?: boolea
   useEffect(() => {
     const meet = liveId ? meets.find((m) => m.liveId === liveId) : undefined;
     // Rappel « À l'appel » groupé : directement le bord de bassin de la compétition
-    navigate(meet ? `/meet/${meet.id}${poolside ? '/bassin' : ''}` : '/meets?vue=mine', { replace: true });
+    navigate(meet ? `/meet/${meet.id}${poolside ? '/bassin' : ''}` : '/resultats?vue=mine', { replace: true });
   }, [liveId, meets, poolside]);
   return null;
 }
@@ -347,6 +386,14 @@ export function App() {
           </button>
         ))}
         <SidebarExtras tab={tab} />
+        <button
+          className={`side-item side-settings${tab === 'settings' ? ' active' : ''}`}
+          onClick={() => navigate('/settings')}
+          aria-current={tab === 'settings' ? 'page' : undefined}
+        >
+          <Icon name="gear" />
+          Réglages
+        </button>
         <div className="sidebar-foot">
           ESN Compétition {APP_VERSION}
           <br />
@@ -356,7 +403,7 @@ export function App() {
       <main className="main" id="contenu" key={route.path.join('/') || 'home'}>
         {demo && <DemoBanner />}
         <Suspense fallback={<div className="page" aria-busy="true" />}>
-          <Screen path={route.path} />
+          <Screen path={route.path} query={route.query} />
         </Suspense>
       </main>
       <div className="tabbar-fade" aria-hidden="true" />

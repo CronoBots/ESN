@@ -193,7 +193,7 @@ export function LevelsScreen() {
       <NavBar
         title="Niveaux FFBN"
         subtitle={age ? `${swimmer.firstName} · ${swimmer.gender === 'F' ? 'filles' : 'garçons'}, ${age >= 19 ? '19 ans et plus' : `${age} ans`} en ${year}` : swimmer.firstName}
-        back="/"
+        back="/nageur"
         wide={wide}
       />
       <div className={`page${wide ? ' wide' : ''}`}>

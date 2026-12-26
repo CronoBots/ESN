@@ -69,7 +69,7 @@ export function ClubRecords() {
   if (!hasClubMembers(data.swimmers)) {
     return (
       <>
-        <NavBar title="Records du club" back="/records" />
+        <NavBar title="Records du club" back="/resultats" />
         <div className="page">
           <div className="card">
             <Empty level={2}
@@ -94,7 +94,7 @@ export function ClubRecords() {
       <NavBar
         title="Records du club"
         subtitle={shown === 'list' ? `Liste officielle du club au ${asOf}, et records battus depuis` : 'Meilleurs temps relevés des nageurs de l’ESN, actuels et anciens'}
-        back="/records"
+        back="/resultats"
         wide={wide}
       />
       <div className={`page${wide ? ' wide' : ''}`}>

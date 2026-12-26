@@ -51,7 +51,7 @@ export function Relays({ id }: { id: string }) {
   if (!meet) {
     return (
       <>
-        <NavBar title="Relais" back="/meets" large={false} />
+        <NavBar title="Relais" back="/resultats" large={false} />
         <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
         </div>

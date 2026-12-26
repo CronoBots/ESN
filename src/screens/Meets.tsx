@@ -30,8 +30,13 @@ import { disqualificationReason } from '../lib/swimNotes';
 import { useQualifying } from '../components/Qualifying';
 import { DeskColumns, useWide, byPointer } from '../components/Desk';
 import type { Championship } from '../lib/qualifying';
+import { HeadActions } from '../components/HeadActions';
 import { RefreshButton } from '../components/Refresh';
 import { Agenda } from '../components/Agenda';
+import { ClubRecordsHub } from '../components/ClubRecordsHub';
+import { ClubWeekendCard } from './ClubWeekend';
+import { InfoNote } from '../components/InfoNote';
+import { smooth } from '../lib/motion';
 
 
 type Order = 'recent' | 'chrono';
@@ -85,24 +90,13 @@ function CompetitionSyncStatus() {
   );
 }
 
-export function Meets() {
-  const wide = useWide();
+/**
+ * Listes communes à l'Agenda et aux Résultats : compétitions du club ou du nageur choisi, en cours et à venir
+ * (programme publié ou seulement annoncée par le calendrier du club).
+ */
+function useMeetLists(clubView: boolean) {
   const data = useData();
-  const pbFlags = usePbFlags();
   const swimmer = useSelectedSwimmer();
-  // Deux espaces : toutes les compétitions du club (bilan de l'ESN), ou celles de mes nageurs
-  const [view, setView] = useScope(MEETS_VIEW, 'club');
-  const clubView = view === 'club';
-  const timeline = useTimeline(swimmer);
-  const [order, setOrderState] = useState<Order>(readOrder);
-  const setOrder = (o: Order) => {
-    setOrderState(o);
-    try {
-      localStorage.setItem(ORDER_KEY, o);
-    } catch {
-      /* stockage indisponible : préférence non mémorisée */
-    }
-  };
   const today = todayISO();
 
   const entriesByMeet = useMemo(() => {
@@ -138,11 +132,6 @@ export function Meets() {
     () => upcomingClubEvents(cal, data.meets, today).filter((ev) => !mine || clubEventFor(ev, mine)),
     [cal, data.meets, today, mine],
   );
-  // Calendrier semaine / mois / saison : les mêmes compétitions que les listes, passées comprises
-  const agendaMeets = useMemo(
-    () => data.meets.filter((m) => (mine ? (entriesByMeet.get(m.id) ?? 0) > 0 : clubMeetIds.has(m.id))),
-    [data.meets, mine, entriesByMeet, clubMeetIds],
-  );
   const comingUp: ({ meet: Meet } | { ev: ClubEvent })[] = [...upcoming.map((meet) => ({ meet })), ...calEvents.map((ev) => ({ ev }))].sort((a, b) =>
     ('meet' in a ? a.meet.startDate : a.ev.start) < ('meet' in b ? b.meet.startDate : b.ev.start) ? -1 : 1,
   );
@@ -150,7 +139,6 @@ export function Meets() {
   const startOf = (x: (typeof comingUp)[number]) => ('meet' in x ? x.meet.startDate : x.ev.start);
   const now = comingUp.filter((x) => startOf(x) <= today);
   const later = comingUp.filter((x) => startOf(x) > today);
-  const itemRow = (x: (typeof comingUp)[number]) => ('ev' in x ? <ClubEventRow key={`cal-${x.ev.start}-${x.ev.city}`} ev={x.ev} cal={cal!} /> : meetRow(x));
 
   const meetRow = ({ meet: m }: { meet: Meet }) => {
     const ongoing = m.startDate <= today;
@@ -164,14 +152,13 @@ export function Meets() {
           <div className="row-sub">{[formatRange(m.startDate, m.endDate), m.city, courseLabel(m.course)].filter(Boolean).join('\u00a0· ')}</div>
           <div className="tl-badges">
             <span className="badge first">{ongoing ? ongoingBadge(m.startDate, m.endDate, today) : capitalize(relativeDay(m.startDate))}</span>
-            {clubView
+            {!mine
               ? (engagedByMeet.get(m.id) ?? 0) > 0 && (
                   <span className="badge">
                     {engagedByMeet.get(m.id)} nageur{(engagedByMeet.get(m.id) ?? 0) > 1 ? 's' : ''} de l’ESN
                   </span>
                 )
-              : n > 0 &&
-                swimmer && (
+              : n > 0 && (
                   <span className="badge">
                     {n} épreuve{n > 1 ? 's' : ''} au programme
                   </span>
@@ -183,7 +170,141 @@ export function Meets() {
       </button>
     );
   };
+  const itemRow = (x: (typeof comingUp)[number]) => ('ev' in x ? <ClubEventRow key={`cal-${x.ev.start}-${x.ev.city}`} ev={x.ev} cal={cal!} /> : meetRow(x));
 
+  return { data, swimmer, today, mine, cal, calEvents, upcoming, now, later, itemRow, entriesByMeet, clubMeetIds };
+}
+
+/** Vue de l'Agenda : nouvelle préférence, « Mes nageurs » par défaut (le calendrier de son groupe). */
+const AGENDA_VIEW = 'esn-agenda-scope';
+
+/**
+ * Onglet Agenda : tout ce qui est daté, au même endroit. Compétition en cours, calendrier (semaine, mois, saison)
+ * avec les entraînements du groupe, les compétitions et les stages, puis les compétitions à venir.
+ */
+export function AgendaScreen() {
+  const wide = useWide();
+  const selected = useSelectedSwimmer();
+  const [view, setView] = useScope(AGENDA_VIEW, 'mine');
+  const clubView = view === 'club' || !selected;
+  const { data, swimmer, mine, cal, calEvents, now, later, itemRow, entriesByMeet, clubMeetIds } = useMeetLists(clubView);
+  // Les 5 prochaines ; la suite de la saison d'un toucher
+  const [allLater, setAllLater] = useState(false);
+  // Calendrier semaine / mois / saison : les mêmes compétitions que les listes, passées comprises
+  const agendaMeets = useMemo(
+    () => data.meets.filter((m) => (mine ? (entriesByMeet.get(m.id) ?? 0) > 0 : clubMeetIds.has(m.id))),
+    [data.meets, mine, entriesByMeet, clubMeetIds],
+  );
+  return (
+    <>
+      <NavBar title="Agenda" subtitle="Entraînements, compétitions et stages" crest wide={wide} action={<HeadActions />} />
+      <div className={`page${wide ? ' wide' : ''}`}>
+        {selected && <ScopeSwitch value={clubView ? 'club' : 'mine'} onChange={setView} ariaLabel="Agenda affiché" />}
+        {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
+
+        {now.length > 0 && (
+          <Section title="En cours">
+            <div className="list desk-rows">{now.map(itemRow)}</div>
+          </Section>
+        )}
+        <Agenda cal={cal} meets={agendaMeets} events={calEvents} swimmer={mine} />
+        <Section title="Compétitions à venir">
+          {later.length > 0 ? (
+            <>
+              <div className="list desk-rows">{(allLater ? later : later.slice(0, 5)).map(itemRow)}</div>
+              {later.length > 5 && (
+                <button className="section-more" onClick={() => setAllLater(!allLater)} aria-expanded={allLater}>
+                  {allLater ? 'Réduire la liste' : `Voir les ${later.length} compétitions à venir`}
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="section-foot" style={{ marginTop: 0 }}>
+              {mine
+                ? `Aucune ${now.length ? 'autre ' : ''}compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
+                : `Aucune ${now.length ? 'autre ' : ''}compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.`}
+            </div>
+          )}
+          {cal && later.some((x) => 'ev' in x) && (
+            <InfoNote label="D’où viennent ces dates ?">
+              Annoncées par le calendrier du club (version du {formatDate(cal.version)}, jusqu’au {formatDate(cal.until)}). Le programme de chaque
+              nageur s’affiche dès que le club publie ses inscriptions, puis se précise (heure, série, couloir) avec les listes de départ de
+              l’organisateur.
+            </InfoNote>
+          )}
+        </Section>
+        <Section>
+          <div className="list">
+            <Row icon="pool" iconBg="var(--brand-green)" title="Horaires habituels des groupes" sub="Jours, heures et entraîneurs : onglet Club" chevron onClick={() => openClubSection('horaires')} />
+          </div>
+          <BelgianCalendarLink />
+        </Section>
+      </div>
+    </>
+  );
+}
+
+/** Ouvre l'onglet Club sur une de ses sections (horaires des groupes, infos du club). */
+export function openClubSection(id: string) {
+  navigate('/esn');
+  // L'onglet s'affiche puis la section est amenée à l'écran
+  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: smooth(), block: 'start' }), 350);
+}
+
+/**
+ * Onglet Résultats : ce qui s'est passé. Compétition en cours, compétitions passées (bilan du club par saison, ou
+ * parcours du nageur choisi), puis les records et classements du club.
+ */
+export function ResultsScreen() {
+  const wide = useWide();
+  const selected = useSelectedSwimmer();
+  // Deux espaces : toutes les compétitions du club (bilan de l'ESN), ou celles de mes nageurs
+  const [view, setView] = useScope(MEETS_VIEW, 'club');
+  const clubView = view === 'club' || !selected;
+  const { swimmer, now, itemRow, clubMeetIds } = useMeetLists(clubView);
+  return (
+    <>
+      <NavBar title="Résultats" subtitle="Compétitions, records et classements" crest wide={wide} action={<HeadActions />} />
+      <div className={`page${wide ? ' wide' : ''}`}>
+        {selected && <ScopeSwitch value={clubView ? 'club' : 'mine'} onChange={setView} ariaLabel="Résultats affichés" />}
+        {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
+
+        {now.length > 0 && (
+          <Section title="En cours">
+            <div className="list desk-rows">{now.map(itemRow)}</div>
+          </Section>
+        )}
+        {clubView || !swimmer ? (
+          <>
+            <ClubWeekendCard />
+            <ClubPastMeets clubMeetIds={clubMeetIds} />
+          </>
+        ) : (
+          <SwimmerMeets swimmer={swimmer} />
+        )}
+        <ClubRecordsHub compact={!clubView} />
+      </div>
+    </>
+  );
+}
+
+/** « Mes nageurs » : les compétitions passées du nageur choisi, par saison, dans l'ordre choisi. */
+const plural = (n: number, w: string) => `${n}\u00a0${w}${n > 1 ? 's' : ''}`;
+
+function SwimmerMeets({ swimmer }: { swimmer: Swimmer }) {
+  const data = useData();
+  const pbFlags = usePbFlags();
+  const timeline = useTimeline(swimmer);
+  const today = todayISO();
+  const [order, setOrderState] = useState<Order>(readOrder);
+  const setOrder = (o: Order) => {
+    setOrderState(o);
+    try {
+      localStorage.setItem(ORDER_KEY, o);
+    } catch {
+      /* stockage indisponible : préférence non mémorisée */
+    }
+  };
   // Chronologie par saison, dans l'ordre choisi
   const seasons = useMemo(() => {
     const list = timeline.filter((e) => e.startDate <= today);
@@ -195,147 +316,92 @@ export function Meets() {
     }
     return [...g.entries()];
   }, [timeline, order, today]);
-
   // Changement de club (courses d'un autre club, avant l'ESN) : repère avant la première compétition du nouveau club
   const changeAt = useMemo(() => {
-    const changes = swimmer ? clubChanges(swimsOf(data.swims, swimmer.id)) : [];
+    const changes = clubChanges(swimsOf(data.swims, swimmer.id));
     if (!changes.length) return new Map<TimelineEntry, ClubChange>();
     return changeStartingAt(changes, timeline.filter((e) => e.startDate <= today), (e) => e.endDate ?? e.startDate);
   }, [data.swims, swimmer, timeline, today]);
-
-  // Compétitions vraiment nagées : au moins un temps valide (pas seulement des forfaits), comme sur l'accueil
+  // Compétitions vraiment nagées : au moins un temps valide (pas seulement des forfaits)
   const pastCount = timeline.filter((e) => e.startDate <= today && e.swims.some(isValidResult)).length;
+  // La saison la plus récente dépliée ; les précédentes en une ligne, dépliées d'un toucher
+  const latest = seasons.reduce((max, [k]) => (k > max ? k : max), '');
+  const [opened, setOpened] = useState<string[]>([]);
+
+  if (seasons.length === 0)
+    return (
+      <Section title="Compétitions">
+        <div className="card">
+          <Empty
+            icon="calendar"
+            title="Aucun résultat de compétition"
+            text={`Les compétitions ${deName(swimmer.firstName)} apparaissent ici, dans l’ordre, avec ses temps, ses places et ses records, dès que les résultats sont publiés.`}
+            action={
+              <button className="btn small" onClick={() => findResultsNow(swimmer.firstName)}>
+                <Icon name="sparkles" /> Rechercher ses résultats
+              </button>
+            }
+          />
+        </div>
+      </Section>
+    );
   return (
-    <>
-      <NavBar
-        title="Compétitions"
-        subtitle={
-          clubView
-            ? 'Calendrier et résultats de l’ESN'
-            : swimmer && pastCount > 0
-            ? `${pastCount} compétition${pastCount > 1 ? 's' : ''} nagée${pastCount > 1 ? 's' : ''} par ${swimmer.firstName}`
-            : undefined
-        }
-        crest
-        wide={wide}
-        action={<RefreshButton />}
+    <Section title={`Compétitions ${deName(swimmer.firstName)}`} caption={pastCount ? `${pastCount} compétition${pastCount > 1 ? 's' : ''} nagée${pastCount > 1 ? 's' : ''}` : undefined}>
+      <Segmented
+        value={order}
+        onChange={setOrder}
+        ariaLabel="Ordre des compétitions"
+        options={[
+          { id: 'recent', label: 'Récentes d’abord' },
+          { id: 'chrono', label: 'Ordre chronologique' },
+        ]}
       />
-      <div className={`page${wide ? ' wide' : ''}`}>
-        <ScopeSwitch value={view} onChange={setView} ariaLabel="Compétitions affichées" />
-        {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
-
-        {now.length > 0 && (
-          <Section title="En cours">
-            <div className="list desk-rows">{now.map(itemRow)}</div>
-          </Section>
-        )}
-        <Agenda cal={cal} meets={agendaMeets} events={calEvents} swimmer={mine} />
-        {later.length > 0 && (
-          <Section title="À venir">
-            <div className="list desk-rows">
-              {later.map(itemRow)}
-            </div>
-            {cal && later.some((x) => 'ev' in x) && (
-              <div className="section-foot">
-                Annoncées par le calendrier du club (version du {formatDate(cal.version)}, jusqu’au {formatDate(cal.until)}). Le programme de
-                chaque nageur s’affiche dès que le club publie ses inscriptions, puis se précise (heure, série, couloir) avec les listes de départ
-                de l’organisateur.
-              </div>
+      <div className="timeline" style={{ marginTop: 14 }}>
+        {seasons.map(([season, entries]) => {
+          const open = season === latest || opened.includes(season);
+          const races = entries.reduce((n, e) => n + e.swims.length, 0);
+          const pbs = entries.reduce((n, e) => n + e.pbs, 0);
+          return (
+          <Fragment key={season}>
+            {season === latest ? (
+              <div className="tl-season">{seasonLabel(season)}</div>
+            ) : (
+              <button
+                type="button"
+                className="tl-season tl-season-btn"
+                aria-expanded={open}
+                onClick={() => setOpened((o) => (open ? o.filter((x) => x !== season) : [...o, season]))}
+              >
+                <span className="grow">
+                  {seasonLabel(season)}
+                  <small>{[plural(entries.length, 'compétition'), plural(races, 'course'), pbs ? plural(pbs, 'record') + ' perso' : null].filter(Boolean).join('\u00a0· ')}</small>
+                </span>
+                <span className="program-fold-act">{open ? 'Replier' : 'Voir'}</span>
+                <Icon name="chevronRight" className="program-fold-chev" />
+              </button>
             )}
-            <BelgianCalendarLink />
-          </Section>
-        )}
-        {later.length === 0 && (
-          <Section title="À venir">
-            <div className="section-foot" style={{ marginTop: 0 }}>
-              {mine
-                ? `Aucune ${now.length ? 'autre ' : ''}compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
-                : now.length
-                  ? 'Aucune autre compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'
-                  : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
-            </div>
-            <BelgianCalendarLink />
-          </Section>
-        )}
-
-
-        {clubView ? (
-          <ClubPastMeets clubMeetIds={clubMeetIds} />
-        ) : (
-          <>
-        {seasons.length === 0 ? (
-          <Section title={upcoming.length ? 'Résultats' : undefined}>
-            <div className="card">
-              <Empty
-                icon="calendar"
-                title="Aucun résultat de compétition"
-                text={
-                  swimmer
-                    ? `Les compétitions ${deName(swimmer.firstName)} apparaissent ici, dans l’ordre, avec ses temps, ses places et ses records, dès que les résultats sont publiés.`
-                    : 'Ajoutez un nageur pour suivre ses compétitions.'
-                }
-                action={
-                  swimmer ? (
-                    <button className="btn small" onClick={() => findResultsNow(swimmer.firstName)}>
-                      <Icon name="sparkles" /> Rechercher ses résultats
-                    </button>
-                  ) : undefined
-                }
-              />
-            </div>
-          </Section>
-        ) : (
-          swimmer && (
-            <Section
-              title="Résultats"
-            >
-              <Segmented
-                value={order}
-                onChange={setOrder}
-                ariaLabel="Ordre des compétitions"
-                options={[
-                  { id: 'recent', label: 'Récentes d’abord' },
-                  { id: 'chrono', label: 'Ordre chronologique' },
-                ]}
-              />
-              <div className="timeline" style={{ marginTop: 14 }}>
-                {seasons.map(([season, entries]) => (
-                  <Fragment key={season}>
-                    <div className="tl-season">{seasonLabel(season)}</div>
-                    {entries.map((e) => {
-                      const change = changeAt.get(e);
-                      const marker = change && (
-                        <div className="tl-item tl-change">
-                          <ClubChangeLine change={change} className="in-timeline" />
-                        </div>
-                      );
-                      return (
-                        <Fragment key={e.key}>
-                          {order === 'chrono' && marker}
-                          <div className={`tl-item${e.pbs > 0 ? ' pb' : ''}`}>
-                            <TimelineMeetCard entry={e} swimmer={swimmer} pbFlags={pbFlags} />
-                          </div>
-                          {order === 'recent' && marker}
-                        </Fragment>
-                      );
-                    })}
-                  </Fragment>
-                ))}
-              </div>
-            </Section>
-          )
-        )}
-
-          </>
-        )}
-
-        {data.meets.length === 0 && seasons.length === 0 && (
-          <div className="section-foot" style={{ marginTop: 12 }}>
-            Les compétitions apparaissent toutes seules : programme dès les inscriptions du club ou les listes de départ, puis résultats.
-          </div>
-        )}
+            {open && entries.map((e) => {
+              const change = changeAt.get(e);
+              const marker = change && (
+                <div className="tl-item tl-change">
+                  <ClubChangeLine change={change} className="in-timeline" />
+                </div>
+              );
+              return (
+                <Fragment key={e.key}>
+                  {order === 'chrono' && marker}
+                  <div className={`tl-item${e.pbs > 0 ? ' pb' : ''}`}>
+                    <TimelineMeetCard entry={e} swimmer={swimmer} pbFlags={pbFlags} />
+                  </div>
+                  {order === 'recent' && marker}
+                </Fragment>
+              );
+            })}
+          </Fragment>
+          );
+        })}
       </div>
-    </>
+    </Section>
   );
 }
 
@@ -362,10 +428,9 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
     }
     return [...g.entries()];
   }, [past]);
-  // Des centaines de compétitions sur toutes les saisons : les deux dernières dépliées, les plus anciennes repliées
+  // Des centaines de compétitions sur toutes les saisons : la saison en cours dépliée, les précédentes repliées
   // sous leur en-tête (bilan de la saison), dépliées d'un toucher
   const [opened, setOpened] = useState<string[]>([]);
-  const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
   if (!past.length) return null;
   const rows = (meets: Meet[]) => (
     <div className="list desk-rows">
@@ -391,15 +456,15 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
   );
   return (
     <Section title="Résultats du club">
-      {allSeasons.slice(0, 2).map(([season, meets]) => (
+      {allSeasons.slice(0, 1).map(([season, meets]) => (
         <Fragment key={season}>
           <div className="group-head">{seasonLabel(season)}</div>
           {rows(meets)}
         </Fragment>
       ))}
-      {allSeasons.length > 2 && (
+      {allSeasons.length > 1 && (
         <div className="season-folds">
-          {allSeasons.slice(2).map(([season, meets]) => {
+          {allSeasons.slice(1).map(([season, meets]) => {
             const open = opened.includes(season);
             const swum = meets.reduce((n, m) => n + (summaries.get(m.id)?.swum ?? 0), 0);
             const podiums = meets.reduce((n, m) => n + (summaries.get(m.id)?.podiums ?? 0), 0);
@@ -458,7 +523,7 @@ export function MeetDetail({ id }: { id: string }) {
   if (!meet) {
     return (
       <>
-        <NavBar title="Compétition" back="/meets" large={false} />
+        <NavBar title="Compétition" back="/resultats" large={false} />
         <div className="page">
           <Empty icon="calendar" title="Compétition introuvable" />
         </div>
@@ -659,7 +724,7 @@ export function MeetDetail({ id }: { id: string }) {
       <NavBar
         title={meet.name}
         subtitle={`${formatRange(meet.startDate, meet.endDate)}${meet.city ? ` · ${meet.city}` : ''}`}
-        back="/meets"
+        back="/resultats"
         wide={wide}
         action={monitoringLive ? <RefreshButton /> : undefined}
       />

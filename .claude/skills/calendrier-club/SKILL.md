@@ -1,6 +1,6 @@
 ---
 name: calendrier-club
-description: Met à jour le calendrier des compétitions du club ESN affiché dans l'application ESN Compétition (accueil « Prochaine compétition », onglet Compétitions « À venir ») à partir du calendrier communiqué par les entraîneurs (PDF, photo, tableur ou texte). À utiliser quand l'utilisateur envoie un nouveau calendrier, la deuxième partie de la saison, ou signale une compétition ajoutée, déplacée ou supprimée.
+description: Met à jour le calendrier des compétitions du club ESN affiché dans l'application ESN Compétition (Accueil « Prochaine compétition », onglet Agenda « Compétitions à venir ») à partir du calendrier communiqué par les entraîneurs (PDF, photo, tableur ou texte). À utiliser quand l'utilisateur envoie un nouveau calendrier, la deuxième partie de la saison, ou signale une compétition ajoutée, déplacée ou supprimée.
 ---
 
 # Calendrier des compétitions du club
@@ -61,7 +61,7 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
   semaines sans entraînement habituel (congés scolaires, piscine fermée) ; les séances des vacances annoncées par le
   club vont dans `notices` (skill `infos-club`) et remplacent les créneaux habituels de leur première à leur dernière
   séance. L'application montre les créneaux dans Club › Infos du club (14 jours avant `from` jusqu'à `until`), la séance
-  du jour ou du lendemain dans Mon espace, et le robot `.github/workflows/trainings.yml` les rappelle chaque semaine.
+  du jour ou du lendemain sur l’Accueil, et le robot `.github/workflows/trainings.yml` les rappelle chaque semaine.
   Ne recopie que des horaires donnés par le club : jamais d'horaire deviné.
   Source publique des horaires habituels du groupe compétition : page « Horaires NS » du site du club
   (https://www.esn-seraing.be/horaires-ns, groupes A et B, groupe C) ; à relire à chaque rentrée et à chaque reprise
@@ -77,7 +77,7 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
 - Deuxième partie de saison : ajoute les compétitions à la suite, mets à jour `version`, `until` et `note`.
 - Infos pratiques (facultatives, tirées de l'invitation de l'organisateur ou de la convocation du club ; procédure
   `infos-club`) : `venue` (piscine et adresse, lien Itinéraire), `practical` (lignes courtes : horaires, catégories,
-  règles du public, paiement), `absenceBy` (délai d'absence de la convocation, rappel dans Mon espace jusqu'à cette
+  règles du public, paiement), `absenceBy` (délai d'absence de la convocation, rappel sur l’Accueil jusqu'à cette
   heure), `infoUrl` (https). Elles s'affichent dans la fiche de la compétition, puis sur sa page une fois publiée.
 
 ## Stages et infos du club (onglet Club, « Infos du club »)
@@ -102,7 +102,7 @@ Le même fichier porte aussi, facultatifs, les stages et les infos pratiques que
     "sessions": [{ "date": "2026-12-21", "time": "18\u00a0h – 20\u00a0h", "groups": ["A", "C"] }],
     "url": "https://… (facultatif, https seulement)",
     "urlLabel": "Texte du lien",
-    "to": "/meets (facultatif : écran de l'application)",
+    "to": "/agenda (facultatif : écran de l’application : /agenda, /resultats, /nageur, /esn)",
     "toLabel": "Voir les compétitions"
   }
 ]
@@ -119,7 +119,7 @@ complète (courriels du club → fichier → notifications) est dans le skill `i
 
 ## Compétition hors calendrier du club
 
-Calendrier belge complet (toutes les compétitions de la saison) : https://www.swimrankings.net/index.php?page=CalendarList&Nation=BEL&nationId=0&SubPage=CURRENT (aussi en lien dans l'application, onglet Compétitions, sous « À venir »). Quand l'utilisateur signale qu'un nageur du club participe à une compétition absente du calendrier du club (lien `page=CalendarDetail&CalendarId=…`), lis la page **dans le navigateur de l'utilisateur** (swimrankings refuse les lectures automatiques : jamais de curl, de WebFetch ni de robot, aucun contournement de la vérification anti-robot ; si elle s'affiche, l'utilisateur la valide lui-même) et ajoute la compétition au fichier : nom, dates, ville, bassin, `groups: []`, `note: "Hors calendrier du club"` et, si la page donne un livetiming hors live.swimrankings.net, `live`. **Jamais le nom du nageur** (dépôt public). Sans navigateur disponible, demande à l'utilisateur le nom, les dates, la ville et le bassin affichés sur la page.
+Calendrier belge complet (toutes les compétitions de la saison) : https://www.swimrankings.net/index.php?page=CalendarList&Nation=BEL&nationId=0&SubPage=CURRENT (aussi en lien dans l'application, onglet Agenda, sous « Compétitions à venir »). Quand l'utilisateur signale qu'un nageur du club participe à une compétition absente du calendrier du club (lien `page=CalendarDetail&CalendarId=…`), lis la page **dans le navigateur de l'utilisateur** (swimrankings refuse les lectures automatiques : jamais de curl, de WebFetch ni de robot, aucun contournement de la vérification anti-robot ; si elle s'affiche, l'utilisateur la valide lui-même) et ajoute la compétition au fichier : nom, dates, ville, bassin, `groups: []`, `note: "Hors calendrier du club"` et, si la page donne un livetiming hors live.swimrankings.net, `live`. **Jamais le nom du nageur** (dépôt public). Sans navigateur disponible, demande à l'utilisateur le nom, les dates, la ville et le bassin affichés sur la page.
 
 Une compétition publiée sur live.swimrankings.net apparaît de toute façon toute seule dans l'application (« À venir », puis programme et résultats) dès que l'organisateur y publie ses listes de départ avec un nageur de l'ESN, jusqu'à 3 semaines avant : l'ajout au calendrier sert à l'annoncer plus tôt, et au suivi des résultats quand l'organisateur publie ailleurs.
 
@@ -127,5 +127,5 @@ Une compétition publiée sur live.swimrankings.net apparaît de toute façon to
 
 1. Lis le document envoyé et écris le fichier au format ci-dessus.
 2. `npx vitest run tests/clubCalendar.test.ts` puis `npm test` et `npm run build`.
-3. Contrôle à l'écran (accueil et onglet Compétitions) : les prochaines compétitions apparaissent dans l'ordre, avec les groupes et les conditions.
+3. Contrôle à l'écran (Accueil et onglet Agenda) : les prochaines compétitions apparaissent dans l'ordre, avec les groupes et les conditions.
 4. Commit « Calendrier du club (version du JJ/MM/AAAA) », push sur `main`. Chacun reçoit le calendrier à l'ouverture suivante de l'application.

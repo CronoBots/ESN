@@ -1,18 +1,20 @@
 import { useData } from '../store/store';
 import { hasClubMembers, useSelectedSwimmer } from '../store/hooks';
-import { BrandLogo, Empty, NavBar } from '../components/ui';
+import { Empty, NavBar } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
-import { InstallBanner } from './Install';
 import { SwimmerChips } from '../components/SwimmerChips';
-import { deName } from '../lib/text';
 import { openFollow, openFollowPicker } from './Club';
 import type { Swimmer } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
-import { LiveBanner } from '../components/LiveBanner';
-import { RefreshButton } from '../components/Refresh';
+import { HeadActions } from '../components/HeadActions';
 
-export function Home() {
+/**
+ * Onglet Nageur : la fiche complète du nageur choisi parmi les nageurs suivis (chiffres clés, meilleurs temps,
+ * objectifs, progression, saison par saison). Ce qui se passe maintenant (direct, rappels, prochaine et dernière
+ * compétition) est sur l'Accueil.
+ */
+export function SwimmerTab() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
   const clubMode = hasClubMembers(data.swimmers);
@@ -21,7 +23,7 @@ export function Home() {
   if (noChild) {
     return (
       <>
-        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} action={<RefreshButton />} />
+        <NavBar title="Nageur" crest action={<HeadActions />} />
         <div className="page">
           <Empty
             icon="person"
@@ -38,8 +40,6 @@ export function Home() {
               </div>
             }
           />
-          {/* La vie du club, même sans nageur suivi */}
-          <LiveBanner />
         </div>
       </>
     );
@@ -48,7 +48,7 @@ export function Home() {
   if (!swimmer) {
     return (
       <>
-        <NavBar title="Mon espace" brand={<BrandLogo height={88} />} action={<RefreshButton />} />
+        <NavBar title="Nageur" crest action={<HeadActions />} />
         <div className="page">
           <Empty
             icon="person"
@@ -68,7 +68,7 @@ export function Home() {
   return (
     <>
       {/* Même en-tête que les autres onglets : grand titre, sous-titre, écusson du club */}
-      <NavBar title="Mon espace" subtitle={`Fiche ${deName(swimmer.firstName)}`} wide crest action={<RefreshButton />} />
+      <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest action={<HeadActions />} />
       <div className="page wide">
         <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
         <HomeContent swimmer={swimmer} />
@@ -78,6 +78,5 @@ export function Home() {
 }
 
 function HomeContent({ swimmer }: { swimmer: Swimmer }) {
-  // Mon espace : la fiche complète du nageur choisi ; la vie du club est dans l'onglet Club
-  return <SwimmerFile swimmer={swimmer} home afterHero={<InstallBanner />} />;
+  return <SwimmerFile swimmer={swimmer} home />;
 }

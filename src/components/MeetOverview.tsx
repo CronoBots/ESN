@@ -180,7 +180,7 @@ export function ProgramSwims({
         const w = names.get(s.swimmerId);
         const where = [s.heat ? `série ${s.heat}` : null, s.lane != null ? `ligne ${s.lane}` : null].filter(Boolean).join(' · ');
         const place = s.status === 'OK' && s.place != null ? s.place : undefined;
-        // Nos nageurs (enfants, nageurs suivis, nageur choisi dans « Mon espace ») : ressortent dans la liste
+        // Nos nageurs (enfants, nageurs suivis, nageur choisi dans l’onglet Nageur) : ressortent dans la liste
         const fav = mine ? mine.has(s.swimmerId) : !!w && (w.favorite || w.relation === 'child');
         return (
           <li key={s.id} className={`program-swim${fav ? ' fav' : ''}`}>
@@ -317,7 +317,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
   const data = useData();
   const pbFlags = usePbFlags();
   const names = useMemo(() => new Map(data.swimmers.map((w) => [w.id, w])), [data.swimmers]);
-  // Nos nageurs, mis en avant dans les listes : enfants, nageurs suivis, et celui choisi dans « Mon espace »
+  // Nos nageurs, mis en avant dans les listes : enfants, nageurs suivis, et celui choisi dans l’onglet Nageur
   const selectedId = data.settings.selectedSwimmerId;
   const mine = useMemo(
     () => new Set([...data.swimmers.filter((w) => w.favorite || w.relation === 'child').map((w) => w.id), ...(selectedId ? [selectedId] : [])]),

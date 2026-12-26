@@ -41,7 +41,7 @@ vi.mock('../src/lib/ics', async (orig) => ({
 const { normalizeData } = await import('../src/store/store');
 const { EventDetail } = await import('../src/screens/EventDetail');
 const { SwimDetail } = await import('../src/screens/SwimDetail');
-const { Meets, MeetDetail } = await import('../src/screens/Meets');
+const { ResultsScreen, MeetDetail } = await import('../src/screens/Meets');
 
 const swimmer = (id: string, firstName: string, extra: Partial<Swimmer> = {}) =>
   ({ id, firstName, lastName: 'EXEMPLE', gender: 'F', birthYear: 2014, color: 0, relation: 'followed', favorite: false, member: true, createdAt: 0, ...extra }) as Swimmer;
@@ -225,8 +225,8 @@ describe('liste des compétitions', () => {
     });
     // Vue « Mes nageurs » (la liste s'ouvre sur « Tout le club » sinon)
     vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'esn-competitions-vue' ? 'mine' : null), setItem: () => {}, removeItem: () => {} });
-    const page = html(Meets, {});
+    const page = html(ResultsScreen, {});
     vi.unstubAllGlobals();
-    expect(page).toContain('1 compétition nagée par Lina');
+    expect(page).toContain('1 compétition nagée<');
   });
 });

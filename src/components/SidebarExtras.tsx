@@ -12,7 +12,7 @@ import { SIDEBAR_QUERY, useMedia } from './Desk';
 const MAX_SWIMMERS = 8;
 
 /**
- * Barre latérale (ordinateur, tablette en paysage) : mes nageurs en un clic (leur fiche sur « Mon espace »)
+ * Barre latérale (ordinateur, tablette en paysage) : mes nageurs en un clic (leur fiche, onglet Nageur)
  * et les compétitions du club en direct. Rien n'est calculé quand la barre latérale est masquée (téléphone).
  */
 export function SidebarExtras({ tab }: { tab: string }) {
@@ -39,7 +39,7 @@ function Extras({ tab }: { tab: string }) {
         <div className="side-group" role="group" aria-label="Mes nageurs">
           <div className="side-title">Mes nageurs</div>
           {mine.slice(0, MAX_SWIMMERS).map((s) => {
-            const active = tab === 'home' && s.id === selected?.id && (path === '' || path === '/');
+            const active = tab === 'swimmer' && s.id === selected?.id && path.startsWith('/nageur');
             return (
               <button
                 key={s.id}
@@ -47,7 +47,7 @@ function Extras({ tab }: { tab: string }) {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   actions.selectSwimmer(s.id);
-                  navigate('/');
+                  navigate('/nageur');
                 }}
               >
                 <Avatar swimmer={s} size={26} />

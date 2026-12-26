@@ -1,31 +1,22 @@
 import { NavBar, Row, Section } from '../components/ui';
-import { LiveBanner } from '../components/LiveBanner';
-import { ClubWeekendCard } from './ClubWeekend';
-import { ClubDirectory } from './Club';
-import { ClubNews } from '../components/ClubNews';
+import { ClubEquipment, ClubInfos, ClubKnowHow, ClubSchedule } from '../components/ClubNews';
 import { CLUB } from '../club';
 import { useWide } from '../components/Desk';
-import { RefreshButton } from '../components/Refresh';
-import { ClubKeyPrompt } from '../components/ClubKey';
+import { HeadActions } from '../components/HeadActions';
+import { Icon } from '../components/Icon';
+import { navigate } from '../router';
 import { useData } from '../store/store';
 
 /**
- * Onglet Club : la vie du club, la même page pour tous. Le direct, les infos du club en cours (horaires exceptionnels,
- * stages) et l'annuaire donnent les accès les plus rapides, puis viennent le dernier week-end et les coordonnées du club (le partage de l'application est dans Réglages).
- * Les compétitions (calendrier, résultats) sont dans l'onglet Compétitions, les records et les
- * classements de l'ESN dans l'onglet Records (« Tout le club »).
+ * Onglet Club : le fonctionnement du club, la même page pour tous. D'abord ce qui est daté (infos, stages), puis
+ * les horaires habituels des groupes, ce qu'il est bon de savoir, l'équipement, les nageurs de l'ESN (liste
+ * complète sur sa page) et les coordonnées. Le direct et les rappels sont sur l'Accueil, les compétitions dans
+ * l'Agenda et les Résultats.
  */
 export function ClubHome() {
   const wide = useWide();
-  // Le club a changé de clé et ce téléphone ne l'a pas reçue : lien d'invitation à rouvrir
-  const expired = !!useData().settings.club?.expired;
-  const renew = expired && (
-    <Section title="Accès au club" footer="Vos nageurs suivis et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">
-      <ClubKeyPrompt renew />
-    </Section>
-  );
   const info = (
-    <Section title="Le club" footer={CLUB.sections.join(' · ')}>
+    <Section title="Contact et accès" footer={CLUB.sections.join(' · ')}>
       <div className="list">
         <Row title={CLUB.legal} sub={`Fondé en ${CLUB.founded} · ${CLUB.pool}`} />
         <Row title={CLUB.address} sub="Adresse" />
@@ -37,33 +28,57 @@ export function ClubHome() {
   );
   return (
     <>
-      <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} action={<RefreshButton />} />
+      <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {wide ? (
-          // Ordinateur : les nageurs au centre, la vie du club (direct, dernier week-end, coordonnées) à droite
+          // Ordinateur : la vie du club au centre, les nageurs, l'équipement et les coordonnées à droite
           <div className="desk-split">
             <div className="desk-main">
-              {renew}
-              <ClubDirectory />
+              <ClubInfos />
+              <ClubSchedule />
+              <ClubKnowHow />
             </div>
-            <aside className="desk-side" aria-label="Vie du club">
-              <LiveBanner />
-              <ClubNews />
-              <ClubWeekendCard />
+            <aside className="desk-side" aria-label="Nageurs, équipement et contact">
+              <SwimmersLink />
+              <ClubEquipment />
               {info}
             </aside>
           </div>
         ) : (
           <>
-            {renew}
-            <LiveBanner />
-            <ClubNews />
-            <ClubDirectory />
-            <ClubWeekendCard />
+            <ClubInfos />
+            <ClubSchedule />
+            <ClubKnowHow />
+            <ClubEquipment />
+            <SwimmersLink />
             {info}
           </>
         )}
       </div>
     </>
+  );
+}
+
+/** Nageurs de l'ESN : recherche et liste complète sur leur page (la liste du club compte des centaines de noms). */
+function SwimmersLink() {
+  const data = useData();
+  const club = data.settings.club;
+  const active = data.swimmers.filter((s) => s.member && !s.former).length;
+  return (
+    <Section title="Nageurs de l’ESN">
+      <button className="search-launch" onClick={() => navigate('/club?chercher=1')}>
+        <Icon name="search" />
+        Rechercher un nageur
+      </button>
+      <div className="list" style={{ marginTop: 10 }}>
+        <Row
+          icon="users"
+          title={club ? `${active}\u00a0nageurs actifs` : 'Liste du club'}
+          sub={club ? 'Par groupe ou par année · anciens membres' : 'Se charge dès que le téléphone est en ligne'}
+          chevron
+          onClick={() => navigate('/club')}
+        />
+      </div>
+    </Section>
   );
 }

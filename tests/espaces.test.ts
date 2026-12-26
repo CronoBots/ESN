@@ -4,8 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { AppData, Meet, Swim, Swimmer } from '../src/store/types';
 
 /*
- * Deux espaces (« Mon espace » et « Club ») : accueil du club, compétitions et records vus par le
- * club. Rendu côté serveur, sans navigateur ; noms et temps fictifs.
+ * Onglets (Accueil, Agenda, Résultats, Nageur, Club) : écrans vus par un parent ou par le club. Rendu côté serveur, sans navigateur ; noms et temps fictifs.
  */
 
 const h = vi.hoisted(() => ({ state: null as unknown, hooks: 0, downloads: [] as string[], query: '' }));
@@ -32,6 +31,8 @@ vi.mock('../src/router', () => ({
   useRoute: () => ({ path: '/', query: new URLSearchParams(h.query) }),
   href: (p: string) => p,
 }));
+// Bandeau d'installation (Accueil) : lit window, absent du rendu serveur
+vi.mock('../src/screens/Install', async (orig) => ({ ...(await orig<object>()), InstallBanner: () => null }));
 // « Ajouter au calendrier » : le fichier .ics est gardé au lieu d'être téléchargé
 vi.mock('../src/lib/ics', async (orig) => ({
   ...(await orig<object>()),
@@ -39,11 +40,12 @@ vi.mock('../src/lib/ics', async (orig) => ({
 }));
 
 const { normalizeData } = await import('../src/store/store');
-const { Meets, MeetDetail } = await import('../src/screens/Meets');
+const { AgendaScreen, ResultsScreen, MeetDetail } = await import('../src/screens/Meets');
 const { Poolside } = await import('../src/screens/Poolside');
 const { Relays } = await import('../src/screens/Relays');
 const { Records } = await import('../src/screens/Records');
 const { ClubHome } = await import('../src/screens/ClubHome');
+const { Today } = await import('../src/screens/Today');
 const { Settings } = await import('../src/screens/Settings');
 const { SwimmerProfile, SwimmerHistory } = await import('../src/screens/Swimmer');
 
@@ -81,14 +83,14 @@ const lina = swimmer('lina', 'Lina', { relation: 'child' });
 const arthur = swimmer('arthur', 'Arthur');
 const zoe = swimmer('zoe', 'Zoé');
 
-describe('deux espaces : Mon espace et Club', () => {
+describe('onglets : Accueil, Agenda, Résultats, Nageur, Club', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
     h.hooks = 0;
     h.query = '';
   });
 
-  it('onglet Club : le week-end, les nageurs et le club, sans les compétitions (onglet Compétitions)', () => {
+  it('onglet Club : les nageurs et le club, sans les compétitions (Agenda, Résultats)', () => {
     setData({
       swimmers: [lina, arthur, zoe],
       meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
@@ -117,20 +119,20 @@ describe('deux espaces : Mon espace et Club', () => {
     expect(page.indexOf('>Application<')).toBeLessThan(page.indexOf('Partager l’application aux parents'));
   });
 
-  it('compétitions : tout le club par défaut, ou mes nageurs', () => {
+  it('résultats : tout le club par défaut, ou mes nageurs', () => {
     setData({
       swimmers: [lina, arthur],
       meets: [meet('m1', '2025-10-11'), meet('m2', '2025-11-15')],
       swims: [swim('lina', 'm1', '2025-10-11'), swim('arthur', 'm2', '2025-11-15')],
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
-    const club = html(Meets, {});
+    const club = html(ResultsScreen, {});
     expect(club).toContain('Tout le club');
     expect(club).toContain('Résultats du club');
     expect(club).toContain('Meeting m1');
     expect(club).toContain('Meeting m2');
     localStorage.setItem('esn-competitions-vue', 'mine');
-    const mine = html(Meets, {});
+    const mine = html(ResultsScreen, {});
     expect(mine).not.toContain('Résultats du club');
     // Les compétitions des autres nageurs du club : dans « Tout le club », pas en double
     expect(mine).not.toContain('Autres compétitions du club');
@@ -144,11 +146,12 @@ describe('deux espaces : Mon espace et Club', () => {
       swims: [swim('arthur', 'm3', '2099-12-12', { timeCs: undefined }), swim('lina', 'm4', '2099-12-12', { timeCs: undefined })],
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
-    const club = html(Meets, {});
+    localStorage.setItem('esn-agenda-scope', 'club');
+    const club = html(AgendaScreen, {});
     expect(club).toContain('Meeting m3');
     expect(club).toContain('Meeting m4');
-    localStorage.setItem('esn-competitions-vue', 'mine');
-    const mine = html(Meets, {});
+    localStorage.setItem('esn-agenda-scope', 'mine');
+    const mine = html(AgendaScreen, {});
     expect(mine).toContain('Meeting m4');
     expect(mine).not.toContain('Meeting m3');
     // Rien au programme : la phrase le dit et renvoie à « Tout le club »
@@ -158,12 +161,12 @@ describe('deux espaces : Mon espace et Club', () => {
       swims: [swim('arthur', 'm3', '2099-12-12', { timeCs: undefined })],
       settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
     });
-    const none = html(Meets, {});
+    const none = html(AgendaScreen, {});
     expect(none).not.toContain('Meeting m3');
     expect(none).toContain('Aucune compétition au programme de Lina');
   });
 
-  it('en cours : la compétition commencée a sa propre section, au-dessus de « À venir »', () => {
+  it('en cours : la compétition commencée a sa propre section, au-dessus de « Compétitions à venir »', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2099, 11, 12, 9, 2));
     try {
@@ -174,17 +177,17 @@ describe('deux espaces : Mon espace et Club', () => {
         swims: [swim('lina', 'm5', '2099-12-12', { timeCs: undefined }), swim('lina', 'm6', '2099-12-20', { timeCs: undefined })],
         settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
       });
-      localStorage.setItem('esn-competitions-vue', 'mine');
-      const page = html(Meets, {});
+      localStorage.setItem('esn-agenda-scope', 'mine');
+      const page = html(AgendaScreen, {});
       const at = (t: string) => page.indexOf(t);
       expect(at('En cours')).toBeGreaterThan(-1);
       expect(at('En cours')).toBeLessThan(at('Meeting m5'));
-      expect(at('Meeting m5')).toBeLessThan(at('À venir'));
+      expect(at('Meeting m5')).toBeLessThan(at('Compétitions à venir'));
       // Entre les deux, le calendrier du mois cite aussi m6 : « En cours » ne l'a pas, « À venir » l'a
       const calendar = at('Calendrier de Lina');
       expect(page.slice(at('En cours'), calendar)).not.toContain('Meeting m6');
-      expect(calendar).toBeLessThan(at('À venir'));
-      expect(page.slice(at('À venir'))).toContain('Meeting m6');
+      expect(calendar).toBeLessThan(at('Compétitions à venir'));
+      expect(page.slice(at('Compétitions à venir'))).toContain('Meeting m6');
       expect(page).toContain('Jour 1 sur 2');
       // Plus rien après : « aucune autre », la compétition en cours reste affichée
       setData({
@@ -193,7 +196,7 @@ describe('deux espaces : Mon espace et Club', () => {
         swims: [swim('lina', 'm5', '2099-12-12', { timeCs: undefined })],
         settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
       });
-      const only = html(Meets, {});
+      const only = html(AgendaScreen, {});
       expect(only).toContain('Meeting m5');
       expect(only).toContain('Aucune autre compétition au programme de Lina');
     } finally {
@@ -260,13 +263,60 @@ describe('deux espaces : Mon espace et Club', () => {
     expect(page).not.toContain('Lou EXEMPLE');
   });
 
-  it('records : vue du club (records et classements de l’ESN)', () => {
+  it('records et classements du club : dans Résultats ; la page Meilleurs temps reste celle du nageur', () => {
     setData({ swimmers: [lina], meets: [meet('m1', '2025-10-11')], swims: [swim('lina', 'm1', '2025-10-11')], settings: { selectedSwimmerId: 'lina' } as AppData['settings'] });
+    const results = html(ResultsScreen, {});
+    expect(results).toContain('Records du club');
+    expect(results).toContain('Classements du club');
+    // Ancienne préférence « Tout le club » de l'onglet Records : sans effet sur les meilleurs temps
     localStorage.setItem('esn-records-vue', 'club');
-    const page = html(Records, {});
-    expect(page).toContain('Records du club');
-    expect(page).toContain('Classements du club');
-    expect(page).not.toContain('Meilleurs temps</');
+    const bests = html(Records, {});
+    expect(bests).toContain('Meilleurs temps</');
+    expect(bests).not.toContain('Classements du club');
+  });
+
+  it('accueil : rappels, prochaine compétition avec le programme de chacun, derniers résultats, mes nageurs', () => {
+    const hugo = swimmer('hugo', 'Hugo', { relation: 'child', birthYear: 2015 });
+    setData({
+      swimmers: [lina, hugo, arthur],
+      meets: [meet('m1', '2025-10-11'), meet('m9', '2099-12-12')],
+      swims: [
+        swim('lina', 'm1', '2025-10-11', { place: 2 }),
+        swim('hugo', 'm1', '2025-10-11', { distance: 50 }),
+        swim('lina', 'm9', '2099-12-12', { timeCs: undefined, startTime: '09:37' }),
+        swim('hugo', 'm9', '2099-12-12', { timeCs: undefined, startTime: '09:58', distance: 50 }),
+        swim('arthur', 'm1', '2025-10-11'),
+      ],
+      settings: { selectedSwimmerId: 'lina' } as AppData['settings'],
+    });
+    const page = html(Today, {});
+    const at = (t: string) => page.indexOf(t);
+    expect(page).toContain('Hugo et Lina');
+    // Une seule carte pour la compétition, avec le programme de chacun
+    expect(page.split('Meeting m9').length - 1).toBe(1);
+    expect(page).toContain('09:37');
+    expect(page).toContain('09:58');
+    // Frère et sœur à la même compétition passée : une carte
+    expect(at('Derniers résultats')).toBeGreaterThan(at('Prochaine compétition'));
+    expect(page.split('tl-title">Meeting m1<').length - 1).toBe(1);
+    expect(page).toContain('Voir le récap complet');
+    expect(at('Mes nageurs')).toBeGreaterThan(at('Derniers résultats'));
+    // Arthur n'est pas suivi
+    expect(page).not.toContain('Arthur');
+  });
+
+  it('accueil sans nageur suivi : choisir les nageurs', () => {
+    setData({ swimmers: [arthur, zoe], meets: [], swims: [], settings: {} as AppData['settings'] });
+    const page = html(Today, {});
+    expect(page).toContain('Quels nageurs suivre ?');
+  });
+
+  it('club : infos, horaires, nageurs de l’ESN (page à part) et contact, sans compétitions', () => {
+    setData({ swimmers: [lina, arthur], meets: [], swims: [], settings: { selectedSwimmerId: 'lina' } as AppData['settings'] });
+    const page = html(ClubHome, {});
+    expect(page).toContain('Rechercher un nageur');
+    expect(page).toContain('Contact et accès');
+    expect(page).not.toContain('Prochaine compétition');
   });
 
   it('fiche d’un nageur : chaque information une seule fois', () => {

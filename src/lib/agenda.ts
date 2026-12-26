@@ -3,7 +3,7 @@ import { clubEventFor, isoWeekday, sessionStart, weeklySessions, type ClubCalend
 import { addDays, fromISO, seasonOf, toISO } from './dates';
 
 /**
- * Agenda de l'onglet Compétitions (semaine, mois, saison) : compétitions publiées, compétitions annoncées par le
+ * Agenda de l'onglet Agenda (semaine, mois, saison) : compétitions publiées, compétitions annoncées par le
  * calendrier du club, stages et entraînements annoncés, dans une seule liste.
  */
 export type AgendaMode = 'week' | 'month' | 'season';

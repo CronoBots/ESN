@@ -70,11 +70,13 @@ function WeekendTiles({ w }: { w: ClubWeekend }) {
   );
 }
 
-function RecordLines({ w }: { w: ClubWeekend }) {
+/** Records du club battus : tous sur la page du week-end, les 3 premiers sur la carte (`max`). */
+function RecordLines({ w, max }: { w: ClubWeekend; max?: number }) {
   if (!w.records.length) return null;
+  const more = max != null ? w.records.length - max : 0;
   return (
     <div className="club-record-lines weekend-records">
-      {w.records.map(({ swim, swimmer }) => (
+      {w.records.slice(0, max).map(({ swim, swimmer }) => (
         <span key={swim.id} className="club-record-line">
           <Icon name="trophy" aria-hidden="true" />
           <span>
@@ -83,6 +85,12 @@ function RecordLines({ w }: { w: ClubWeekend }) {
           </span>
         </span>
       ))}
+      {more > 0 && (
+        <span className="club-record-line club-record-more">
+          + {more}
+          {'\u00a0'}autre{more > 1 ? 's' : ''} record{more > 1 ? 's' : ''} du club
+        </span>
+      )}
     </div>
   );
 }
@@ -103,7 +111,7 @@ export function ClubWeekendCard() {
       <button className="card weekend-card" onClick={() => navigate('/club-weekend')}>
         <div className="weekend-meets">{meetsLine(w)}</div>
         <WeekendTiles w={w} />
-        <RecordLines w={w} />
+        <RecordLines w={w} max={3} />
         {w.progress.length > 0 && (
           <>
             <div className="weekend-label">Plus belles progressions</div>
@@ -154,7 +162,7 @@ export function ClubWeekendScreen() {
   if (!w) {
     return (
       <>
-        <NavBar title="Résultats du club" back="/" />
+        <NavBar title="Résultats du club" back="/resultats" />
         <div className="page">
           <div className="card">
             <Empty icon="trophy" title="Pas encore de résultats" text="Les résultats des nageurs du club apparaissent ici après chaque compétition." />
@@ -166,7 +174,7 @@ export function ClubWeekendScreen() {
 
   return (
     <>
-      <NavBar title="Résultats du club" subtitle={meetsLine(w)} back="/" wide={wide} />
+      <NavBar title="Résultats du club" subtitle={meetsLine(w)} back="/resultats" wide={wide} />
       <div className={`page${wide ? ' wide' : ''}`}>
         <WeekendTiles w={w} />
         <RecordLines w={w} />

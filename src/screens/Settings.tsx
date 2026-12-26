@@ -117,7 +117,7 @@ export function Settings() {
 
   return (
     <>
-      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" crest wide={wide} action={<RefreshButton />} />
+      <NavBar title="Réglages" subtitle="Nageurs suivis, notifications et application" back="/" crest wide={wide} action={<RefreshButton />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {/* Ordinateur : nageurs suivis et notifications à gauche, le reste à droite */}
         <DeskPair

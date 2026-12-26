@@ -39,7 +39,7 @@ const summary = (items: AgendaItem[], kinds = KINDS) =>
     .join(', ');
 
 /**
- * Calendrier interactif (onglet Compétitions) : semaine, mois ou saison, avec les compétitions, les stages et les
+ * Calendrier interactif (onglet Agenda) : semaine, mois ou saison, avec les compétitions, les stages et les
  * entraînements annoncés. Un jour du mois ouvre son détail dessous ; un mois de la saison s'ouvre en grand.
  */
 export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | null; meets: Meet[]; events: ClubEvent[]; swimmer: Swimmer | null }) {
@@ -191,6 +191,37 @@ function Item({ it, cal }: { it: AgendaItem; cal: ClubCalendar | null }) {
     </button>
   ) : (
     <div className="agenda-item">{body}</div>
+  );
+}
+
+/**
+ * Liste jour par jour (Accueil « Cette semaine ») : seulement les jours où il se passe quelque chose ; une
+ * compétition commencée avant `from` (en cours) est rangée au premier jour.
+ */
+export function AgendaDays({ items, cal, from }: { items: AgendaItem[]; cal: ClubCalendar | null; from: string }) {
+  const today = todayISO();
+  const byDay = new Map<string, AgendaItem[]>();
+  for (const it of items) {
+    const d = it.start < from ? from : it.start;
+    byDay.set(d, [...(byDay.get(d) ?? []), it]);
+  }
+  return (
+    <div className="card agenda-card agenda-days">
+      <div className="agenda-week">
+        {[...byDay]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([d, list]) => (
+            <div key={d} className={`agenda-weekday${d === today ? ' today' : ''}`}>
+              <div className="agenda-weekday-date">
+                <span aria-hidden="true">{formatShortWeekday(d)}</span>
+                <b aria-hidden="true">{Number(d.slice(8))}</b>
+                <span className="sr-only">{capitalize(formatLongDay(d))}</span>
+              </div>
+              <Items items={list} cal={cal} empty="–" />
+            </div>
+          ))}
+      </div>
+    </div>
   );
 }
 

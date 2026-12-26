@@ -4,10 +4,10 @@ import { compareFrBase } from '../lib/text';
 import { firstGroups, useProgressive } from '../components/progressive';
 import { actions, batch, batchAsync, getState, ROSTER_PARSER, useData } from '../store/store';
 import { fullName, isActiveMember, isFormerMember } from '../store/hooks';
-import { Avatar, Empty, Section, SheetLayout, overlay } from '../components/ui';
+import { Avatar, Empty, NavBar, Section, SheetLayout, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { offerInstall } from './Install';
-import { navigate } from '../router';
+import { navigate, useRoute } from '../router';
 import { decryptEntries, decryptHistory, decryptOfficialRecords, decryptRankings, decryptRoster, isEncryptedRoster, keepsOtherClubs, WrongCodeError, type EncryptedRoster, type RosterGroup } from '../lib/roster';
 import { entriesReport } from '../lib/clubEntries';
 import { todayISO } from '../lib/dates';
@@ -20,7 +20,7 @@ import { LINK_KEY, sameKey } from '../lib/clubKey';
 import type { NationalRank, Swim, Swimmer } from '../store/types';
 import { parseRankingsText } from '../lib/rankings';
 import { recordHolders } from '../lib/clubRecords';
-import { byPointer } from '../components/Desk';
+import { byPointer, useWide } from '../components/Desk';
 
 /** Liste chiffrée des membres, publiée avec l'application (voir scripts/roster.mjs). */
 const ROSTER_URL = './data/club-roster.json';
@@ -659,7 +659,34 @@ function savedGroup(): string {
  * Nageurs de l'ESN, dans l'onglet Club : filtres (actifs, anciens, suivis, groupes), recherche et liste complète
  * par année de naissance.
  */
-export function ClubDirectory() {
+/**
+ * Page « Nageurs de l'ESN » (Club › Nageurs de l'ESN) : la liste complète, ses filtres et la recherche. Ouverte
+ * par « Rechercher un nageur », le champ de recherche reçoit le curseur.
+ */
+export function ClubDirectoryScreen() {
+  const wide = useWide();
+  const search = useRoute().query.get('chercher') === '1';
+  useEffect(() => {
+    if (!search) return;
+    let tries = 0;
+    const focus = () => {
+      const el = document.querySelector<HTMLInputElement>('main input[type="search"]');
+      if (el) el.focus();
+      else if (++tries < 40) requestAnimationFrame(focus);
+    };
+    requestAnimationFrame(focus);
+  }, [search]);
+  return (
+    <>
+      <NavBar title="Nageurs de l’ESN" back="/esn" wide={wide} />
+      <div className={`page${wide ? ' wide' : ''}`}>
+        <ClubDirectory bare />
+      </div>
+    </>
+  );
+}
+
+export function ClubDirectory({ bare = false }: { bare?: boolean }) {
   const data = useData();
   const available = useRosterAvailable();
   const club = data.settings.club;
@@ -740,7 +767,7 @@ export function ClubDirectory() {
   return (
     <>
       {/* Nombre de membres actifs et anciens : sur les pastilles de filtre */}
-      <Section title="Nageurs de l’ESN">
+      <Section title={bare ? undefined : 'Nageurs de l’ESN'}>
         <div className="chips" role="group" aria-label="Nageurs affichés">
           {['all', ...choices].map(
             (v) => (

@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react';
-import type { Swimmer } from '../store/types';
+import type { Swim, Swimmer } from '../store/types';
 import { useData } from '../store/store';
 import { swimsOf, usePbFlags } from '../store/hooks';
 import { meetTimeline, pointsFor, type PbLookup, type TimelineEntry } from '../lib/stats';
@@ -7,7 +7,7 @@ import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT } from '../lib/event
 import { formatRange, fromISO } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { navigate } from '../router';
-import { PbDelta, PlaceLabel, StrokeTag } from './ui';
+import { Avatar, PbDelta, PlaceLabel, StrokeTag } from './ui';
 import { Icon } from './Icon';
 import { ColumnChart } from './Chart';
 import { deName } from '../lib/text';
@@ -86,52 +86,115 @@ export function TimelineMeetCard({
         {open && <Icon name="chevronRight" className="chev" />}
       </button>
       <div className="tl-results">
-        {entry.swims.map((s) => {
-          const pb = pbFlags.get(s.id);
-          const pts = pointsFor(s, swimmer);
-          const sub = [
-            s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
-            s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null,
-            pts != null ? `${pts} pts` : null,
-          ].filter(Boolean);
-          return (
-            <button key={s.id} type="button" className="tl-swim" onClick={() => navigate(`/swim/${s.id}`)}>
-              <StrokeTag stroke={s.stroke} distance={s.distance} size={30} />
-              <div className="row-body">
-                <div className="tl-event">{eventLabel(s.distance, s.stroke)}</div>
-                {sub.length > 0 && (
-                  <div className="tl-sub">
-                    {sub.map((x, i) => (
-                      <Fragment key={i}>
-                        {i > 0 && '\u00a0· '}
-                        {x}
-                      </Fragment>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="tl-time">
-                {/* Disqualification : son temps seulement s'il existe (pas le « 0.00 » d'un fichier LENEX) */}
-                <span className="time-big">{s.status === 'OK' || (s.status === 'DSQ' && (s.timeCs ?? 0) > 0) ? formatTime(s.timeCs) : ''}</span>
-                <span className="hstack" style={{ gap: 4, justifyContent: 'flex-end' }}>
-                  {s.status !== 'OK' ? (
-                    <span className="badge bad">{STATUS_SHORT[s.status]}</span>
-                  ) : pb?.isPB ? (
-                    <>
-                      <span className="badge pb">PB</span>
-                      <PbDelta deltaCs={pb.deltaCs!} timeCs={s.timeCs} />
-                    </>
-                  ) : pb?.isFirst ? (
-                    <span className="badge first">1er temps</span>
-                  ) : pb?.deltaCs != null ? (
-                    <span className="small muted tnum">{formatDelta(pb.deltaCs)}</span>
-                  ) : null}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+        {entry.swims.map((s) => (
+          <SwimRow key={s.id} s={s} swimmer={swimmer} pbFlags={pbFlags} />
+        ))}
       </div>
+    </article>
+  );
+}
+
+/** Une course d'une compétition passée : épreuve, place, points, temps et record perso ; ouvre la course. */
+function SwimRow({ s, swimmer, pbFlags }: { s: Swim; swimmer: Swimmer; pbFlags: PbLookup }) {
+  const pb = pbFlags.get(s.id);
+  const pts = pointsFor(s, swimmer);
+  const sub = [
+    s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
+    s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null,
+    pts != null ? `${pts} pts` : null,
+  ].filter(Boolean);
+  return (
+    <button type="button" className="tl-swim" onClick={() => navigate(`/swim/${s.id}`)}>
+      <StrokeTag stroke={s.stroke} distance={s.distance} size={30} />
+      <div className="row-body">
+        <div className="tl-event">{eventLabel(s.distance, s.stroke)}</div>
+        {sub.length > 0 && (
+          <div className="tl-sub">
+            {sub.map((x, i) => (
+              <Fragment key={i}>
+                {i > 0 && '\u00a0· '}
+                {x}
+              </Fragment>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="tl-time">
+        {/* Disqualification : son temps seulement s'il existe (pas le « 0.00 » d'un fichier LENEX) */}
+        <span className="time-big">{s.status === 'OK' || (s.status === 'DSQ' && (s.timeCs ?? 0) > 0) ? formatTime(s.timeCs) : ''}</span>
+        <span className="hstack" style={{ gap: 4, justifyContent: 'flex-end' }}>
+          {s.status !== 'OK' ? (
+            <span className="badge bad">{STATUS_SHORT[s.status]}</span>
+          ) : pb?.isPB ? (
+            <>
+              <span className="badge pb">PB</span>
+              <PbDelta deltaCs={pb.deltaCs!} timeCs={s.timeCs} />
+            </>
+          ) : pb?.isFirst ? (
+            <span className="badge first">1er temps</span>
+          ) : pb?.deltaCs != null ? (
+            <span className="small muted tnum">{formatDelta(pb.deltaCs)}</span>
+          ) : null}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+/** Les courses les plus marquantes d'abord : records perso (plus gros gain), puis les meilleurs points. */
+function highlights(swims: Swim[], swimmer: Swimmer, pbFlags: PbLookup, n: number): Swim[] {
+  const score = (s: Swim) => {
+    const pb = pbFlags.get(s.id);
+    if (s.status !== 'OK') return -1;
+    return (pb?.isPB ? 10000 + Math.abs(pb.deltaCs ?? 0) : 0) + (pointsFor(s, swimmer) ?? 0);
+  };
+  return [...swims].sort((a, b) => score(b) - score(a)).slice(0, n);
+}
+
+/**
+ * Accueil « Derniers résultats » : une carte par compétition, même quand plusieurs nageurs suivis y étaient ;
+ * pour chacun, ses deux courses les plus marquantes, puis le lien vers le récap complet.
+ */
+export function MeetHighlightsCard({ items, pbFlags }: { items: { swimmer: Swimmer; entry: TimelineEntry }[]; pbFlags: PbLookup }) {
+  const { entry } = items[0];
+  const meta = [formatRange(entry.startDate, entry.endDate), entry.city, entry.course ? courseLabel(entry.course) : null].filter(Boolean);
+  const open = entry.meet ? () => navigate(`/meet/${entry.meet!.id}`) : undefined;
+  const races = items.reduce((n, x) => n + x.entry.swims.length, 0);
+  const pbs = items.reduce((n, x) => n + x.entry.pbs, 0);
+  const many = items.length > 1;
+  return (
+    <article className="tl-card">
+      <button className="tl-head" type="button" onClick={open} disabled={!open}>
+        <DateBlock iso={entry.startDate} />
+        <div className="row-body">
+          <div className="tl-title">{entry.name}</div>
+          <div className="row-sub">{meta.join('\u00a0· ')}</div>
+          <div className="tl-badges">
+            <span className="badge">{plural(races, 'course')}</span>
+            {pbs > 0 && <span className="badge pb">{plural(pbs, 'record')} perso</span>}
+          </div>
+        </div>
+        {open && <Icon name="chevronRight" className="chev" />}
+      </button>
+      {items.map(({ swimmer, entry: e }) => (
+        <div key={swimmer.id} className="tl-results">
+          {many && (
+            <div className="tl-who">
+              <Avatar swimmer={swimmer} size={22} />
+              {swimmer.firstName}
+            </div>
+          )}
+          {highlights(e.swims, swimmer, pbFlags, 2).map((s) => (
+            <SwimRow key={s.id} s={s} swimmer={swimmer} pbFlags={pbFlags} />
+          ))}
+        </div>
+      ))}
+      {open && (
+        <button type="button" className="tl-more" onClick={open}>
+          Voir le récap complet
+          <Icon name="chevronRight" />
+        </button>
+      )}
     </article>
   );
 }

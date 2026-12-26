@@ -205,7 +205,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
   const resultFiles = sheets('ResultList');
   const startFiles = sheets('StartList');
   const name = (/<title>([^<]*)<\/title>/i.exec(page)?.[1] ?? meetName).replace(/\s*-\s*SPLASH Meet Manager.*$/i, '').trim() || meetName;
-  const out: MeetRead = { results: [], entries: [], url: './#/meets?vue=mine' };
+  const out: MeetRead = { results: [], entries: [], url: './#/resultats?vue=mine' };
   // Listes des séries de toutes les épreuves (programme, temps d'engagement, durée des épreuves). Une liste
   // d'une épreuve terminée ne change plus : reprise du cache pendant 6 heures ; les autres, 10 minutes.
   const starts = new Map<number, { text: string; h: SheetHeader }>();

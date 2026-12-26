@@ -4,8 +4,7 @@ import { fullName, hasClubMembers, isFormerMember, swimsOf, useSelectedSwimmer }
 import { Avatar, Empty, NavBar, Section, Segmented, StrokeDot, StrokeTag } from '../components/ui';
 import { DeskColumns, useWide } from '../components/Desk';
 import { Icon } from '../components/Icon';
-import { ClubRecordsHub } from '../components/ClubRecordsHub';
-import { ScopeSwitch, SwimmerChips, useScope } from '../components/SwimmerChips';
+import { SwimmerChips } from '../components/SwimmerChips';
 import { navigate } from '../router';
 import { COURSES, STROKES, STROKE_BY_ID, distancesFor, eventLabel, courseLabel } from '../lib/events';
 import { countsForRecords, pointsFor, chronoCompare } from '../lib/stats';
@@ -18,17 +17,15 @@ import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
 import { levelStatus } from '../lib/levels';
-import { RefreshButton } from '../components/Refresh';
 
-const RECORDS_VIEW = 'esn-records-vue';
-
+/**
+ * Meilleurs temps du nageur choisi (Nageur › « Tout voir ») : par bassin, à vie ou de la saison, nage par nage.
+ * Les records et classements du club sont dans l'onglet Résultats.
+ */
 export function Records() {
   const wide = useWide();
   const data = useData();
   const swimmer = useSelectedSwimmer();
-  // Deux espaces : mes nageurs, ou le club (records et classements de l'ESN)
-  const [view, setView] = useScope(RECORDS_VIEW, 'mine');
-  const clubView = view === 'club';
   const [course, setCourse] = useState<Course>(data.settings.defaultCourse);
   const [scope, setScope] = useState<'all' | 'season'>('all');
   const include = data.settings.includeTraining;
@@ -63,18 +60,9 @@ export function Records() {
 
   return (
     <>
-      <NavBar
-        title="Performances"
-        subtitle={clubView ? 'Records et classements de l’ESN' : swimmer ? `Meilleurs temps ${deName(swimmer.firstName)}` : undefined}
-        crest
-        wide={wide}
-        action={<RefreshButton />}
-      />
+      <NavBar title="Meilleurs temps" subtitle={swimmer ? `Tous les meilleurs temps ${deName(swimmer.firstName)}` : undefined} back="/nageur" wide={wide} />
       <div className={`page${wide ? ' wide' : ''}`}>
-        <ScopeSwitch value={view} onChange={setView} ariaLabel="Records affichés" />
-        {clubView ? (
-          <ClubRecordsHub />
-        ) : !swimmer ? (
+        {!swimmer ? (
           <Empty icon="trophy" title="Aucun nageur" text="Ajoutez un nageur pour voir ses records." />
         ) : (
           <>
@@ -370,7 +358,7 @@ export function Rankings() {
       <NavBar
         title="Classements"
         subtitle={club ? 'Meilleurs temps des nageurs du club, par groupe' : clubMode ? 'Meilleurs temps des nageurs du club' : 'Entre vos nageurs et les nageurs suivis'}
-        back="/records"
+        back="/resultats"
         wide={wide}
       />
       <div className={`page${wide ? ' wide' : ''}`}>

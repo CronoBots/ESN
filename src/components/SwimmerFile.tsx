@@ -1,16 +1,16 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { smooth } from '../lib/motion';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
-import { Avatar, Empty, PbDelta, PlaceLabel, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
+import { Avatar, Empty, Row, Section, StrokeDot, Toggle, BrandLogo } from './ui';
 import { Icon, type IconName } from './Icon';
 import { CLUB } from '../club';
 import { TimelineMeetCard, trendLabel, useTimeline } from './MeetTimeline';
 import { navigate } from '../router';
-import { achievements, chronoCompare, pointsFor, swimmerSummary } from '../lib/stats';
-import { todayISO, formatDate, formatShortWeekday, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
-import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT, STROKE_BY_ID } from '../lib/events';
-import { formatDelta, formatTime } from '../lib/time';
+import { achievements, chronoCompare, swimmerSummary } from '../lib/stats';
+import { todayISO, formatDate, formatRange, meetBadge, seasonOf, seasonShort, seasonLabel, sportAge } from '../lib/dates';
+import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
+import { formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
 import { rankLabel } from '../lib/rankings';
 import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, recordsByBand, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
@@ -24,6 +24,7 @@ import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { ClubReminders } from './ClubNews';
 import { SeasonRecapCard } from './SeasonRecap';
+import { NextMeetCard } from './NextMeet';
 import { useWide } from './Desk';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
 import { FollowButton, isFollowed } from '../screens/Club';
@@ -61,7 +62,6 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
   }, [data.meets, mine, today]);
   const upcomingEntries = upcoming ? mine.filter((s) => s.meetId === upcoming.id).sort(chronoCompare) : [];
-  const multiDay = !!upcoming?.endDate && upcoming.endDate !== upcoming.startDate;
   const awaiting = useMemo(() => awaitingMeets(data, id), [data, id]);
   // Pas encore de programme publié : la prochaine compétition annoncée par le calendrier du club (la même pour tous)
   const cal = useClubCalendar();
@@ -306,7 +306,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
         </a>
       )}
       {bests.length > topPerfs.length && (
-        <button className="pcard-more" onClick={openFor('/records?vue=mine')}>
+        <button className="pcard-more" onClick={openFor('/records')}>
           Tous les meilleurs temps · {bests.length}{NB}épreuves
           <Icon name="chevronRight" className="chev" />
         </button>
@@ -456,13 +456,13 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             <button
               className="btn block"
               onClick={() => {
-                // Aucun nageur suivi : l'accueil afficherait « Quels nageurs suivre ? » ; ce nageur devient suivi
+                // Aucun nageur suivi : l'onglet Nageur afficherait « Quels nageurs suivre ? » ; ce nageur devient suivi
                 if (noneFollowed) actions.follow(id, true);
                 actions.selectSwimmer(id);
-                navigate('/');
+                navigate('/nageur');
               }}
             >
-              <Icon name="home" /> Afficher sur l’accueil
+              <Icon name="person" /> Afficher dans l’onglet Nageur
             </button>
           )}
         </div>
@@ -518,13 +518,13 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       )}
 
       {/* Rappels du club pour ce nageur : séance exceptionnelle, absence à signaler, infos pratiques, nouveautés */}
-      {!swimmer.former && <ClubReminders swimmer={swimmer} />}
+      {!swimmer.former && !home && <ClubReminders swimmers={[swimmer]} />}
 
       {/* Colonne 1 : ce qui arrive, ce qui vient de se passer, les meilleurs temps.
           Colonne 2 : objectifs, records, parcours, puis le club (sur l'accueil). */}
       <div className="home-cols">
         <div className="col">
-          {upcoming && (
+          {upcoming && !home && (
             <Section
               title={upcoming.startDate <= today ? 'Compétition en cours' : 'Prochaine compétition'}
               action={
@@ -533,107 +533,31 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                 </button>
               }
             >
-              <button
-                className="card"
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  border: 0,
-                  textAlign: 'left',
-                  padding: 0,
-                }}
-                onClick={() => navigate(`/meet/${upcoming.id}`)}
-              >
-                <div style={{ padding: '14px 16px 10px' }}>
-                  <div className="hstack between">
-                    <div className="grow">
-                      <div style={{ fontWeight: 700, fontSize: 18 }}>{upcoming.name}</div>
-                      <div className="muted small" style={{ marginTop: 2 }}>
-                        {[formatRange(upcoming.startDate, upcoming.endDate), upcoming.city, courseLabel(upcoming.course)]
-                          .filter(Boolean)
-                          .join('\u00a0· ')}
-                      </div>
-                    </div>
-                    <span className="badge first" style={{ height: 24, fontSize: 12 }}>
-                      {meetBadge(upcoming.startDate, today)}
-                    </span>
-                  </div>
-                </div>
-                {currentEntry && (currentEntry.pbs > 0 || currentEntry.trend != null) && (
-                  <span className="tl-badges agenda-badges">
-                    {currentEntry.pbs > 0 && (
-                      <span className="badge pb">
-                        {currentEntry.pbs} record{currentEntry.pbs > 1 ? 's' : ''} perso
-                      </span>
-                    )}
-                    {currentEntry.trend != null && (
-                      <span className={`badge ${currentEntry.trend > 0 ? 'good' : ''}`} title="Meilleure performance comparée à la compétition précédente">
-                        {trendLabel(currentEntry.trend)}
-                      </span>
-                    )}
-                  </span>
-                )}
-                {upcomingEntries.length > 0 && (
-                  <span className={`agenda${multiDay ? ' multi' : ''}`}>
-                    {upcomingEntries.map((s) => {
-                      // Course nagée : record perso et gain, place, points (comme dans « Toutes les courses »)
-                      const swum = s.timeCs != null || s.status !== 'OK';
-                      const pb = pbFlags.get(s.id);
-                      const pts = swum ? pointsFor(s, swimmer) : null;
-                      const sub = swum
-                        ? [
-                            s.status !== 'OK' ? (
-                              <span key="st" className="badge bad">
-                                {STATUS_SHORT[s.status]}
-                              </span>
-                            ) : pb?.isPB ? (
-                              <span key="pb" className="agenda-pb">
-                                <span className="badge pb">PB</span>
-                                <PbDelta deltaCs={pb.deltaCs!} timeCs={s.timeCs} />
-                              </span>
-                            ) : pb?.isFirst ? (
-                              <span key="first" className="badge first">
-                                1er temps
-                              </span>
-                            ) : pb?.deltaCs != null ? (
-                              <span key="d" className="tnum" title="Écart avec son record personnel">
-                                {formatDelta(pb.deltaCs)}
-                              </span>
-                            ) : null,
-                            s.round !== 'TIM' ? ROUND_LABEL[s.round] : null,
-                            s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null,
-                            pts != null ? `${pts} pts` : null,
-                          ].filter(Boolean)
-                        : [];
-                      return (
-                        <span key={s.id} className="agenda-row">
-                          <span className="agenda-time">
-                            {multiDay && s.date ? `${formatShortWeekday(s.date)} ` : ''}
-                            {s.startTime ?? ''}
-                          </span>
-                          <span className="stroke-dot" style={{ background: `var(${STROKE_BY_ID[s.stroke].colorVar})` }} />
-                          <span className="agenda-name">{eventLabel(s.distance, s.stroke)}</span>
-                          {s.timeCs != null && (s.status === 'OK' || s.timeCs > 0) && <b className="tnum">{formatTime(s.timeCs)}</b>}
-                          {sub.length > 0 && (
-                            <span className="agenda-sub">
-                              {sub.map((x, i) => (
-                                <Fragment key={i}>
-                                  {i > 0 && ' · '}
-                                  {x}
-                                </Fragment>
-                              ))}
-                            </span>
-                          )}
+              <NextMeetCard
+                meet={upcoming}
+                entries={[{ swimmer, swims: upcomingEntries }]}
+                badges={
+                  currentEntry &&
+                  (currentEntry.pbs > 0 || currentEntry.trend != null) && (
+                    <span className="tl-badges agenda-badges">
+                      {currentEntry.pbs > 0 && (
+                        <span className="badge pb">
+                          {currentEntry.pbs} record{currentEntry.pbs > 1 ? 's' : ''} perso
                         </span>
-                      );
-                    })}
-                  </span>
-                )}
-              </button>
+                      )}
+                      {currentEntry.trend != null && (
+                        <span className={`badge ${currentEntry.trend > 0 ? 'good' : ''}`} title="Meilleure performance comparée à la compétition précédente">
+                          {trendLabel(currentEntry.trend)}
+                        </span>
+                      )}
+                    </span>
+                  )
+                }
+              />
             </Section>
           )}
 
-          {clubMeet && (
+          {clubMeet && !home && (
             <Section
               title={clubMeet.meet.startDate <= today ? 'Compétition en cours' : 'Prochaine compétition'}
               action={
@@ -667,11 +591,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             </Section>
           )}
 
-          {!upcoming && !clubMeet && clubNext && cal && (
+          {!home && !upcoming && !clubMeet && clubNext && cal && (
             <Section
               title={clubNext.start <= today ? 'Compétition en cours' : 'Prochaine compétition'}
               action={
-                <button className="section-link" onClick={() => navigate('/meets')}>
+                <button className="section-link" onClick={() => navigate('/agenda')}>
                   Calendrier
                 </button>
               }
@@ -680,11 +604,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             </Section>
           )}
 
-          {lastMeet && (
+          {lastMeet && !home && (
             <Section
               title="Dernière compétition"
               action={
-                <button className="section-link" onClick={openFor('/meets?vue=mine')}>
+                <button className="section-link" onClick={openFor('/resultats?vue=mine')}>
                   Toutes
                 </button>
               }

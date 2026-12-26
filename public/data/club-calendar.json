@@ -294,9 +294,9 @@
       "date": "2026-12-17",
       "from": "2026-12-17",
       "until": "2027-01-31",
-      "text": "Les 9 compétitions de la deuxième partie de la saison, consacrée au 50\u00a0m, sont dans l’onglet Compétitions. C’est un calendrier de base, à confirmer selon les invitations ; celui du groupe C suivra.",
-      "to": "/meets",
-      "toLabel": "Voir les compétitions"
+      "text": "Les 9 compétitions de la deuxième partie de la saison, consacrée au 50\u00a0m, sont dans l’Agenda. C’est un calendrier de base, à confirmer selon les invitations ; celui du groupe C suivra.",
+      "to": "/agenda",
+      "toLabel": "Voir l’Agenda"
     },
     {
       "title": "Absence à une compétition",

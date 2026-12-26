@@ -441,7 +441,7 @@ html.pwa .large-brand {
   line-height: 1.15;
 }
 
-/* Petit téléphone (320-360 px) : « Mon espace » tient sur une ligne à côté du bouton et de l'écusson */
+/* Petit téléphone (320-360 px) : le titre tient sur une ligne à côté du bouton et de l'écusson */
 @media (max-width: 360px) {
   .large-title {
     font-size: 29px;
@@ -523,6 +523,19 @@ html.pwa .large-brand {
 
 .refresh-label {
   display: none;
+}
+
+/* Engrenage des Réglages : même pastille ronde que « Actualiser », sans mot */
+.refresh-btn.head-settings {
+  padding: 0;
+  width: 40px;
+}
+
+/* Ordinateur : les Réglages sont dans la barre latérale */
+@media (min-width: 900px) {
+  .refresh-btn.head-settings {
+    display: none;
+  }
 }
 
 @media (min-width: 600px) {
@@ -821,6 +834,13 @@ html.pwa .large-brand {
     padding: 12px;
     color: var(--text-3);
     font-size: 12px;
+  }
+  /* Réglages : en bas de la barre latérale, au-dessus de la version */
+  .side-item.side-settings {
+    margin-top: auto;
+  }
+  .side-settings + .sidebar-foot {
+    margin-top: 0;
   }
 }
 
@@ -5604,7 +5624,7 @@ button.meet-nav-btn:active {
   font-weight: 700;
 }
 
-/* Classement national sous un meilleur temps (onglet Records) */
+/* Classement national sous un meilleur temps (page Meilleurs temps) */
 .row-sub.rank-line {
   color: var(--accent);
   font-weight: 600;
@@ -6567,7 +6587,7 @@ button.pcard-kpi:active {
   margin: 0 -16px -16px;
 }
 
-/* « Tous les meilleurs temps » : dernière ligne du tableau, vers l'onglet Records */
+/* « Tous les meilleurs temps » : dernière ligne du tableau, vers la page Meilleurs temps */
 .pcard-more {
   display: flex;
   align-items: center;
@@ -8590,4 +8610,301 @@ button.agenda-item:active {
   .agenda-mini:hover {
     background: var(--card-3);
   }
+}
+
+/* ------------------------------------------------------- Accueil (aujourd'hui) */
+
+/* Prochaine compétition : nom, dates, badge, puis le programme de chaque nageur suivi */
+.next-meet {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.next-meet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+
+.next-meet-name {
+  display: block;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.next-meet-meta {
+  display: block;
+  margin-top: 2px;
+}
+
+.next-meet-badge {
+  height: 24px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.next-meet-who,
+.last-meet-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.next-meet-who {
+  padding: 10px 16px 2px;
+  border-top: 0.5px solid var(--separator);
+}
+
+.last-meet-who {
+  margin: 0 4px 6px;
+  color: var(--text-2);
+}
+
+/* « 3 autres dans l'Agenda » sous une liste raccourcie */
+.section-more {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Mes nageurs : une carte par nageur suivi (deux par ligne dès qu'il y a la place) */
+.my-swimmers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.my-swimmer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  padding: 12px 14px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.my-swimmer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.my-swimmer-head b {
+  display: block;
+  font-size: 17px;
+}
+
+.my-swimmer-head small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.my-swimmer-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--separator);
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.my-swimmer-stats b {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.next-meet:active,
+.my-swimmer:active {
+  opacity: 0.7;
+}
+
+/* Explication repliée « ⓘ Comment ça marche ? » */
+.info-note {
+  margin: 8px 4px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.info-note > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.info-note > summary::-webkit-details-marker {
+  display: none;
+}
+
+.info-note > summary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.info-note-body {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+
+/* Club : « Rechercher un nageur » ouvre la liste complète avec le champ de recherche */
+.search-launch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill, rgba(24, 24, 27, 0.06));
+  color: var(--text-3);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-launch svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Horaires des groupes : choix du groupe au-dessus des créneaux */
+.club-weekly .segmented {
+  margin-bottom: 4px;
+}
+
+/* Équipement : le détail (tenue, vêtements, boutique) replié sous l'essentiel */
+.club-equip-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: 6px;
+  border-top: 0.5px solid var(--separator);
+  color: var(--accent);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.club-equip-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.club-equip-more[open] > summary .club-faq-chev {
+  transform: rotate(180deg);
+}
+
+/* Derniers résultats (Accueil) : prénom du nageur au-dessus de ses courses, lien vers le récap */
+.tl-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 2px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.tl-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tl-more svg {
+  width: 18px;
+  height: 18px;
+}
+
+.club-record-more {
+  padding-left: 26px;
+  color: var(--text-2);
+}
+
+/* Accueil « Cette semaine » : pas de trait au-dessus du premier jour */
+.agenda-days .agenda-weekday:first-child {
+  border-top: 0;
+}
+
+/* Résultats › Mes nageurs : saisons précédentes repliées sur une ligne */
+.tl-season-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius, 14px);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-season-btn small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.tl-season-btn .program-fold-chev {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+  transition: transform 0.2s var(--ease);
+}
+
+.tl-season-btn[aria-expanded='true'] .program-fold-chev {
+  transform: rotate(90deg);
 }

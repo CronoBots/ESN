@@ -17,12 +17,12 @@ export function ChampionshipsScreen() {
   const allround = <AllroundCard swimmer={swimmer} swims={swims} />;
   const foot = (
     <div className="section-foot">
-      Les temps limites de chaque épreuve sont aussi sur sa fiche (onglet Records, {byPointer('cliquez sur', 'touchez')} une épreuve).
+      Les temps limites de chaque épreuve sont aussi sur sa fiche (onglet Nageur › Meilleurs temps, {byPointer('cliquez sur', 'touchez')} une épreuve).
     </div>
   );
   return (
     <>
-      <NavBar title="Championnats" subtitle={swimmer.firstName ? `Temps limites ${deName(swimmer.firstName)}` : 'Temps limites'} back="/records" wide={wide} />
+      <NavBar title="Championnats" subtitle={swimmer.firstName ? `Temps limites ${deName(swimmer.firstName)}` : 'Temps limites'} back="/nageur" wide={wide} />
       <div className={`page${wide ? ' wide' : ''}`}>
         <SwimmerChips swimmer={swimmer} />
         {wide ? (

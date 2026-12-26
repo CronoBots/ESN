@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import type { Swimmer } from '../store/types';
 
 /**
- * Choix du nageur, le même dans tous les écrans (Mon espace, Compétitions, Records, Niveaux…) : pastilles avec
+ * Choix du nageur, le même dans tous les écrans (Nageur, Agenda, Résultats, Niveaux…) : pastilles avec
  * photo, le nageur choisi en bleu. Affiché à partir de `min` nageurs suivis (2 par défaut : un seul, rien à
  * choisir). `onAdd` : bouton « + » pour suivre d'autres nageurs.
  */

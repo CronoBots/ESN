@@ -20,6 +20,7 @@ import { rankLabel } from '../lib/rankings';
 import { navigate } from '../router';
 import { Empty, Section, StrokeTag } from './ui';
 import { Icon } from './Icon';
+import { InfoNote } from './InfoNote';
 import { gapLabel } from './Levels';
 
 const NB = '\u00a0';
@@ -102,7 +103,7 @@ function ProvisionalBadge({ c }: { c: Championship }) {
 function SourcesFoot({ championships }: { championships: Championship[] }) {
   const provisional = championships.filter((c) => c.provisional);
   return (
-    <div className="section-foot">
+    <InfoNote label="D’où viennent ces limites ?">
       Meilleur temps en compétition depuis le début de la période de qualification, à l’âge atteint l’année du championnat.{' '}
       {championships.map((c) => c.note && <span key={c.id}>{championships.length > 1 ? `${championshipShort(c)} : ` : ''}{c.note} </span>)}
       {provisional.length > 0 &&
@@ -116,7 +117,7 @@ function SourcesFoot({ championships }: { championships: Championship[] }) {
           </a>
         </span>
       ))}
-    </div>
+    </InfoNote>
   );
 }
 
@@ -393,6 +394,8 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
           : need < status.events.length
             ? `Un temps sur au moins ${need} épreuves est nécessaire pour être classé : encore ${toSwim} à nager. `
             : `Un temps sur chaque épreuve est nécessaire pour être classé : il manque ${missing.map((e) => e.events.map(eventName).join(' ou ')).join(', ')}. `}
+      </div>
+      <InfoNote label="Comment se fait la sélection ?">
         <span className="foot-block">
           <b>La sélection.</b> La fédération classe {girl ? 'toutes les filles' : 'tous les garçons'} de Belgique de la catégorie (âge atteint
         en {c.edition}) sur ce total, avec leur meilleur temps en 25 ou 50 m entre le {formatDate(c.window.from)} et le {formatDate(c.window.to)}.
@@ -421,7 +424,7 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
             </a>
           </>
         )}
-      </div>
+      </InfoNote>
     </Section>
   );
 }
@@ -542,9 +545,8 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
           );
         })}
       </div>
-      <div className="section-foot">
-        {foot.lead} {foot.more}
-      </div>
+      <div className="section-foot">{foot.lead}</div>
+      {foot.more && <InfoNote>{foot.more}</InfoNote>}
     </Section>
   );
 }

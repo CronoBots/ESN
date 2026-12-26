@@ -118,7 +118,7 @@ export function Progression() {
           <Section
             title="Par compétition"
             action={
-              <button className="section-link" onClick={() => navigate('/meets?vue=mine')}>
+              <button className="section-link" onClick={() => navigate('/resultats?vue=mine')}>
                 Détail
               </button>
             }
