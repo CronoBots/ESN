@@ -94,7 +94,7 @@ function ShareSheet({ close, demo = isDemo() }: { close: () => void; demo?: bool
     return (
       <SheetLayout title="Partager aux parents" onCancel={close} cancelLabel="Fermer">
         <div className="invite">
-          <p className="invite-lead">Ce téléphone n’a pas de lien d’invitation à jour : rouvrez celui reçu d’un parent du club (onglet Club), puis revenez ici pour le partager.</p>
+          <p className="invite-lead">Ce téléphone n’a pas de lien d’invitation à jour : rouvrez celui reçu d’un parent du club (onglet Club), puis revenez ici pour le partager.</p>
         </div>
       </SheetLayout>
     );
@@ -105,7 +105,7 @@ function ShareSheet({ close, demo = isDemo() }: { close: () => void; demo?: bool
       setCopied(true);
       overlay.toast('Lien copié', '🔗');
     } catch {
-      overlay.toast('Copie impossible : touchez longuement le lien pour le copier', '⚠️');
+      overlay.toast('Copie impossible : touchez longuement le lien pour le copier', '⚠️');
     }
   };
   const share = async () => {
@@ -114,8 +114,8 @@ function ShareSheet({ close, demo = isDemo() }: { close: () => void; demo?: bool
         await navigator.share({
           title: 'ESN Compétition',
           text: demo
-            ? 'Découvrez ESN Compétition, l’application compétition de l’ESN Seraing (démo avec des nageurs fictifs) :'
-            : 'Les résultats, records et la progression des nageurs de l’ESN, dans l’application ESN Compétition :',
+            ? 'Découvrez ESN Compétition, l’application compétition de l’ESN Seraing (démo avec des nageurs fictifs) :'
+            : 'Les résultats, records et la progression des nageurs de l’ESN, dans l’application ESN Compétition :',
           url: link,
         });
         return;
@@ -155,8 +155,8 @@ function ShareSheet({ close, demo = isDemo() }: { close: () => void; demo?: bool
         <QrCode text={link} label={demo ? 'QR code de la démo d’ESN Compétition' : 'QR code d’ESN Compétition'} />
         <p className="invite-lead">
           {demo
-            ? 'Montrez l’application à un autre club, à un entraîneur ou à un nouveau parent : ce lien ouvre la démo, avec des nageurs fictifs et aucune donnée du club.'
-            : 'Montrez ce QR code à un autre parent du club : il le scanne avec l’appareil photo de son téléphone et arrive aussitôt sur les nageurs de l’ESN.'}
+            ? 'Montrez l’application à un autre club, à un entraîneur ou à un nouveau parent : ce lien ouvre la démo, avec des nageurs fictifs et aucune donnée du club.'
+            : 'Montrez ce QR code à un autre parent du club : il le scanne avec l’appareil photo de son téléphone et arrive aussitôt sur les nageurs de l’ESN.'}
         </p>
         <button className="btn block" onClick={share}>
           <Icon name="share" /> Partager le lien
@@ -172,8 +172,8 @@ function ShareSheet({ close, demo = isDemo() }: { close: () => void; demo?: bool
         </p>
         <div className="section-foot">
           {demo
-            ? 'Ce lien ne contient pas la clé du club : il peut circuler librement. Les familles du club reçoivent leur lien d’invitation d’un autre parent.'
-            : 'Ce lien contient la clé du club : il ouvre l’application, sans compte ni mot de passe. Ne le partagez qu’avec des familles du club (groupe WhatsApp du club, e-mail aux parents), jamais sur un site ou un réseau public.'}
+            ? 'Ce lien ne contient pas la clé du club : il peut circuler librement. Les familles du club reçoivent leur lien d’invitation d’un autre parent.'
+            : 'Ce lien contient la clé du club : il ouvre l’application, sans compte ni mot de passe. Ne le partagez qu’avec des familles du club (groupe WhatsApp du club, e-mail aux parents), jamais sur un site ou un réseau public.'}
         </div>
       </div>
     </SheetLayout>

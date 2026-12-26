@@ -259,7 +259,7 @@ export function ClubNews() {
     <Section
       title="Infos du club"
       id="club-news"
-      footer={cal.infosUpdated ? `Transmises par le club aux parents ; mises à jour le ${formatDate(cal.infosUpdated)}.` : undefined}
+      footer={cal.infosUpdated ? `Transmises par le club aux parents ; mises à jour le ${formatDate(cal.infosUpdated)}.` : undefined}
     >
       <div className="club-news">
         {dated.map((n) => (
@@ -323,7 +323,7 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
         <Row
           icon={r.notice ? iconOf(r.notice) : 'flag'}
           iconBg="#5e5ce6"
-          title={`Nouveau : ${title}`}
+          title={`Nouveau : ${title}`}
           sub={r.stage ? [formatRange(r.stage.start, r.stage.end), r.stage.city].join(' · ') : 'Info du club'}
           chevron
           onClick={openClubNews}

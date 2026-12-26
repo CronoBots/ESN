@@ -52,7 +52,7 @@ async function installUpdate(): Promise<boolean> {
   await Promise.race([reg.update(), wait(6000)]).catch(() => {});
   const next = reg.installing ?? reg.waiting;
   if (!next) return false;
-  overlay.toast('Nouvelle version de l’application : installation…', '⬇️');
+  overlay.toast('Nouvelle version de l’application : installation…', '⬇️');
   const activated = await new Promise<boolean>((done) => {
     const t = setTimeout(() => done(false), 20000);
     navigator.serviceWorker.addEventListener(
@@ -88,7 +88,7 @@ async function refreshData(updated: boolean): Promise<void> {
   announceRefresh();
   const head = updated ? 'Application mise à jour · ' : '';
   if (sync.status === 'rejected') {
-    overlay.toast(`${head}Résultats indisponibles pour le moment : nouvel essai dans quelques minutes`, '⚠️');
+    overlay.toast(`${head}Résultats indisponibles pour le moment : nouvel essai dans quelques minutes`, '⚠️');
     return;
   }
   const r = sync.value;
@@ -107,13 +107,13 @@ export const REFRESH_LIMIT_MS = 45000;
 async function doRefresh(updated: boolean): Promise<void> {
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      overlay.toast('Pas de connexion internet : l’application montre les données de la dernière actualisation', '⚠️');
+      overlay.toast('Pas de connexion internet : l’application montre les données de la dernière actualisation', '⚠️');
       return;
     }
     if (!updated && (await installUpdate())) return;
     await refreshData(updated);
   } catch {
-    overlay.toast('Actualisation impossible pour le moment : réessayez dans un instant', '⚠️');
+    overlay.toast('Actualisation impossible pour le moment : réessayez dans un instant', '⚠️');
   }
 }
 
@@ -124,7 +124,7 @@ export function refreshApp(opts: { updated?: boolean } = {}): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slow = new Promise<void>((done) => {
     timer = setTimeout(() => {
-      overlay.toast('Réseau lent : l’actualisation continue en arrière-plan, les nouveautés s’afficheront toutes seules', '⏳');
+      overlay.toast('Réseau lent : l’actualisation continue en arrière-plan, les nouveautés s’afficheront toutes seules', '⏳');
       done();
     }, REFRESH_LIMIT_MS);
   });
@@ -154,7 +154,7 @@ export function resumeRefresh(): void {
 export function RefreshButton() {
   const spinning = useRefreshing();
   return (
-    <button type="button" className={`refresh-btn${spinning ? ' busy' : ''}`} onClick={() => void refreshApp()} disabled={spinning} aria-label={spinning ? 'Actualisation en cours' : 'Actualiser'} title="Actualiser : nouvelle version, résultats, liste du club">
+    <button type="button" className={`refresh-btn${spinning ? ' busy' : ''}`} onClick={() => void refreshApp()} disabled={spinning} aria-label={spinning ? 'Actualisation en cours' : 'Actualiser'} title="Actualiser : nouvelle version, résultats, liste du club">
       <Icon name="refresh" />
       <span className="refresh-label">{spinning ? 'Actualisation…' : 'Actualiser'}</span>
     </button>

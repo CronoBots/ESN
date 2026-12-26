@@ -249,10 +249,10 @@ export function Meets() {
           <Section title="À venir">
             <div className="section-foot" style={{ marginTop: 0 }}>
               {mine
-                ? `Aucune ${now.length ? 'autre ' : ''}compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
+                ? `Aucune ${now.length ? 'autre ' : ''}compétition au programme ${deName(mine.firstName)} pour le moment. Celles du club sont dans « Tout le club ».`
                 : now.length
-                  ? 'Aucune autre compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'
-                  : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
+                  ? 'Aucune autre compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'
+                  : 'Aucune compétition annoncée pour le moment : elle s’affichera ici dès que le club l’annonce ou qu’un nageur y est inscrit.'}
             </div>
             <BelgianCalendarLink />
           </Section>
@@ -331,7 +331,7 @@ export function Meets() {
 
         {data.meets.length === 0 && seasons.length === 0 && (
           <div className="section-foot" style={{ marginTop: 12 }}>
-            Les compétitions apparaissent toutes seules : programme dès les inscriptions du club ou les listes de départ, puis résultats.
+            Les compétitions apparaissent toutes seules : programme dès les inscriptions du club ou les listes de départ, puis résultats.
           </div>
         )}
       </div>
@@ -420,7 +420,7 @@ function ClubPastMeets({ clubMeetIds }: { clubMeetIds: Set<string> }) {
         </div>
       )}
       <div className="section-foot">
-        {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : {byPointer('cliquez sur l’une d’elles', 'touchez-en une')} pour le récap complet.
+        {past.length} compétitions des nageurs actuels de l’ESN, avec le bilan du club : {byPointer('cliquez sur l’une d’elles', 'touchez-en une')} pour le récap complet.
       </div>
     </Section>
   );
@@ -568,7 +568,7 @@ export function MeetDetail({ id }: { id: string }) {
                           {sub.length ? sub.map((x, i) => [i > 0 ? '\u00a0· ' : null, x]) : rank ? null : swimDate(s)}
                         </div>
                         {rank && <div className="row-sub">{rank}</div>}
-                        {dsqReason && <div className="row-sub dsq-reason">Motif : {dsqReason}</div>}
+                        {dsqReason && <div className="row-sub dsq-reason">Motif : {dsqReason}</div>}
                       </div>
                       <div className="row-end">
                         <div
@@ -672,7 +672,7 @@ export function MeetDetail({ id }: { id: string }) {
               icon="stopwatch"
               iconBg="var(--brand-green)"
               title="Bord de bassin"
-              sub={meet.startDate <= today ? 'Ordre de passage de l’ESN : dans l’eau, à l’appel, ensuite' : 'Ordre de passage de l’ESN, à partager aux parents'}
+              sub={meet.startDate <= today ? 'Ordre de passage de l’ESN : dans l’eau, à l’appel, ensuite' : 'Ordre de passage de l’ESN, à partager aux parents'}
               chevron
               onClick={() => navigate(`/meet/${meet.id}/bassin`)}
             />
@@ -782,7 +782,7 @@ export function MeetDetail({ id }: { id: string }) {
               </div>
               {timeline[i].trend != null && (
                 <div className="section-foot">
-                  Meilleure performance : {timeline[i].best!.points} pts ({timeline[i].trend! >= 0 ? '+' : '−'}
+                  Meilleure performance : {timeline[i].best!.points} pts ({timeline[i].trend! >= 0 ? '+' : '−'}
                   {Math.abs(timeline[i].trend!)} pts par rapport à la compétition précédente).
                 </div>
               )}

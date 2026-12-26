@@ -25,7 +25,7 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
   const l = status.levels.find((x) => x.level === level);
   if (!l) {
     return (
-      <span className="lv-cell none" aria-label={`${level} : pas de temps de référence à cet âge`}>
+      <span className="lv-cell none" aria-label={`${level} : pas de temps de référence à cet âge`}>
         –
       </span>
     );
@@ -39,14 +39,14 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
   }
   if (status.next?.level === level) {
     return (
-      <span className={`lv-cell next lvl-${level.toLowerCase()}`} aria-label={`${level} : encore ${gapLabel(l.gapCs!)} à gagner (${formatTime(l.cs)})`}>
+      <span className={`lv-cell next lvl-${level.toLowerCase()}`} aria-label={`${level} : encore ${gapLabel(l.gapCs!)} à gagner (${formatTime(l.cs)})`}>
         <b>−{gapLabel(l.gapCs!).replace(' s', '')}</b>
         <small>{formatTime(l.cs)}</small>
       </span>
     );
   }
   return (
-    <span className="lv-cell later" aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
+    <span className="lv-cell later" aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
       {formatTime(l.cs)}
     </span>
   );
@@ -94,7 +94,7 @@ export function LevelsScreen() {
         ? c === 'SCM'
           ? 'Le niveau Requin se nage seulement en bassin de 50 m.'
           : age != null && age < 13 && swimmer.birthYear
-            ? `Le niveau Requin commence à 13 ans : ${swimmer.firstName} pourra le viser en ${swimmer.birthYear + 13}.`
+            ? `Le niveau Requin commence à 13 ans : ${swimmer.firstName} pourra le viser en ${swimmer.birthYear + 13}.`
             : null
         : null;
     return (
@@ -180,7 +180,7 @@ export function LevelsScreen() {
       </div>
       <div className="section-foot">
         Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au record de chaque
-        épreuve. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
+        épreuve. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
         <a href={FFBN_GRID_URL} target="_blank" rel="noreferrer">
           Voir la grille
         </a>

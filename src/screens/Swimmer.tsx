@@ -159,7 +159,7 @@ export function SwimmerHistory({ id }: { id: string }) {
             Places 1 à 3 dans sa catégorie, telles que publiées dans les résultats, depuis le {formatDate(medalsFrom)}.
             {fromOther.other > 0 && ` Dont ${medalIds.size - fromOther.other} avec l’ESN et ${fromOther.other} pour un autre club, avant l’ESN.`}
             {fromOther.pendingMeets > 0 &&
-              ` Places de ${fromOther.pendingMeets} compétition${fromOther.pendingMeets > 1 ? 's' : ''} pour un autre club pas encore relevées : leurs médailles s’ajouteront.`}
+              ` Places de ${fromOther.pendingMeets} compétition${fromOther.pendingMeets > 1 ? 's' : ''} pour un autre club pas encore relevées : leurs médailles s’ajouteront.`}
           </div>
         )}
         {list.length === 0 ? (

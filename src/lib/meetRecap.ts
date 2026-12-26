@@ -264,8 +264,8 @@ export function recapText(
       // Record perso battu : le temps gagné
       const pb = (s: Swim) => (r.gains.has(s.id) ? ` (PB −${formatTime(r.gains.get(s.id)!)})` : '');
       const m = medals.map((s) => `${MEDAL[s.place]} ${ev(s)} ${formatTime(s.timeCs)}${pb(s)}`);
-      const f = finals.length ? [`finales : ${finals.map((s) => `${s.place ? `${place(s.place)} ` : ''}${ev(s)}${pb(s)}`).join(', ')}`] : [];
-      lines.push(`• ${name(swimmer)} : ${[...m, ...f].join(' · ')}`);
+      const f = finals.length ? [`finales : ${finals.map((s) => `${s.place ? `${place(s.place)} ` : ''}${ev(s)}${pb(s)}`).join(', ')}`] : [];
+      lines.push(`• ${name(swimmer)} : ${[...m, ...f].join(' · ')}`);
     }
   }
   lines.push('');
@@ -275,10 +275,10 @@ export function recapText(
       s.pbs ? `${s.pbs} PB (−${formatTime(s.gain)})` : null,
       s.best?.place ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'séries' : 'meilleure place'} ${place(s.best.place)} (${ev(s.best)})` : null,
     ].filter(Boolean);
-    lines.push(`• ${name(s.swimmer)} : ${bits.join(', ')}`);
+    lines.push(`• ${name(s.swimmer)} : ${bits.join(', ')}`);
   }
   lines.push('');
-  lines.push(`Résultats complets dans l’app ESN Compétition : ${url}`);
+  lines.push(`Résultats complets dans l’app ESN Compétition : ${url}`);
   return lines.join('\n');
 }
 

@@ -97,7 +97,7 @@ describe('actualiser l’application', () => {
     expect(over).toBe(false);
     await vi.advanceTimersByTimeAsync(1000);
     expect(over).toBe(true);
-    expect(calls.toasts).toEqual([[expect.stringMatching(/^Réseau lent : l’actualisation continue en arrière-plan/), '⏳']]);
+    expect(calls.toasts).toEqual([[expect.stringMatching(/^Réseau lent : l’actualisation continue en arrière-plan/), '⏳']]);
     // Nouvelle actualisation possible ensuite
     calls.hang = false;
     await refreshApp();

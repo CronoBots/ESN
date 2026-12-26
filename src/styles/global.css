@@ -2034,7 +2034,6 @@ a.row:active {
 
 .allround-skip .time-big {
   color: var(--text-3);
-  opacity: 0.5;
 }
 
 .allround-skip > span:last-child {
@@ -5980,8 +5979,18 @@ button.meet-nav-btn:active {
 
 /* Réglages de notification choisis avant l'activation : enregistrés, mais pas encore actifs (libellé
    atténué, contraste suffisant ; les commandes restent lisibles et utilisables) */
+/* Liens dans une note : zone à toucher agrandie sans écarter les lignes */
+.section-foot a:not([class]) {
+  display: inline-block;
+  margin-block: -9px;
+  padding-block: 9px;
+}
+
 .push-pending > .label {
   color: var(--text-2);
+}
+.push-pending .toggle.on {
+  opacity: 0.45;
 }
 
 /* =========================================================================
@@ -7308,6 +7317,10 @@ button.pcard-tr:active {
 .pool-row.mine {
   background: var(--accent-soft);
 }
+/* Vert plus foncé sur la ligne teintée : l'écart reste lisible au soleil */
+.pool-row.mine .good {
+  color: #0d6a29;
+}
 
 /* Série et ligne : en gros, c'est ce que l'entraîneur cherche du regard */
 .pool-lane {
@@ -7905,6 +7918,13 @@ button.pcard-tr:active {
 .club-pitch .btn + .btn {
   margin-top: 8px;
 }
+/* 320 px : « Demander pour mon club » sur une seule ligne */
+@media (max-width: 350px) {
+  .club-pitch .btn {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+}
 
 /* Carte 11-16 ans : rang de l'épreuve en Belgique (même sexe, même année de naissance) */
 .allround-rank {
@@ -7926,7 +7946,7 @@ button.pcard-tr:active {
 
 /* ---------------------------------------------------------- Calendrier semaine / mois / saison */
 
-.agenda {
+.agenda-card {
   margin-top: 10px;
   padding: 6px 12px 12px;
 }
@@ -7997,7 +8017,6 @@ button.pcard-tr:active {
 .agenda-day.out .agenda-num {
   color: var(--text-3);
   font-weight: 400;
-  opacity: 0.7;
 }
 
 .agenda-num {

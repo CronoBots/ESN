@@ -33,7 +33,7 @@ function FeedbackSheet({ close, club = false }: { close: () => void; club?: bool
   };
 
   return (
-    <SheetLayout title={club ? 'Votre club aussi ?' : 'Une idée, un problème ?'} onCancel={close} onDone={send} doneLabel={busy ? 'Envoi…' : 'Envoyer'} doneDisabled={!ready}>
+    <SheetLayout title={club ? 'Votre club aussi ?' : 'Une idée, un problème ?'} onCancel={close} onDone={send} doneLabel={busy ? 'Envoi…' : 'Envoyer'} doneDisabled={!ready}>
       <div className="feedback">
         {club ? (
           <p className="feedback-note" style={{ marginTop: 0 }}>
@@ -53,7 +53,7 @@ function FeedbackSheet({ close, club = false }: { close: () => void; club?: bool
         />
         )}
         <label className="feedback-label" htmlFor="feedback-text">
-          {club ? 'Votre club et votre message' : kind === 'probleme' ? 'Que s’est-il passé ? Sur quel écran ?' : kind === 'idee' ? 'Votre idée pour l’application' : 'Votre message'}
+          {club ? 'Votre club et votre message' : kind === 'probleme' ? 'Que s’est-il passé ? Sur quel écran ?' : kind === 'idee' ? 'Votre idée pour l’application' : 'Votre message'}
         </label>
         <textarea
           id="feedback-text"

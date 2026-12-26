@@ -148,7 +148,7 @@ export async function seasonRecapImage(recap: SeasonRecap, swimmer: Swimmer): Pr
     const p = recap.progress;
     box(
       'Plus forte progression',
-      `${plain(eventLabel(p.distance, p.stroke))} : ${formatTime(p.fromCs)} → ${formatTime(p.toCs)}`,
+      `${plain(eventLabel(p.distance, p.stroke))} : ${formatTime(p.fromCs)} → ${formatTime(p.toCs)}`,
       `−${p.pct.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} % · bassin de ${plain(courseLabel(p.course))}`,
       GREEN,
     );

@@ -264,7 +264,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           >
             {/* Lecteurs d'écran : la ligne en une phrase (les colonnes, faites pour l'œil, sont masquées) */}
             <span className="sr-only">
-              {`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
+              {`${eventLabel(sw.distance, sw.stroke)} en ${courseLabel(sw.course)} : ${formatTime(sw.timeCs!)}, ${points} points${rank ? `, ${rankLabel(rank.rank)} en Belgique dans la catégorie ${rank.category}${rank.of != null ? ` sur ${rank.of} nageurs` : ''}` : ''}`}
             </span>
             <span className="pcard-ev" aria-hidden="true">
               <StrokeDot stroke={sw.stroke} />
@@ -296,7 +296,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       </div>
       {rankCats.length > 0 && (
         <p className="pcard-note">
-          Rang BE : rang belge dans la catégorie d’âge ({rankCats.join(', ')}), pour la saison de la course{topPerfs.some((p) => p.rank?.of) ? ' ; après la barre, le nombre de nageurs classés' : ''}.
+          Rang BE : rang belge dans la catégorie d’âge ({rankCats.join(', ')}), pour la saison de la course{topPerfs.some((p) => p.rank?.of) ? ' ; après la barre, le nombre de nageurs classés' : ''}.
         </p>
       )}
       {swimmer.swimrankingsId && rankCats.length > 0 && (
@@ -489,7 +489,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             ))}
           </div>
           <div className="section-foot">
-            L’organisateur n’a pas encore publié les résultats : ils s’ajouteront tout seuls dès leur publication.
+            L’organisateur n’a pas encore publié les résultats : ils s’ajouteront tout seuls dès leur publication.
           </div>
         </Section>
       )}
@@ -725,7 +725,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
                   </div>
                 ))}
               </div>
-              <div className="section-foot">Records : records personnels battus dans la saison. Points : meilleur total World Aquatics d’une course.</div>
+              <div className="section-foot">Records : records personnels battus dans la saison. Points : meilleur total World Aquatics d’une course.</div>
             </Section>
           )}
 
@@ -833,7 +833,7 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
             viewBox={`0 0 ${w} ${h}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
+            aria-label={`Meilleurs points par saison : ${trend.seasons.map((s) => `${seasonShort(s.season)} ${s.points}`).join(', ')}`}
           >
             <path d={area} style={{ fill: 'var(--trend-area)' }} />
             <polyline points={solid} fill="none" style={{ stroke: 'var(--trend-ink)' }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

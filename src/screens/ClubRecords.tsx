@@ -182,7 +182,7 @@ export function ClubRecords() {
                             {age != null ? ` · à ${age} ans` : ''}
                           </div>
                           <div className="row-sub">{[swimmer.former ? 'Ancien membre' : '', swimDate(swim), meet?.name].filter(Boolean).join(' · ')}</div>
-                          {!recordComplete(course, d, st.id) && <div className="row-sub record-partial">Meilleur temps connu : anciens membres pas encore relevés</div>}
+                          {!recordComplete(course, d, st.id) && <div className="row-sub record-partial">Meilleur temps connu : anciens membres pas encore relevés</div>}
                         </div>
                         <div className="row-end">
                           <div style={{ textAlign: 'right' }}>
@@ -204,8 +204,8 @@ export function ClubRecords() {
           <div className="callout" style={{ marginTop: 16 }}>
             <Icon name="info" />
             <div>
-              Meilleurs temps relevés : pour la plupart des anciens membres, seul leur meilleur temps à vie est connu, pas leurs temps à
-              chaque âge.{official ? ' Les records officiels sont dans « Liste du club ».' : ''}
+              Meilleurs temps relevés : pour la plupart des anciens membres, seul leur meilleur temps à vie est connu, pas leurs temps à
+              chaque âge.{official ? ' Les records officiels sont dans « Liste du club ».' : ''}
             </div>
           </div>
         )}
@@ -284,7 +284,7 @@ function OfficialRow({ row, target }: { row: OfficialStanding; target?: boolean 
           <div className="row-sub">{[swimDate(swim), courseLabel(swim.course)].join(' · ')}</div>
           {official && (
             <div className="row-sub muted">
-              Ancien record : {formatTime(official.timeCs)} · {listName(official.holder)}
+              Ancien record : {formatTime(official.timeCs)} · {listName(official.holder)}
               {official.date ? `, ${official.date.slice(0, 4)}` : ''}
             </div>
           )}

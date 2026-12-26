@@ -48,7 +48,7 @@ async function shareText(text: string) {
   }
   try {
     await navigator.clipboard.writeText(text);
-    overlay.toast('Récap copié : collez-le dans le groupe des parents', '📋');
+    overlay.toast('Récap copié : collez-le dans le groupe des parents', '📋');
   } catch {
     overlay.toast('Copie impossible sur cet appareil', '⚠️');
   }
@@ -309,7 +309,7 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
                       {sub ? <small>{sub}</small> : null}
                     </span>
                     {done ? (
-                      <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
+                      <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
                         <span>{result}</span>
                         {pb?.isPB && (
                           <span className="followed-meet-gain">
@@ -375,7 +375,7 @@ export function ClubMeetSwimmers({ meet, onJump }: { meet: Meet; onJump?: (swimm
                     s.podiums
                       ? medalsOf(s.swimmer.id)
                       : s.best?.place
-                        ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
+                        ? `${s.best.round === 'HEAT' || s.best.round === 'SEMI' ? 'Meilleur classement des séries' : 'Meilleure place'} : ${placeText(s.best.place)} (${eventLabel(s.best.distance, s.best.stroke)})`
                         : null,
                     s.finals ? plural(s.finals, 'finale') : null,
                   ]

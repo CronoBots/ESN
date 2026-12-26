@@ -157,7 +157,7 @@ export function Progression() {
                       <span style={{ fontSize: 22, width: 28, textAlign: 'center' }}>{['🥇', '🥈', '🥉'][i]}</span>
                       <div className="row-body">
                         <div className="row-title">{eventLabel(e.distance, e.stroke)}</div>
-                        <div className="row-sub">Record : {formatTime(e.stats.best!.timeCs)}</div>
+                        <div className="row-sub">Record : {formatTime(e.stats.best!.timeCs)}</div>
                       </div>
                       <div className="row-end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                         <span className="time-big good">{formatDelta(-e.stats.yearGainCs!)}</span>

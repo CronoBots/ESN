@@ -83,7 +83,7 @@ function ComparePicker({
       <SearchField value={q} onChange={setQ} label="Nom ou prénom du nageur" sticky />
       {!q && (
         <p className="sheet-hint">
-          Choisissez jusqu’à {MAX_COMPARE} nageurs à comparer avec {main.firstName} sur le {eventName}. À côté de chaque nom : son meilleur
+          Choisissez jusqu’à {MAX_COMPARE} nageurs à comparer avec {main.firstName} sur le {eventName}. À côté de chaque nom : son meilleur
           temps.
         </p>
       )}

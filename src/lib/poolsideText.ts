@@ -32,9 +32,9 @@ export function poolsideText(meet: Pick<Meet, 'name'>, day: string, items: PoolI
           ? OUT[x.status]
           : formatTime(x.timeCs!)
         : [x.heat ? `série ${x.heat}` : null, x.lane != null ? `ligne ${x.lane}` : null].filter(Boolean).join(', ');
-      lines.push(`  ${who}${what ? ` : ${what}` : ''}`);
+      lines.push(`  ${who}${what ? ` : ${what}` : ''}`);
     }
   }
-  lines.push('', `Résultats en direct : ${APP_URL}`);
+  lines.push('', `Résultats en direct : ${APP_URL}`);
   return lines.join('\n');
 }

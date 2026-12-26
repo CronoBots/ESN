@@ -104,10 +104,10 @@ function SourcesFoot({ championships }: { championships: Championship[] }) {
   return (
     <div className="section-foot">
       Meilleur temps en compétition depuis le début de la période de qualification, à l’âge atteint l’année du championnat.{' '}
-      {championships.map((c) => c.note && <span key={c.id}>{championships.length > 1 ? `${championshipShort(c)} : ` : ''}{c.note} </span>)}
+      {championships.map((c) => c.note && <span key={c.id}>{championships.length > 1 ? `${championshipShort(c)} : ` : ''}{c.note} </span>)}
       {provisional.length > 0 &&
         `Limites ${provisional[0].limitsEdition} reprises en attendant celles de ${provisional[0].edition}, pas encore publiées. `}
-      Sources :{' '}
+      Sources :{' '}
       {championships.map((c, i) => (
         <span key={c.id}>
           {i > 0 ? ' · ' : ''}
@@ -186,7 +186,7 @@ function OfficialBlock({ ranking, entry, c, girl, need, total }: { ranking: Offi
     if (entry.rank == null)
       return (
         <div className="allround-official last-year">
-          L’an dernier ({ranking.edition}) : pas assez d’épreuves pour figurer au classement de la fédération.
+          L’an dernier ({ranking.edition}) : pas assez d’épreuves pour figurer au classement de la fédération.
         </div>
       );
     const stats = categoryStats(ranking, entry.cat, entry.gender);
@@ -196,7 +196,7 @@ function OfficialBlock({ ranking, entry, c, girl, need, total }: { ranking: Offi
     const rule = cat?.counted && cat.counted < cat.events.length ? `${cat.counted} meilleures épreuves sur ${cat.events.length}, ` : '';
     return (
       <div className="allround-official last-year">
-        L’an dernier ({ranking.edition}) : {ordinal(entry.rank)}
+        L’an dernier ({ranking.edition}) : {ordinal(entry.rank)}
         {stats ? ` sur ${stats.ranked.toLocaleString('fr-BE')} classés` : ''} en {label}, {entry.selected ? e('sélectionné') : e('non sélectionné')}, avec{' '}
         {entry.total.toLocaleString('fr-BE')} points ({rule}barème de la fédération).
       </div>
@@ -213,19 +213,19 @@ function OfficialBlock({ ranking, entry, c, girl, need, total }: { ranking: Offi
     text = 'Pas encore de temps sur la période, ou nom écrit autrement à la fédération.';
   } else if (entry.scratched) {
     head = 'Retiré du classement officiel';
-    text = `Barré au classement de la fédération : ${girl ? 'elle' : 'il'} ne compte plus pour la sélection.`;
+    text = `Barré au classement de la fédération : ${girl ? 'elle' : 'il'} ne compte plus pour la sélection.`;
   } else if (entry.rank == null) {
     head = 'Pas encore classé';
     text = `Il faut un temps sur au moins ${need} des ${total} épreuves pour figurer au classement de la fédération.`;
   } else if (entry.selected) {
     tone = ' good';
-    head = closed ? e('Sélectionné') : `${ordinal(entry.rank)} : dans les sélectionnés à ce jour`;
+    head = closed ? e('Sélectionné') : `${ordinal(entry.rank)} : dans les sélectionnés à ce jour`;
     text = closed
-      ? `En vert au classement arrêté de la fédération (${ordinal(entry.rank)}) : participation assurée, à condition que le club l’inscrive.`
+      ? `En vert au classement arrêté de la fédération (${ordinal(entry.rank)}) : participation assurée, à condition que le club l’inscrive.`
       : `En vert au classement de la fédération. Définitif seulement au classement arrêté le ${formatDate(ranking.period?.to ?? c.window.to)}.`;
   } else {
     const last = stats?.last;
-    head = closed ? `Non ${e('sélectionné')} (${ordinal(entry.rank)})` : `${ordinal(entry.rank)} : hors sélection à ce jour`;
+    head = closed ? `Non ${e('sélectionné')} (${ordinal(entry.rank)})` : `${ordinal(entry.rank)} : hors sélection à ce jour`;
     text = last
       ? `Le dernier sélectionné est ${ordinal(last.rank)} avec ${last.total.toLocaleString('fr-BE')} points, soit ${(last.total - entry.total).toLocaleString('fr-BE')} de plus (barème de la fédération).${
           closed ? ' Une place peut se libérer si un sélectionné se retire.' : ''
@@ -245,7 +245,7 @@ function OfficialBlock({ ranking, entry, c, girl, need, total }: { ranking: Offi
       <div className="allround-official-head">{head}</div>
       <div className="allround-bench-text">
         {text}
-        {entry && entry.total > 0 ? ` Total à la fédération : ${entry.total.toLocaleString('fr-BE')} points.` : ''} {read}.
+        {entry && entry.total > 0 ? ` Total à la fédération : ${entry.total.toLocaleString('fr-BE')} points.` : ''} {read}.
       </div>
     </div>
   );
@@ -299,7 +299,7 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
   const catShort = status.category.label.split(' (')[0];
   const lastSelected = girl ? 'dernière fille sélectionnée' : 'dernier garçon sélectionné';
   const lastRank =
-    bench?.rank && bench.rank > status.category.selected ? ` (${bench.rank}e du classement : des nageurs mieux classés n’ont pas participé)` : '';
+    bench?.rank && bench.rank > status.category.selected ? ` (${bench.rank}e du classement : des nageurs mieux classés n’ont pas participé)` : '';
   return (
     <Section title={c.name.replace(/^Championnats de /, '')} action={<ProvisionalBadge c={c} />}>
       <div className="card allround-card">
@@ -317,7 +317,7 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
           </div>
         </div>
         <div className="allround-rule">
-          Pas de temps limite : sélection au classement, connue après le {formatDate(c.window.to)}.
+          Pas de temps limite : sélection au classement, connue après le {formatDate(c.window.to)}.
         </div>
         {ranking && <OfficialBlock ranking={ranking} entry={official} c={c} girl={girl} need={need} total={status.events.length} />}
         {bench && (
@@ -339,7 +339,7 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
             </div>
             <div className="allround-bench-text">
               {bench.gap >= 0
-                ? `${bench.gap.toLocaleString('fr-BE')} points au-dessus du repère : en bonne voie, sans garantie.`
+                ? `${bench.gap.toLocaleString('fr-BE')} points au-dessus du repère : en bonne voie, sans garantie.`
                 : `Encore ${(-bench.gap).toLocaleString('fr-BE')} points pour l’atteindre, soit environ ${bench.perEvent} points de plus sur chacun des ${need} résultats comptés.`}
             </div>
           </div>
@@ -391,23 +391,23 @@ export function AllroundCard({ swimmer, swims }: { swimmer: Swimmer; swims: Swim
         {status.complete
           ? `Assez d’épreuves pour figurer au classement, avec ${status.total.toLocaleString('fr-BE')} points. `
           : need < status.events.length
-            ? `Un temps sur au moins ${need} épreuves est nécessaire pour être classé : encore ${toSwim} à nager. `
-            : `Un temps sur chaque épreuve est nécessaire pour être classé : il manque ${missing.map((e) => e.events.map(eventName).join(' ou ')).join(', ')}. `}
+            ? `Un temps sur au moins ${need} épreuves est nécessaire pour être classé : encore ${toSwim} à nager. `
+            : `Un temps sur chaque épreuve est nécessaire pour être classé : il manque ${missing.map((e) => e.events.map(eventName).join(' ou ')).join(', ')}. `}
         <span className="foot-block">
           <b>La sélection.</b> La fédération classe {girl ? 'toutes les filles' : 'tous les garçons'} de Belgique de la catégorie (âge atteint
         en {c.edition}) sur ce total, avec leur meilleur temps en 25 ou 50 m entre le {formatDate(c.window.from)} et le {formatDate(c.window.to)}.
         Le classement est arrêté à cette date, puis les {status.category.selected} premiers sont sélectionnés (sans compter les nageurs retirés,
         barrés au classement). Personne ne peut donc être sûr
-        d’être qualifié avant : le nombre de points nécessaire dépend des autres nageurs.
+        d’être qualifié avant : le nombre de points nécessaire dépend des autres nageurs.
         {bench &&
-          ` Le repère ${bench.edition} en donne une idée : c’est le total ${girl ? 'de la' : 'du'} ${lastSelected} lors de l’édition ${bench.edition} (classement officiel de la fédération).`}
-        {ranking && ` Le classement officiel de la fédération est relu chaque jour par l’application : les sélectionnés y sont en vert.`}
+          ` Le repère ${bench.edition} en donne une idée : c’est le total ${girl ? 'de la' : 'du'} ${lastSelected} lors de l’édition ${bench.edition} (classement officiel de la fédération).`}
+        {ranking && ` Le classement officiel de la fédération est relu chaque jour par l’application : les sélectionnés y sont en vert.`}
         {official?.events &&
           official.year &&
-          ` Sous chaque épreuve : son rang en Belgique parmi ${girl ? 'les filles nées' : 'les garçons nés'} en ${official.year} qui l’ont nagée, aux points du classement ${ranking?.edition} de la fédération.`}
+          ` Sous chaque épreuve : son rang en Belgique parmi ${girl ? 'les filles nées' : 'les garçons nés'} en ${official.year} qui l’ont nagée, aux points du classement ${ranking?.edition} de la fédération.`}
         {bench &&
           bench.official !== bench.points &&
-          ` La fédération calcule ses points avec un barème World Aquatics plus ancien, environ ${(Math.round(((c.allround?.pointsScale ?? 1) - 1) * 1000) / 10).toLocaleString('fr-BE')} % plus généreux : le repère est ramené au barème de l’application pour comparer ce qui est comparable.`}
+          ` La fédération calcule ses points avec un barème World Aquatics plus ancien, environ ${(Math.round(((c.allround?.pointsScale ?? 1) - 1) * 1000) / 10).toLocaleString('fr-BE')} % plus généreux : le repère est ramené au barème de l’application pour comparer ce qui est comparable.`}
         {c.provisional ? ` Règles de l’édition ${c.limitsEdition}, en attendant celles de ${c.edition}.` : ''}
         </span>
         <a href={c.source} target="_blank" rel="noreferrer">
@@ -441,11 +441,11 @@ export function reachedLabel(s: LimitStatus): string {
 function goalsFoot(summary: { qualified: LimitStatus[] }, shown: Championship[], otherSystem: string | false): { lead: string; more: string } {
   const n = summary.qualified.length;
   const parts = [
-    n > 0 ? `${n} limite${n > 1 ? 's' : ''} atteinte${n > 1 ? 's' : ''}.` : 'Pas encore de limite atteinte : voici les plus proches (à 10 % au plus).',
-    `Ces championnats se gagnent au temps limite : un temps sous la limite, nagé pendant la période de qualification, suffit pour être engagé sur l’épreuve, sans attendre la fin de la période${
+    n > 0 ? `${n} limite${n > 1 ? 's' : ''} atteinte${n > 1 ? 's' : ''}.` : 'Pas encore de limite atteinte : voici les plus proches (à 10 % au plus).',
+    `Ces championnats se gagnent au temps limite : un temps sous la limite, nagé pendant la période de qualification, suffit pour être engagé sur l’épreuve, sans attendre la fin de la période${
       shown.some((c) => c.aOnlyUpTo != null) ? ' (aux championnats Open, la limite B dépend des places restantes)' : ''
     }.`,
-    `Période : ${shown.map((c) => `${championshipShort(c)}, du ${formatDate(c.window.from)} au ${formatDate(c.window.to)}`).join(' ; ')}.`,
+    `Période : ${shown.map((c) => `${championshipShort(c)}, du ${formatDate(c.window.from)} au ${formatDate(c.window.to)}`).join(' ; ')}.`,
   ];
   const prov = shown.find((c) => c.provisional);
   if (prov) {
@@ -454,9 +454,9 @@ function goalsFoot(summary: { qualified: LimitStatus[] }, shown: Championship[],
       .filter((q) => q.championship.provisional)
       .sort((a, b) => a.reached!.cs - a.best!.timeCs - (b.reached!.cs - b.best!.timeCs))[0];
     parts.push(
-      `Les limites ${prov.edition} ne sont pas encore publiées : celles de ${prov.limitsEdition} sont reprises. Si elles deviennent plus rapides, une limite atteinte de justesse peut ne plus suffire${
-        tight ? ` (la plus juste : ${eventLabel(tight.distance, tight.stroke)}, ${gapLabel(tight.reached!.cs - tight.best!.timeCs)} d’avance)` : ''
-      }. C’est pourquoi l’application écrit « atteinte », et « qualifié » une fois les limites ${prov.edition} publiées.`,
+      `Les limites ${prov.edition} ne sont pas encore publiées : celles de ${prov.limitsEdition} sont reprises. Si elles deviennent plus rapides, une limite atteinte de justesse peut ne plus suffire${
+        tight ? ` (la plus juste : ${eventLabel(tight.distance, tight.stroke)}, ${gapLabel(tight.reached!.cs - tight.best!.timeCs)} d’avance)` : ''
+      }. C’est pourquoi l’application écrit « atteinte », et « qualifié » une fois les limites ${prov.edition} publiées.`,
     );
   }
   if (otherSystem) parts.push(otherSystem);
@@ -472,7 +472,7 @@ export function QualifyingGoals({ swimmer, swims, all }: { swimmer: Swimmer; swi
     const c = activeChampionships(data, todayISO()).find((x) =>
       x.allround?.categories.some((cat) => x.edition - swimmer.birthYear! >= cat.minAge && x.edition - swimmer.birthYear! <= cat.maxAge),
     );
-    return c ? `Le championnat ${championshipShort(c)} (plus bas) fonctionne autrement : pas de temps limite, mais une sélection au classement, connue seulement après le ${formatDate(c.window.to)}.` : '';
+    return c ? `Le championnat ${championshipShort(c)} (plus bas) fonctionne autrement : pas de temps limite, mais une sélection au classement, connue seulement après le ${formatDate(c.window.to)}.` : '';
   }, [data, swimmer.birthYear]);
   const summary = useMemo(() => {
     if (!data) return null;

@@ -7,7 +7,7 @@ import { ClubKeyPrompt } from '../components/ClubKey';
 import { useEffect, useState } from 'react';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'download', title: 'Résultats officiels automatiques', text: 'Suivez votre enfant : ses résultats de compétition arrivent tout seuls.' },
+  { icon: 'download', title: 'Résultats officiels automatiques', text: 'Suivez votre enfant : ses résultats de compétition arrivent tout seuls.' },
   { icon: 'chart', title: 'Progression compétition après compétition', text: 'Points, records battus et courbes nage par nage, saison par saison.' },
   { icon: 'trophy', title: 'Records et classements', text: 'Meilleurs temps à vie ou de la saison, en 25\u00a0m et en 50\u00a0m.' },
   { icon: 'calendar', title: 'Programme des compétitions', text: 'Épreuves, séries, lignes, rappels dans le calendrier.' },
@@ -40,7 +40,7 @@ export function Onboarding() {
         <br />
         <span>compte.</span>
       </h1>
-      <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
+      <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
       <div style={{ marginTop: 14 }}>
         <span className="free-tag">✓ Gratuit · sans pub · sans compte</span>
       </div>

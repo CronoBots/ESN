@@ -193,7 +193,7 @@ export function ProgramSwims({
               {fav && (
                 <>
                   <Icon name="heartFill" className="program-fav" />
-                  <span className="sr-only">Suivi : </span>
+                  <span className="sr-only">Suivi : </span>
                 </>
               )}
               {w ? `${w.firstName}${w.lastName ? ` ${w.lastName.charAt(0)}.` : ''}` : 'ESN'}
@@ -251,14 +251,14 @@ export function MeetOverviewSections({ meet, info }: { meet: Meet; info: MeetLiv
           </div>
         </div>
         <div className="section-foot">
-          {overview.organizer ? `Organisation : ${overview.organizer}. ` : ''}Résultats officiels publiés sur{' '}
+          {overview.organizer ? `Organisation : ${overview.organizer}. ` : ''}Résultats officiels publiés sur{' '}
           {isMirrored(meet.liveId) ? 'le livetiming de l’organisateur' : 'live.swimrankings.net'}
           {live ? `, relus toutes les 5 minutes (dernière lecture à ${updated})` : settled ? ', définitifs' : ''}.
         </div>
       </Section>
 
       {table.length > 0 && (
-        <Section id="meet-medals" title="Médailles par club" action={esnIndex >= 0 ? <span className="muted small">ESN : {esnIndex + 1}e</span> : undefined}>
+        <Section id="meet-medals" title="Médailles par club" action={esnIndex >= 0 ? <span className="muted small">ESN : {esnIndex + 1}e</span> : undefined}>
           <div className="card medal-table" role="table" aria-label="Médailles par club">
             <div className="mt-head" role="row">
               <span role="columnheader">Club</span>
@@ -498,7 +498,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         >
           <span className="live-dot" aria-hidden />
           <span className="program-now-text">
-            En cours{current.no != null ? ` : n°\u00a0${current.no}` : ''} · {meetEventLabel(current)}
+            En cours{current.no != null ? ` : n°\u00a0${current.no}` : ''} · {meetEventLabel(current)}
           </span>
           <Icon name="chevronDown" />
         </button>
@@ -546,7 +546,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         </button>
       )}
       <div className="section-foot">
-        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur connu : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
+        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur connu : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
       </div>
     </Section>
   );
@@ -806,7 +806,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
         {foot(
           relay
             ? 'Places et médailles par catégorie d’âge, comme sur la feuille officielle.'
-            : `${computed ? AGE_NOTE : 'Places et médailles par catégorie d’âge, comme sur la feuille officielle.'} PB : temps meilleur que le record du nageur (pour l’ESN, son meilleur temps connu avant la course ; pour les autres clubs, le temps d’engagement), avec le temps gagné en vert.`,
+            : `${computed ? AGE_NOTE : 'Places et médailles par catégorie d’âge, comme sur la feuille officielle.'} PB : temps meilleur que le record du nageur (pour l’ESN, son meilleur temps connu avant la course ; pour les autres clubs, le temps d’engagement), avec le temps gagné en vert.`,
         )}
       </div>
     );
@@ -857,8 +857,8 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
       ))}
       {foot(
         swum
-          ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si le nageur n’a pas encore nagé).'
-          : 'À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.',
+          ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si le nageur n’a pas encore nagé).'
+          : 'À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.',
       )}
     </div>
   );

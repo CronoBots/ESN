@@ -288,7 +288,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   series={series}
                   goalCs={levels?.next?.cs}
                   height={250}
-                  ariaLabel={`Progression sur ${eventLabel(distance, stroke)} : ${valid.length} temps, record ${formatTime(best!.timeCs)}`}
+                  ariaLabel={`Progression sur ${eventLabel(distance, stroke)} : ${valid.length} temps, record ${formatTime(best!.timeCs)}`}
                 />
                 <div className="muted small center" style={{ padding: '4px 0 8px' }}>
                   Plus bas = plus rapide · cercle doré : record{levels?.next ? ` · pointillé : niveau ${levels.next.level}` : ''} · {byPointer('survolez', 'touchez')} la courbe pour le détail
@@ -323,7 +323,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   <div className="tile-label">Dernier temps</div>
                   <div className="tile-value tnum">{formatTime(stats.latest!.timeCs)}</div>
                   <div className={`tile-sub ${stats.latestVsBestCs === 0 ? 'good' : ''}`}>
-                    {stats.latestVsBestCs === 0 ? 'C’est le record !' : `${formatDelta(stats.latestVsBestCs!)} du record`}
+                    {stats.latestVsBestCs === 0 ? 'C’est le record !' : `${formatDelta(stats.latestVsBestCs!)} du record`}
                   </div>
                 </div>
                 {/* Tendance et régularité : seulement quand il y a assez de courses pour les calculer */}

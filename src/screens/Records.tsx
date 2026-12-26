@@ -173,7 +173,7 @@ export function Records() {
               />
             )}
             <div className="section-foot" style={{ marginTop: 18 }}>
-              Points World Aquatics : officiels quand ils sont publiés, sinon calculés (indicatifs).
+              Points World Aquatics : officiels quand ils sont publiés, sinon calculés (indicatifs).
             </div>
           </>
         )}

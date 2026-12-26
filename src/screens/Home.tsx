@@ -25,7 +25,7 @@ export function Home() {
         <div className="page">
           <Empty
             icon="person"
-            title="Quels nageurs suivre ?"
+            title="Quels nageurs suivre ?"
             text="Choisissez dans la liste du club les nageurs à suivre (vos enfants, leurs coéquipiers…) : leurs résultats, records et progression s’afficheront ici."
             action={
               <div className="stack" style={{ width: '100%', maxWidth: 320 }}>
@@ -53,7 +53,7 @@ export function Home() {
           <Empty
             icon="person"
             title="Aucun nageur suivi"
-            text="Choisissez dans la liste du club les nageurs à suivre : leurs résultats arrivent tout seuls."
+            text="Choisissez dans la liste du club les nageurs à suivre : leurs résultats arrivent tout seuls."
             action={
               <button className="btn" onClick={() => openFollow()}>
                 <Icon name="heart" /> Choisir dans la liste du club

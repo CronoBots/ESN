@@ -14,7 +14,7 @@ export function ClubChangeLine({ change, className }: { change: ClubChange; clas
       <div className="row-body">
         <div className="row-title">{change.to == null ? 'Arrivée à l’ESN' : `Passage à ${to}`}</div>
         <div className="row-sub">
-          Avant : {from} (dernière course le {formatDate(change.lastFrom)}). Première course pour {to} le {formatDate(change.firstTo)}.
+          Avant : {from} (dernière course le {formatDate(change.lastFrom)}). Première course pour {to} le {formatDate(change.firstTo)}.
         </div>
       </div>
     </div>

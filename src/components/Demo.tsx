@@ -27,8 +27,8 @@ export function DemoInvite() {
   return (
     <div className="demo-card">
       <div>
-        <b>Pas encore de lien d’invitation ?</b>
-        <span>Découvrez toute l’application avec des nageurs fictifs : rien n’est enregistré sur votre téléphone.</span>
+        <b>Pas encore de lien d’invitation ?</b>
+        <span>Découvrez toute l’application avec des nageurs fictifs : rien n’est enregistré sur votre téléphone.</span>
       </div>
       <button type="button" className="btn ghost block" onClick={startDemo}>
         <Icon name="sparkles" /> Essayer la démo
@@ -41,9 +41,9 @@ export function DemoInvite() {
 export function ClubPitch() {
   return (
     <section className="club-pitch" aria-labelledby="club-pitch-title">
-      <h2 id="club-pitch-title">Votre club aussi ?</h2>
+      <h2 id="club-pitch-title">Votre club aussi ?</h2>
       <p>
-        ESN Compétition est née à l’ESN Seraing. Montrez la démo à votre comité ou à vos entraîneurs : le lien ne contient aucune donnée du club et peut circuler
+        ESN Compétition est née à l’ESN Seraing. Montrez la démo à votre comité ou à vos entraîneurs : le lien ne contient aucune donnée du club et peut circuler
         librement.
       </p>
       <button type="button" className="btn ghost block" onClick={openShareDemo}>

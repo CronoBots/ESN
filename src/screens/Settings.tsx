@@ -157,7 +157,7 @@ export function Settings() {
                   <SyncNowRow />
                 </div>
                 <div className="section-foot">
-                  Rien à faire : inscriptions du club, programme et résultats des organisateurs, historique des saisons passées et nouveaux nageurs de
+                  Rien à faire : inscriptions du club, programme et résultats des organisateurs, historique des saisons passées et nouveaux nageurs de
                   l’ESN arrivent tout seuls. Vérification à chaque ouverture, et toutes les 5 minutes pendant une compétition.
                 </div>
               </Section>
@@ -167,7 +167,7 @@ export function Settings() {
                   <Row icon="list" iconBg="#8e8e93" title="Exporter les résultats (Excel / CSV)" chevron onClick={exportCsv} />
                 </div>
                 <div className="section-foot">
-                  Les données sont gardées sur cet appareil. Sur un autre téléphone, il suffit d’ouvrir l’application : la liste du club et
+                  Les données sont gardées sur cet appareil. Sur un autre téléphone, il suffit d’ouvrir l’application : la liste du club et
                   les résultats reviennent automatiquement&nbsp;; choisissez à nouveau vos nageurs suivis.
                 </div>
               </Section>
@@ -191,9 +191,9 @@ export function Settings() {
                 <div className="list">
                   {!isDemo() && <Row icon="qr" iconBg="#34c759" title="Partager l’application aux parents" sub="Lien d’invitation ou QR code, pour les familles du club" chevron onClick={openShareApp} />}
                   <Row icon="sparkles" iconBg="#5856d6" title="Montrer l’application à un autre club" sub="Démo avec des nageurs fictifs, sans aucune donnée du club" chevron onClick={openShareDemo} />
-                  {isDemo() && <Row icon="users" iconBg="#0a84ff" title="Votre club aussi ?" sub="Demander l’application pour votre club, gratuite" chevron onClick={openClubRequest} />}
+                  {isDemo() && <Row icon="users" iconBg="#0a84ff" title="Votre club aussi ?" sub="Demander l’application pour votre club, gratuite" chevron onClick={openClubRequest} />}
                   {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
-                  <Row icon="edit" iconBg="#ff9500" title="Une idée, un problème ?" sub="Écrire à l’équipe de l’application" chevron onClick={openFeedback} />
+                  <Row icon="edit" iconBg="#ff9500" title="Une idée, un problème ?" sub="Écrire à l’équipe de l’application" chevron onClick={openFeedback} />
                   <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
                 </div>
               </Section>
@@ -209,7 +209,7 @@ export function Settings() {
                     className="row danger"
                     onClick={async () => {
                       const ok = await overlay.confirm({
-                        title: 'Effacer toutes les données ?',
+                        title: 'Effacer toutes les données ?',
                         message: 'Nageurs, courses et compétitions seront supprimés de cet appareil. La liste du club et les résultats reviendront automatiquement.',
                         confirmLabel: 'Tout effacer',
                         destructive: true,
@@ -258,7 +258,7 @@ export function About() {
             <Section title="Points World Aquatics">
               <div className="card pad" style={{ fontSize: 15, lineHeight: 1.5 }}>
                 Points = 1000 × (temps de base ÷ temps)³. Le temps de base est le record du monde de l’épreuve (par bassin et par sexe).
-                Les points officiels publiés avec les résultats sont conservés ; à défaut, ils sont calculés et peuvent différer de quelques
+                Les points officiels publiés avec les résultats sont conservés ; à défaut, ils sont calculés et peuvent différer de quelques
                 points du barème officiel de la saison.
               </div>
             </Section>
@@ -334,7 +334,7 @@ function SyncNowRow() {
       icon="download"
       iconBg="#34c759"
       title={busy ?? 'Vérifier maintenant'}
-      sub={last ? `Dernière vérification : ${relativeDay(toISO(new Date(last)))}` : 'Jamais vérifié'}
+      sub={last ? `Dernière vérification : ${relativeDay(toISO(new Date(last)))}` : 'Jamais vérifié'}
       chevron={!busy}
       onClick={
         busy
@@ -397,8 +397,8 @@ function PushHelpSheet({ close, onGranted }: { close: () => void; onGranted: () 
       }}
     >
       <p className="muted" style={{ margin: '4px 2px 0', lineHeight: 1.45 }}>
-        Le téléphone n’a pas affiché sa demande d’autorisation : c’est lui qui la gère, et après un refus (ou si les notifications sont coupées pour
-        l’application) il ne la propose plus. Il suffit de les autoriser dans ses réglages :
+        Le téléphone n’a pas affiché sa demande d’autorisation : c’est lui qui la gère, et après un refus (ou si les notifications sont coupées pour
+        l’application) il ne la propose plus. Il suffit de les autoriser dans ses réglages :
       </p>
       <ol className="guide-steps">
         {steps.map((st, i) => (
@@ -421,17 +421,17 @@ function PushHelpSheet({ close, onGranted }: { close: () => void; onGranted: () 
           {/* Internet Samsung : dans l'application installée, la demande ne s'affiche pas ; dans un onglet, si */}
           {androidBrowser() === 'samsung' && (
             <>
-              <div className="guide-sub">Le plus simple sur ce téléphone : activer depuis Internet Samsung</div>
+              <div className="guide-sub">Le plus simple sur ce téléphone : activer depuis Internet Samsung</div>
               <p className="muted" style={{ margin: '4px 2px 0', lineHeight: 1.45 }}>
                 L’application tourne dans Internet Samsung, qui n’affiche pas la demande dans l’application installée, mais bien dans un onglet du
-                navigateur :
+                navigateur :
               </p>
               <ol className="guide-steps">
                 {[
                   { title: 'Ouvrez Internet Samsung (le navigateur, pas l’icône ESN Compétition)' },
                   { title: 'Tapez cronobots.github.io/ESN dans la barre d’adresse' },
-                  { title: 'Réglages › Notifications : touchez l’interrupteur' },
-                  { title: 'Touchez « Autoriser » dans la fenêtre qui apparaît en bas', note: 'L’autorisation vaut aussi pour l’application installée.' },
+                  { title: 'Réglages › Notifications : touchez l’interrupteur' },
+                  { title: 'Touchez « Autoriser » dans la fenêtre qui apparaît en bas', note: 'L’autorisation vaut aussi pour l’application installée.' },
                 ].map((st, i) => (
                   <li key={i}>
                     <span className="guide-n" aria-hidden="true">
@@ -447,10 +447,10 @@ function PushHelpSheet({ close, onGranted }: { close: () => void; onGranted: () 
             </>
           )}
           {/* Notifications déjà autorisées pour l'application : c'est le navigateur qui met la demande de côté */}
-          <div className="guide-sub">Déjà autorisées dans le téléphone, et toujours rien ?</div>
+          <div className="guide-sub">Déjà autorisées dans le téléphone, et toujours rien ?</div>
           <p className="muted" style={{ margin: '4px 2px 0', lineHeight: 1.45 }}>
             Alors c’est {androidBrowser() === 'samsung' ? 'Internet Samsung' : 'Chrome'}, le navigateur qui fait tourner l’application, qui met la
-            demande de côté sans l’afficher :
+            demande de côté sans l’afficher :
           </p>
           <ol className="guide-steps">
             {browserHelpSteps().map((st, i) => (
@@ -465,12 +465,12 @@ function PushHelpSheet({ close, onGranted }: { close: () => void; onGranted: () 
               </li>
             ))}
           </ol>
-          <div className="guide-sub">Autre solution : activer depuis Chrome</div>
+          <div className="guide-sub">Autre solution : activer depuis Chrome</div>
           <p className="muted" style={{ margin: '4px 2px 8px', lineHeight: 1.45 }}>
             Dans Chrome, la demande apparaît sous forme de cloche dans la barre d’adresse. Ouvrez l’application dans Chrome (ou tapez
             cronobots.github.io/ESN), allez dans Réglages › Notifications, touchez l’interrupteur, puis la cloche › Autoriser.{' '}
             {androidBrowser() === 'samsung'
-              ? 'Choisissez à nouveau vos nageurs dans Chrome : les notifications arriveront par Chrome.'
+              ? 'Choisissez à nouveau vos nageurs dans Chrome : les notifications arriveront par Chrome.'
               : 'Les nageurs suivis et l’abonnement sont partagés avec l’application installée.'}
           </p>
           <a className="btn block" href={OPEN_IN_CHROME}>
@@ -480,7 +480,7 @@ function PushHelpSheet({ close, onGranted }: { close: () => void; onGranted: () 
       )}
       {notYet && (
         <p className="section-foot push-warn" style={{ margin: '12px 0 0' }}>
-          Pas encore autorisé sur ce téléphone : refaites les étapes ci-dessus, l’interrupteur « Autoriser les notifications » doit être activé.
+          Pas encore autorisé sur ce téléphone : refaites les étapes ci-dessus, l’interrupteur « Autoriser les notifications » doit être activé.
         </p>
       )}
     </SheetLayout>
@@ -527,7 +527,7 @@ function NotificationsSection() {
         setState('off');
       }
     } catch (e) {
-      setProblem(e instanceof PushError ? { text: e.message, detail: e.detail } : { text: 'Activation impossible pour le moment : réessayez.', detail: errorDetail(e) });
+      setProblem(e instanceof PushError ? { text: e.message, detail: e.detail } : { text: 'Activation impossible pour le moment : réessayez.', detail: errorDetail(e) });
       // Rapport de diagnostic anonyme (étape et erreur, sans nom)
       reportPushProblem(e instanceof PushError ? e.stage : 'inattendue', e instanceof PushError ? e.detail : errorDetail(e));
       // Pas de fenêtre de demande : guide pas à pas dans les réglages du téléphone
@@ -563,7 +563,7 @@ function NotificationsSection() {
     if (busy) return;
     // Démonstration : rien n'est activé sur le téléphone (ses vrais réglages restent intacts)
     if (isDemo()) {
-      overlay.toast('Démo : les notifications arrivent avec l’application du club', '🔔');
+      overlay.toast('Démo : les notifications arrivent avec l’application du club', '🔔');
       return;
     }
     if (on && blocked) {
@@ -588,7 +588,7 @@ function NotificationsSection() {
   const updatePrefs = (p: PushPrefs) => {
     setPrefs(p);
     if (isDemo()) return;
-    void setPushPrefs(p, pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
+    void setPushPrefs(p, pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
   };
   // Choix par nageur suivi (à partir de deux) : notifications coupées pour certains
   const muted = new Set(data.settings.pushMuted ?? []);
@@ -599,7 +599,7 @@ function NotificationsSection() {
     if (on) next.delete(id);
     else next.add(id);
     actions.updateSettings({ pushMuted: [...next] });
-    void refreshPush(pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
+    void refreshPush(pushTargets(getState())).catch(() => overlay.toast('Mise à jour impossible pour le moment : réessayez', '⚠️'));
   };
   // Choix enregistrés mais grisés tant que les notifications ne sont pas activées
   const pending = state === 'on' ? '' : ' push-pending';
@@ -679,9 +679,9 @@ function NotificationsSection() {
               (!followed.length
                 ? 'Suivez d’abord un ou plusieurs nageurs pour recevoir leurs résultats.'
                 : !notified.length
-                  ? 'Aucun nageur choisi : activez au moins un nageur ci-dessus pour recevoir ses notifications.'
-                  : `Pour ${names} : chaque résultat officiel (temps, place, écart à son record, course suivante) ou seulement les records perso, le programme dès sa publication (épreuves, heures, séries et couloirs, qualification en finale) et un rappel une vingtaine de minutes avant chaque course, avec l’avancement de la compétition (heures estimées). Infos du club : horaires exceptionnels, stages et annonces, celles d’un groupe seulement s’il est celui de l’un de vos nageurs. Entraînements : un rappel de chaque séance (horaires habituels et séances annoncées par le club) pour le groupe de l’un de vos nageurs, la veille vers 18 h ou le jour même 3 heures avant. Seuls l’adresse de notification de ce téléphone et un code par nageur suivi sont enregistrés, ni nom ni e-mail ; en cas d’échec de l’activation, l’erreur (sans nom) est envoyée au club pour la corriger.`))}
-        {problem?.detail && <span className="push-detail">Détail : {problem.detail}</span>}
+                  ? 'Aucun nageur choisi : activez au moins un nageur ci-dessus pour recevoir ses notifications.'
+                  : `Pour ${names} : chaque résultat officiel (temps, place, écart à son record, course suivante) ou seulement les records perso, le programme dès sa publication (épreuves, heures, séries et couloirs, qualification en finale) et un rappel une vingtaine de minutes avant chaque course, avec l’avancement de la compétition (heures estimées). Infos du club : horaires exceptionnels, stages et annonces, celles d’un groupe seulement s’il est celui de l’un de vos nageurs. Entraînements : un rappel de chaque séance (horaires habituels et séances annoncées par le club) pour le groupe de l’un de vos nageurs, la veille vers 18 h ou le jour même 3 heures avant. Seuls l’adresse de notification de ce téléphone et un code par nageur suivi sont enregistrés, ni nom ni e-mail ; en cas d’échec de l’activation, l’erreur (sans nom) est envoyée au club pour la corriger.`))}
+        {problem?.detail && <span className="push-detail">Détail : {problem.detail}</span>}
       </div>
     </Section>
   );

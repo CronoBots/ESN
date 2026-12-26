@@ -128,7 +128,7 @@ export function LevelGoals({ swimmer, swims }: { swimmer: Swimmer; swims: Swim[]
         ))}
       </div>
       <div className="section-foot">
-        Niveaux de la fédération francophone (Mistral, Trident, Requin) : grille des {gridLabel(next[0].status.gender, next[0].status.age)} en {next[0].status.year}.
+        Niveaux de la fédération francophone (Mistral, Trident, Requin) : grille des {gridLabel(next[0].status.gender, next[0].status.age)} en {next[0].status.year}.
       </div>
     </Section>
   );

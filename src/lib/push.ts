@@ -125,7 +125,7 @@ export function reportPushProblem(stage: string, detail?: string) {
   const info = `${device} · ${installed ? 'application installée' : 'navigateur'} · autorisation ${permission} · version ${build} · ${navigator.userAgent}`;
   void pushRpc('esn_push_report', { p_stage: stage, p_detail: detail ?? null, p_device: info }).catch(() => undefined);
 }
-export const errorDetail = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
+export const errorDetail = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
 
 interface PushEnv {
   device: PushDevice;
@@ -139,24 +139,24 @@ export function pushAdvice(state: PushState, { device, installed }: PushEnv = en
   switch (state) {
     case 'inapp':
       return device === 'ios'
-        ? 'Cette page est ouverte dans le navigateur d’une autre application (WhatsApp, Facebook, Messenger…), qui ne gère pas les notifications : ouvrez-la dans Safari, ajoutez-la à l’écran d’accueil, puis activez les notifications depuis son icône.'
-        : 'Cette page est ouverte dans le navigateur d’une autre application (WhatsApp, Facebook, Messenger…), qui ne gère pas les notifications : ouvrez-la dans Chrome (⋮ › Ouvrir dans Chrome), installez-la sur l’écran d’accueil, puis activez les notifications ici.';
+        ? 'Cette page est ouverte dans le navigateur d’une autre application (WhatsApp, Facebook, Messenger…), qui ne gère pas les notifications : ouvrez-la dans Safari, ajoutez-la à l’écran d’accueil, puis activez les notifications depuis son icône.'
+        : 'Cette page est ouverte dans le navigateur d’une autre application (WhatsApp, Facebook, Messenger…), qui ne gère pas les notifications : ouvrez-la dans Chrome (⋮ › Ouvrir dans Chrome), installez-la sur l’écran d’accueil, puis activez les notifications ici.';
     case 'install':
-      return 'Sur iPhone, les notifications ne fonctionnent que dans l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent) : ouvrez-la depuis son icône, puis activez-les ici.';
+      return 'Sur iPhone, les notifications ne fonctionnent que dans l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent) : ouvrez-la depuis son icône, puis activez-les ici.';
     case 'unsupported':
       return device === 'ios'
-        ? 'Les notifications demandent iOS 16.4 ou plus récent : mettez l’iPhone à jour (Réglages › Général › Mise à jour logicielle), puis activez-les ici.'
+        ? 'Les notifications demandent iOS 16.4 ou plus récent : mettez l’iPhone à jour (Réglages › Général › Mise à jour logicielle), puis activez-les ici.'
         : device === 'android'
-          ? 'Ce navigateur ne gère pas les notifications : ouvrez ESN Compétition dans Chrome (ou Samsung Internet, Firefox), installez-la sur l’écran d’accueil, puis activez-les ici.'
+          ? 'Ce navigateur ne gère pas les notifications : ouvrez ESN Compétition dans Chrome (ou Samsung Internet, Firefox), installez-la sur l’écran d’accueil, puis activez-les ici.'
           : 'Les notifications ne sont pas disponibles sur ce navigateur.';
     case 'denied':
       return device === 'ios'
-        ? 'Les notifications sont bloquées pour ESN Compétition : Réglages de l’iPhone › Notifications › ESN Compétition › Autoriser les notifications, puis revenez ici.'
+        ? 'Les notifications sont bloquées pour ESN Compétition : Réglages de l’iPhone › Notifications › ESN Compétition › Autoriser les notifications, puis revenez ici.'
         : device === 'android'
           ? installed
-            ? 'Les notifications sont bloquées pour ESN Compétition : touchez longuement l’icône de l’application › Infos sur l’appli (ⓘ) › Notifications › Autoriser, puis revenez ici.'
-            : 'Les notifications sont bloquées pour ce site : dans Chrome, touchez le cadenas (ou ⓘ) à gauche de l’adresse › Autorisations › Notifications › Autoriser (ou ⋮ › Paramètres › Paramètres des sites › Notifications), puis revenez ici. Vérifiez aussi que Chrome a le droit d’envoyer des notifications (Paramètres du téléphone › Applications › Chrome › Notifications).'
-          : 'Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du site (cadenas à gauche de l’adresse), puis revenez ici.';
+            ? 'Les notifications sont bloquées pour ESN Compétition : touchez longuement l’icône de l’application › Infos sur l’appli (ⓘ) › Notifications › Autoriser, puis revenez ici.'
+            : 'Les notifications sont bloquées pour ce site : dans Chrome, touchez le cadenas (ou ⓘ) à gauche de l’adresse › Autorisations › Notifications › Autoriser (ou ⋮ › Paramètres › Paramètres des sites › Notifications), puis revenez ici. Vérifiez aussi que Chrome a le droit d’envoyer des notifications (Paramètres du téléphone › Applications › Chrome › Notifications).'
+          : 'Les notifications sont bloquées pour ce site : autorisez-les dans les réglages du site (cadenas à gauche de l’adresse), puis revenez ici.';
     default:
       return null;
   }
@@ -164,22 +164,22 @@ export function pushAdvice(state: PushState, { device, installed }: PushEnv = en
 
 /** Réglage des notifications de l'application installée sur Android (la demande peut ne jamais s'afficher). */
 const ANDROID_APP_SETTINGS =
-  'appui long sur l’icône ESN Compétition › Infos sur l’appli (ⓘ) › Notifications › Autoriser (si ce menu n’existe pas : Paramètres du téléphone › Applications › Chrome › Notifications)';
+  'appui long sur l’icône ESN Compétition › Infos sur l’appli (ⓘ) › Notifications › Autoriser (si ce menu n’existe pas : Paramètres du téléphone › Applications › Chrome › Notifications)';
 
 /** Pendant la demande d'autorisation. */
 export function pushWaitAdvice({ device, installed }: PushEnv = env()): string {
-  if (device !== 'android') return 'Touchez « Autoriser » dans la fenêtre qui s’affiche.';
+  if (device !== 'android') return 'Touchez « Autoriser » dans la fenêtre qui s’affiche.';
   return installed
-    ? `Touchez « Autoriser » dans la fenêtre qui s’affiche. Si rien n’apparaît : ${ANDROID_APP_SETTINGS}, puis revenez ici : l’activation se termine toute seule.`
-    : 'Touchez « Autoriser » dans la fenêtre qui s’affiche. Si rien n’apparaît, Chrome a mis la demande de côté : touchez l’icône de cloche ou le cadenas à gauche de l’adresse › Notifications › Autoriser ; l’activation se termine toute seule.';
+    ? `Touchez « Autoriser » dans la fenêtre qui s’affiche. Si rien n’apparaît : ${ANDROID_APP_SETTINGS}, puis revenez ici : l’activation se termine toute seule.`
+    : 'Touchez « Autoriser » dans la fenêtre qui s’affiche. Si rien n’apparaît, Chrome a mis la demande de côté : touchez l’icône de cloche ou le cadenas à gauche de l’adresse › Notifications › Autoriser ; l’activation se termine toute seule.';
 }
 
 /** Aucune réponse à la demande d'autorisation (fenêtre jamais affichée). */
 function noAnswerAdvice({ device, installed }: PushEnv): string {
-  if (device !== 'android') return 'Pas de réponse à la demande d’autorisation : si vous avez autorisé entre-temps, touchez à nouveau l’interrupteur.';
+  if (device !== 'android') return 'Pas de réponse à la demande d’autorisation : si vous avez autorisé entre-temps, touchez à nouveau l’interrupteur.';
   return installed
-    ? `Aucune fenêtre d’autorisation ne s’est affichée. Autorisez les notifications dans les réglages du téléphone : ${ANDROID_APP_SETTINGS}. Revenez ensuite ici : l’activation se termine toute seule. Autre solution : ouvrez cronobots.github.io/ESN dans Chrome, touchez l’interrupteur, puis la cloche dans la barre d’adresse › Autoriser.`
-    : 'Aucune fenêtre d’autorisation ne s’est affichée : touchez la cloche ou le cadenas à gauche de l’adresse › Notifications › Autoriser ; l’activation se termine toute seule. Sinon : Paramètres du téléphone › Applications › Chrome › Notifications › Autoriser, puis touchez à nouveau l’interrupteur.';
+    ? `Aucune fenêtre d’autorisation ne s’est affichée. Autorisez les notifications dans les réglages du téléphone : ${ANDROID_APP_SETTINGS}. Revenez ensuite ici : l’activation se termine toute seule. Autre solution : ouvrez cronobots.github.io/ESN dans Chrome, touchez l’interrupteur, puis la cloche dans la barre d’adresse › Autoriser.`
+    : 'Aucune fenêtre d’autorisation ne s’est affichée : touchez la cloche ou le cadenas à gauche de l’adresse › Notifications › Autoriser ; l’activation se termine toute seule. Sinon : Paramètres du téléphone › Applications › Chrome › Notifications › Autoriser, puis touchez à nouveau l’interrupteur.';
 }
 
 /**
@@ -190,31 +190,31 @@ function noAnswerAdvice({ device, installed }: PushEnv): string {
 export function pushHelpSteps({ device, installed }: PushEnv = env()): { title: string; note?: string }[] {
   if (device === 'android' && installed)
     return [
-      { title: 'Sur l’écran d’accueil, appui long sur l’icône ESN Compétition', note: 'Un petit menu s’ouvre. Sinon : Paramètres du téléphone › Applications › ESN Compétition.' },
-      { title: 'Touchez « Infos sur l’appli » (ⓘ)' },
-      { title: 'Touchez « Notifications »' },
-      { title: 'Activez « Autoriser les notifications »', note: 'Selon le téléphone : « Afficher les notifications ».' },
-      { title: 'Revenez dans ESN Compétition', note: 'L’activation se termine toute seule ; sinon, touchez « J’ai autorisé ».' },
+      { title: 'Sur l’écran d’accueil, appui long sur l’icône ESN Compétition', note: 'Un petit menu s’ouvre. Sinon : Paramètres du téléphone › Applications › ESN Compétition.' },
+      { title: 'Touchez « Infos sur l’appli » (ⓘ)' },
+      { title: 'Touchez « Notifications »' },
+      { title: 'Activez « Autoriser les notifications »', note: 'Selon le téléphone : « Afficher les notifications ».' },
+      { title: 'Revenez dans ESN Compétition', note: 'L’activation se termine toute seule ; sinon, touchez « J’ai autorisé ».' },
     ];
   if (device === 'android')
     return [
       { title: 'Touchez le cadenas (ou ⓘ) à gauche de l’adresse, en haut', note: 'Ou la petite cloche barrée, si elle apparaît.' },
-      { title: 'Touchez « Autorisations », puis « Notifications »' },
-      { title: 'Choisissez « Autoriser »' },
-      { title: 'Revenez sur la page', note: 'L’activation se termine toute seule ; sinon, touchez « J’ai autorisé ».' },
+      { title: 'Touchez « Autorisations », puis « Notifications »' },
+      { title: 'Choisissez « Autoriser »' },
+      { title: 'Revenez sur la page', note: 'L’activation se termine toute seule ; sinon, touchez « J’ai autorisé ».' },
     ];
   if (device === 'ios')
     return [
       { title: 'Ouvrez les Réglages de l’iPhone' },
       { title: 'Notifications › ESN Compétition' },
-      { title: 'Activez « Autoriser les notifications »' },
-      { title: 'Revenez dans ESN Compétition', note: 'Puis touchez « J’ai autorisé ».' },
+      { title: 'Activez « Autoriser les notifications »' },
+      { title: 'Revenez dans ESN Compétition', note: 'Puis touchez « J’ai autorisé ».' },
     ];
   return [{ title: 'Cliquez sur le cadenas à gauche de l’adresse', note: 'Notifications › Autoriser, puis revenez sur la page.' }];
 }
 
 /** Aide en plus pour Android : Chrome lui-même doit pouvoir notifier. */
-export const androidChromeNote = 'Toujours rien ? Paramètres du téléphone › Applications › Chrome › Notifications › Autoriser, puis recommencez.';
+export const androidChromeNote = 'Toujours rien ? Paramètres du téléphone › Applications › Chrome › Notifications › Autoriser, puis recommencez.';
 
 /** Navigateur qui fait tourner l'application sur Android : Chrome ou Internet Samsung. */
 export const androidBrowser = (ua = navigator.userAgent): 'samsung' | 'chrome' => (/SamsungBrowser/i.test(ua) ? 'samsung' : 'chrome');
@@ -228,15 +228,15 @@ export function browserHelpSteps(browser = androidBrowser()): { title: string; n
   return browser === 'samsung'
     ? [
         { title: 'Ouvrez l’application Internet Samsung (le navigateur)' },
-        { title: 'Menu (☰) › Paramètres › Sites et téléchargements', note: 'Selon la version : Confidentialité et sécurité › Autorisations de site.' },
-        { title: 'Notifications : cherchez cronobots.github.io et choisissez « Autoriser »', note: 'S’il n’y est pas, activez « Demander avant d’autoriser ».' },
+        { title: 'Menu (☰) › Paramètres › Sites et téléchargements', note: 'Selon la version : Confidentialité et sécurité › Autorisations de site.' },
+        { title: 'Notifications : cherchez cronobots.github.io et choisissez « Autoriser »', note: 'S’il n’y est pas, activez « Demander avant d’autoriser ».' },
         { title: 'Revenez dans ESN Compétition et touchez à nouveau l’interrupteur' },
       ]
     : [
         { title: 'Ouvrez Chrome (le navigateur)' },
         { title: '⋮ › Paramètres › Paramètres des sites › Notifications' },
-        { title: 'Désactivez « Utiliser des messages plus discrets »', note: 'Chrome cache alors la demande : dans l’application installée, elle ne s’affiche jamais.' },
-        { title: 'Si cronobots.github.io est dans « Bloqué » ou « Non autorisé » : touchez-le › Autoriser' },
+        { title: 'Désactivez « Utiliser des messages plus discrets »', note: 'Chrome cache alors la demande : dans l’application installée, elle ne s’affiche jamais.' },
+        { title: 'Si cronobots.github.io est dans « Bloqué » ou « Non autorisé » : touchez-le › Autoriser' },
         { title: 'Revenez dans ESN Compétition et touchez à nouveau l’interrupteur' },
       ];
 }
@@ -274,25 +274,25 @@ export function watchPermission(cb: () => void): () => void {
 /** Autorisation ni donnée ni refusée (fenêtre fermée, ou mise de côté par le navigateur). */
 function dismissedAdvice({ device, installed }: PushEnv): string {
   return device === 'android' && !installed
-    ? 'L’autorisation n’a pas été donnée : réessayez et touchez « Autoriser ». Si aucune fenêtre ne s’affiche, touchez le cadenas (ou la cloche) à gauche de l’adresse › Notifications › Autoriser, puis réessayez.'
-    : 'L’autorisation n’a pas été donnée : réessayez et touchez « Autoriser ».';
+    ? 'L’autorisation n’a pas été donnée : réessayez et touchez « Autoriser ». Si aucune fenêtre ne s’affiche, touchez le cadenas (ou la cloche) à gauche de l’adresse › Notifications › Autoriser, puis réessayez.'
+    : 'L’autorisation n’a pas été donnée : réessayez et touchez « Autoriser ».';
 }
 
 /** Inscription refusée par le service de notification du navigateur (Google pour Chrome sur Android). */
 export function subscribeAdvice(e: unknown, device: PushDevice = pushDevice()): string {
   const name = e instanceof Error ? e.name : '';
   const message = e instanceof Error ? e.message : String(e);
-  if (name === 'NotAllowedError') return 'Le navigateur refuse l’inscription aux notifications : autorisez-les pour ce site (cadenas à gauche de l’adresse), puis réessayez.';
+  if (name === 'NotAllowedError') return 'Le navigateur refuse l’inscription aux notifications : autorisez-les pour ce site (cadenas à gauche de l’adresse), puis réessayez.';
   // Chrome : notifications interdites au navigateur lui-même (réglages du téléphone) ou navigation privée
   if (/permission denied/i.test(message))
     return device === 'android'
-      ? 'Le téléphone n’autorise pas les notifications de Chrome : Paramètres du téléphone › Applications › Chrome (ou ESN Compétition si elle est installée) › Notifications › Autoriser. Elles ne fonctionnent pas non plus en navigation privée. Puis réessayez.'
-      : 'Le navigateur n’a pas le droit d’envoyer des notifications (réglages du système, ou navigation privée) : autorisez-les, puis réessayez.';
+      ? 'Le téléphone n’autorise pas les notifications de Chrome : Paramètres du téléphone › Applications › Chrome (ou ESN Compétition si elle est installée) › Notifications › Autoriser. Elles ne fonctionnent pas non plus en navigation privée. Puis réessayez.'
+      : 'Le navigateur n’a pas le droit d’envoyer des notifications (réglages du système, ou navigation privée) : autorisez-les, puis réessayez.';
   if (name === 'AbortError' || /push service|registration failed/i.test(message))
     return device === 'android'
-      ? 'Le service de notifications de Google a refusé l’inscription. Il faut les services Google Play à jour (absents des Huawei récents) ; dans Brave, activez Paramètres › Confidentialité et sécurité › « Utiliser les services Google pour les messages push ». Sinon, ouvrez l’application dans Chrome et réessayez.'
-      : 'Le service de notifications du navigateur a refusé l’inscription : réessayez dans un moment, ou depuis un autre navigateur.';
-  return 'L’inscription aux notifications a échoué : réessayez dans un moment.';
+      ? 'Le service de notifications de Google a refusé l’inscription. Il faut les services Google Play à jour (absents des Huawei récents) ; dans Brave, activez Paramètres › Confidentialité et sécurité › « Utiliser les services Google pour les messages push ». Sinon, ouvrez l’application dans Chrome et réessayez.'
+      : 'Le service de notifications du navigateur a refusé l’inscription : réessayez dans un moment, ou depuis un autre navigateur.';
+  return 'L’inscription aux notifications a échoué : réessayez dans un moment.';
 }
 
 /** Promesse limitée dans le temps (le service hors connexion peut ne jamais être prêt). */
@@ -319,7 +319,7 @@ function keyBytes(b64: string): Uint8Array {
 }
 
 const worker = () =>
-  within(navigator.serviceWorker.ready, 15000, 'Le service de l’application n’est pas prêt : fermez puis rouvrez l’application (ou rechargez la page), puis réessayez.', 'service');
+  within(navigator.serviceWorker.ready, 15000, 'Le service de l’application n’est pas prêt : fermez puis rouvrez l’application (ou rechargez la page), puis réessayez.', 'service');
 
 async function subscription(create: boolean): Promise<PushSubscription | null> {
   const reg = await worker();
@@ -348,17 +348,17 @@ async function save(sub: PushSubscription, swimmers: Swimmer[], force = false) {
  * `on` ou `denied` ; en cas d'échec, une PushError explique quoi faire.
  */
 export async function enablePush(swimmers: Swimmer[]): Promise<PushState> {
-  if (isDemo()) throw new PushError('Démonstration : les notifications arrivent avec l’application du club, pour vos vrais nageurs.', undefined, 'demo');
+  if (isDemo()) throw new PushError('Démonstration : les notifications arrivent avec l’application du club, pour vos vrais nageurs.', undefined, 'demo');
   let permission: NotificationPermission;
   try {
     // Demande mise de côté par le navigateur (Chrome sur Android) : pas de réponse, l'interrupteur est rendu
     permission = await within(Notification.requestPermission(), env().device === 'android' ? 5000 : 10000, noAnswerAdvice(env()), 'autorisation-sans-reponse');
   } catch (e) {
     if (e instanceof PushError) throw e;
-    throw new PushError('La demande d’autorisation n’a pas pu s’afficher : réessayez.', errorDetail(e), 'autorisation-erreur');
+    throw new PushError('La demande d’autorisation n’a pas pu s’afficher : réessayez.', errorDetail(e), 'autorisation-erreur');
   }
   if (permission === 'denied') return 'denied';
-  if (permission !== 'granted') throw new PushError(dismissedAdvice(env()), `autorisation : ${permission}`, 'autorisation-ignoree');
+  if (permission !== 'granted') throw new PushError(dismissedAdvice(env()), `autorisation : ${permission}`, 'autorisation-ignoree');
   let sub: PushSubscription | null;
   try {
     sub = await subscription(true);
@@ -369,7 +369,7 @@ export async function enablePush(swimmers: Swimmer[]): Promise<PushState> {
   try {
     await save(sub, swimmers, true);
   } catch (e) {
-    throw new PushError('Le serveur du club n’a pas enregistré l’abonnement : vérifiez la connexion internet et réessayez dans un moment.', errorDetail(e), 'serveur');
+    throw new PushError('Le serveur du club n’a pas enregistré l’abonnement : vérifiez la connexion internet et réessayez dans un moment.', errorDetail(e), 'serveur');
   }
   write(ON, '1');
   // Confirmation sur le téléphone : les notifications s'affichent bien

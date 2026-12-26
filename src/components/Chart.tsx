@@ -292,7 +292,7 @@ export function StrokeBars({
   return (
     <div role="list">
       {rows.map((r) => (
-        <div className="hbar" key={r.key} role="listitem" aria-label={`${r.label} : ${r.value ?? 'aucun'} points`}>
+        <div className="hbar" key={r.key} role="listitem" aria-label={`${r.label} : ${r.value ?? 'aucun'} points`}>
           <span className="hstack" style={{ gap: 8 }}>
             <span className="stroke-dot" style={{ background: r.color }} />
             {r.label}

@@ -224,7 +224,7 @@ export function Poolside({ id }: { id: string }) {
     : syncing
       ? 'Actualisation…'
       : !online
-        ? `Hors connexion${lastCheck ? ` : données de ${new Date(lastCheck).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}` : ''}`
+        ? `Hors connexion${lastCheck ? ` : données de ${new Date(lastCheck).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}` : ''}`
         : ago == null
           ? null
           : ago < 1
@@ -244,7 +244,7 @@ export function Poolside({ id }: { id: string }) {
     const time = upNext.at ?? upNext.planned;
     const left = time ? toMin(time) - nowMin : null;
     const wait = left == null || left <= 0 ? null : left < 60 ? `${left} min` : `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, '0')}`;
-    return `Prochain départ : ${where(upNext)}${time ? ` · ≈ ${time}` : ''}${wait ? ` (dans ${wait})` : ''}`;
+    return `Prochain départ : ${where(upNext)}${time ? ` · ≈ ${time}` : ''}${wait ? ` (dans ${wait})` : ''}`;
   })();
   /** Nageurs dans l'eau, sans doublon ; au-delà de 4, « et N autres » (la liste détaillée suit). */
   const waterLine = (() => {
@@ -261,7 +261,7 @@ export function Poolside({ id }: { id: string }) {
     }
     try {
       await navigator.clipboard.writeText(text);
-      overlay.toast('Programme copié : collez-le dans le groupe des parents', '📋');
+      overlay.toast('Programme copié : collez-le dans le groupe des parents', '📋');
     } catch {
       overlay.toast('Copie impossible sur cet appareil', '⚠️');
     }
@@ -302,7 +302,7 @@ export function Poolside({ id }: { id: string }) {
               s.status !== 'OK' ? (
                 <>
                   {{ DSQ: 'Disqualification', DNS: 'Forfait', DNF: 'Abandon', OK: '' }[s.status]}
-                  {dsqReason && <span className="pool-dsq-reason">Motif : {dsqReason}</span>}
+                  {dsqReason && <span className="pool-dsq-reason">Motif : {dsqReason}</span>}
                 </>
               ) : (
                 [s.place ? <PlaceLabel key="p" place={s.place} round={s.round} /> : null, s.entryCs && s.timeCs != null ? `eng.\u00a0${formatTime(s.entryCs)} (${formatDelta(s.timeCs - s.entryCs)})` : null]
@@ -411,9 +411,9 @@ export function Poolside({ id }: { id: string }) {
               {current || inWater.length ? <span className="live-dot" aria-hidden="true" /> : null}
               <span>
                 {current
-                  ? `Épreuve en cours : n° ${current.no} · ${eventLabel(current.distance, current.stroke ?? 'FREE')}`
+                  ? `Épreuve en cours : n° ${current.no} · ${eventLabel(current.distance, current.stroke ?? 'FREE')}`
                   : inWater.length
-                    ? `Dans l’eau : ${waterLine}`
+                    ? `Dans l’eau : ${waterLine}`
                     : allDone
                       ? 'Toutes les courses de la journée sont terminées'
                       : (nextLine ?? 'Compétition en cours')}
@@ -455,7 +455,7 @@ export function Poolside({ id }: { id: string }) {
         </div>
 
         <div className="section-foot" style={{ marginTop: 16 }}>
-          Heures estimées d’après les listes de départ de l’organisateur, recalées sur l’épreuve en cours. « À l’appel » : série dans moins de 25
+          Heures estimées d’après les listes de départ de l’organisateur, recalées sur l’épreuve en cours. « À l’appel » : série dans moins de 25
           minutes, le moment d’envoyer le nageur à la chambre d’appel.
         </div>
       </div>

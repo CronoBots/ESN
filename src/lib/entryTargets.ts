@@ -62,5 +62,5 @@ export const REACH = 0.1;
  */
 export function entryNote(entryCs: number | null | undefined, pbCs: number | null | undefined): string | null {
   if (entryCs == null || pbCs == null || entryCs >= pbCs) return null;
-  return `Engagé en ${formatTime(entryCs)}, plus vite que son record connu : c’est le temps annoncé par le club à l’inscription (course absente de son historique ou temps estimé). Il sert seulement à placer les nageurs dans les séries. La référence reste son record perso : sous ${formatTime(pbCs)}, c’est un PB.`;
+  return `Engagé en ${formatTime(entryCs)}, plus vite que son record connu : c’est le temps annoncé par le club à l’inscription (course absente de son historique ou temps estimé). Il sert seulement à placer les nageurs dans les séries. La référence reste son record perso : sous ${formatTime(pbCs)}, c’est un PB.`;
 }

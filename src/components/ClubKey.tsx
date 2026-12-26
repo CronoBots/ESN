@@ -26,7 +26,7 @@ export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; 
     if (ok) {
       overlay.toast('Bienvenue dans ESN Compétition', '✅');
       onOpen?.();
-    } else overlay.toast(navigator.onLine ? 'Ce lien n’ouvre plus l’application : demandez le lien à jour à un parent du club' : 'Pas de connexion internet', '⚠️');
+    } else overlay.toast(navigator.onLine ? 'Ce lien n’ouvre plus l’application : demandez le lien à jour à un parent du club' : 'Pas de connexion internet', '⚠️');
   };
 
   const paste = async () => {
@@ -50,7 +50,7 @@ export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; 
             <>
               <b>Nouveau lien d’invitation à ouvrir</b>
               <span>
-                Le club a changé la clé d’accès de l’application, par sécurité. Ce téléphone a encore l’ancienne : ouvrez une fois le
+                Le club a changé la clé d’accès de l’application, par sécurité. Ce téléphone a encore l’ancienne : ouvrez une fois le
                 nouveau lien d’invitation pour retrouver la liste du club et les nouveaux résultats.
               </span>
             </>
@@ -93,8 +93,8 @@ export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; 
       )}
       <p className="club-key-help">
         {renew
-          ? 'Lien reçu par WhatsApp ou e-mail : copiez-le, puis touchez « Coller le lien d’invitation ». Inutile de réinstaller l’application.'
-          : 'Application déjà installée sur iPhone : copiez le lien reçu (WhatsApp, e-mail…), puis touchez « Coller le lien d’invitation ».'}
+          ? 'Lien reçu par WhatsApp ou e-mail : copiez-le, puis touchez « Coller le lien d’invitation ». Inutile de réinstaller l’application.'
+          : 'Application déjà installée sur iPhone : copiez le lien reçu (WhatsApp, e-mail…), puis touchez « Coller le lien d’invitation ».'}
       </p>
     </div>
   );

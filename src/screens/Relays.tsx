@@ -143,8 +143,8 @@ export function Relays({ id }: { id: string }) {
         )}
 
         <div className="section-foot" style={{ marginTop: 16 }}>
-          Somme des records perso en 50 m (bassin de {courseLabel(meet.course)}) : une estimation, les départs lancés du relais font souvent
-          mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}
+          Somme des records perso en 50 m (bassin de {courseLabel(meet.course)}) : une estimation, les départs lancés du relais font souvent
+          mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}
         </div>
       </div>
     </>

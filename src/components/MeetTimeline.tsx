@@ -67,7 +67,7 @@ export function TimelineMeetCard({
           <div className="row-sub">{meta.join('\u00a0· ')}</div>
           <div className="tl-badges">
             {otherClub && (
-              <span className="badge other-club" title={`Nagé pour ${otherClub} : temps personnels, hors records du club`}>
+              <span className="badge other-club" title={`Nagé pour ${otherClub} : temps personnels, hors records du club`}>
                 {otherClub}
               </span>
             )}
@@ -180,7 +180,7 @@ export function EvolutionCard({ timeline, swimmer, limit }: { timeline: Timeline
         }}
       />
       <div className="evo-foot">
-        Chaque colonne = la meilleure course d’une compétition (points World Aquatics : plus c’est haut, mieux c’est).
+        Chaque colonne = la meilleure course d’une compétition (points World Aquatics : plus c’est haut, mieux c’est).
         {total !== 0 && ` ${total > 0 ? '+' : '−'}${Math.abs(total)} pts depuis la première compétition suivie.`}
       </div>
     </div>

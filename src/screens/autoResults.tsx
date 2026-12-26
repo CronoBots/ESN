@@ -67,7 +67,7 @@ export async function findResultsNow(firstName?: string, swimmerId?: string) {
       const waiting = swimmerId ? awaitingMeets(getState(), swimmerId)[0] : undefined;
       overlay.toast(
         waiting
-          ? `Résultats du ${waiting.meet.name} pas encore publiés par l’organisateur : ils s’ajouteront tout seuls`
+          ? `Résultats du ${waiting.meet.name} pas encore publiés par l’organisateur : ils s’ajouteront tout seuls`
           : r.entries
             ? resultsMessage({ added: r.entries, swimmers: r.entrySwimmers }, 'programme')
             : firstName

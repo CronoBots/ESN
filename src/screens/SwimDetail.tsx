@@ -65,7 +65,7 @@ export function SwimDetail({ id }: { id: string }) {
   const share = async () => {
     if (!swimmer || !t) return;
     const txt = `${swimmer.firstName} a nagé le ${eventLabel(swim.distance, swim.stroke)} (${courseLabel(swim.course)}) en ${formatTime(t)}${
-      pb?.isPB && pb.deltaCs != null ? ` — nouveau record personnel (${formatDelta(pb.deltaCs)}) ! 🎉` : ''
+      pb?.isPB && pb.deltaCs != null ? ` — nouveau record personnel (${formatDelta(pb.deltaCs)}) ! 🎉` : ''
     }${meet ? ` · ${meet.name}` : ''} · ${swimDate(swim)}`;
     try {
       if (navigator.share) await navigator.share({ text: txt });
@@ -121,7 +121,7 @@ export function SwimDetail({ id }: { id: string }) {
                 </div>
                 {pb?.isPB && pb.prevBestCs != null && (
                   <div className="muted small" style={{ marginTop: 6 }}>
-                    Ancien record : {formatTime(pb.prevBestCs)}
+                    Ancien record : {formatTime(pb.prevBestCs)}
                   </div>
                 )}
                 {t != null && swim.status === 'OK' && (
@@ -204,7 +204,7 @@ export function SwimDetail({ id }: { id: string }) {
                         const second = laps.slice(laps.length - half).reduce((a, l) => a + l.cs, 0);
                         const diff = second - first;
                         return diff < 0
-                          ? `Split négatif : 2e moitié plus rapide de ${formatTime(-diff)}. Belle gestion de course !`
+                          ? `Split négatif : 2e moitié plus rapide de ${formatTime(-diff)}. Belle gestion de course !`
                           : `2e moitié plus lente de ${formatTime(diff)}.`;
                       })()}
                     </div>
@@ -253,7 +253,7 @@ export function SwimDetail({ id }: { id: string }) {
               </div>
               {dsqReason ? (
                 <div className="card pad dsq-reason-card" style={{ marginTop: 10, whiteSpace: 'pre-wrap', fontSize: 15 }}>
-                  <b>Motif de disqualification :</b> {dsqReason}
+                  <b>Motif de disqualification :</b> {dsqReason}
                 </div>
               ) : swim.notes ? (
                 <div className="card pad" style={{ marginTop: 10, whiteSpace: 'pre-wrap', fontSize: 15 }}>

@@ -92,7 +92,7 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
           { id: 'season', label: 'Saison' },
         ]}
       />
-      <div className="card agenda">
+      <div className="card agenda-card">
         <div className="agenda-nav">
           <button type="button" className="icon-btn" aria-label={`${unit} précéden${suffix}`} onClick={() => setAt(agendaStep(mode, at.cursor, -1))}>
             <Icon name="chevronLeft" />
@@ -243,7 +243,7 @@ function MonthView({ cursor, items, today, day, onDay }: { cursor: string; items
               className={`agenda-day${cls}${d.slice(0, 7) !== month ? ' out' : ''}${d === today ? ' today' : ''}${d === day ? ' selected' : ''}`}
               aria-pressed={d === day}
               aria-current={d === today ? 'date' : undefined}
-              aria-label={`${formatLongDay(d)}${on.length ? ` : ${summary(on)}` : ''}`}
+              aria-label={`${formatLongDay(d)}${on.length ? ` : ${summary(on)}` : ''}`}
               onClick={() => onDay(d)}
             >
               <span className="agenda-num">{Number(d.slice(8))}</span>
@@ -277,7 +277,7 @@ function SeasonView({ cursor, items, today, onMonth }: { cursor: string; items: 
             type="button"
             className={`agenda-mini${today.slice(0, 7) === m.slice(0, 7) ? ' now' : ''}`}
             onClick={() => onMonth(m)}
-            aria-label={`${capitalize(formatMonthYear(m))}${count ? ` : ${count}` : ''}`}
+            aria-label={`${capitalize(formatMonthYear(m))}${count ? ` : ${count}` : ''}`}
           >
             <b>{capitalize(formatMonthYear(m).split(NB)[0])}</b>
             <span className="agenda-mini-grid" aria-hidden="true">

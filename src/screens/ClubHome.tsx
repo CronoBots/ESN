@@ -20,7 +20,7 @@ export function ClubHome() {
   // Le club a changé de clé et ce téléphone ne l'a pas reçue : lien d'invitation à rouvrir
   const expired = !!useData().settings.club?.expired;
   const renew = expired && (
-    <Section title="Accès au club" footer="Vos nageurs suivis et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">
+    <Section title="Accès au club" footer="Vos nageurs suivis et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">
       <ClubKeyPrompt renew />
     </Section>
   );

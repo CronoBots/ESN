@@ -119,8 +119,8 @@ describe('bord de bassin : ordre de passage du club', () => {
     const text = poolsideText({ name: 'Meeting Test' }, DAY, plan.items, names);
     expect(text).toContain('Meeting Test · sam. 12/12');
     expect(text).toContain('≈ 09:38 · Ép. 6 · 50 m Brasse');
-    expect(text).toContain('  Leo E. : série 1, ligne 5');
-    expect(text).toContain('  Arthur E. : 45.00');
+    expect(text).toContain('  Leo E. : série 1, ligne 5');
+    expect(text).toContain('  Arthur E. : 45.00');
     expect(text).toContain('https://cronobots.github.io/ESN/');
   });
 });

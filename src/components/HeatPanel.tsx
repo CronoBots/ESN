@@ -31,15 +31,15 @@ export function rowSub(r: SheetRow, extra?: string | null): string {
 const MEDAL = ['', 'or', 'argent', 'bronze'];
 
 /** Feuille de résultats marquée provisoire par l'organisateur. */
-export const PROVISIONAL_NOTE = 'Résultats provisoires : l’organisateur peut encore les corriger (réclamations, vérification des temps).';
+export const PROVISIONAL_NOTE = 'Résultats provisoires : l’organisateur peut encore les corriger (réclamations, vérification des temps).';
 
 /** Classement publié mais pas lu entièrement (mise en page de la feuille inconnue de l'application). */
 export const UNREADABLE_NOTE =
-  'Les résultats de cette épreuve sont publiés, mais l’application n’a pas pu lire toute la feuille de l’organisateur : le classement complet est sur la feuille officielle. Les temps des nageurs de l’ESN sont bien enregistrés.';
+  'Les résultats de cette épreuve sont publiés, mais l’application n’a pas pu lire toute la feuille de l’organisateur : le classement complet est sur la feuille officielle. Les temps des nageurs de l’ESN sont bien enregistrés.';
 
 /** Classement par âge calculé par l'application (l'organisateur n'en publie qu'un, tous âges). */
 export const AGE_NOTE =
-  'Par année : places calculées par l’application parmi les nageurs nés la même année (âge = année de la course − année de naissance). L’organisateur ne publie qu’un classement tous âges : ces places ne sont pas officielles, le podium et les médailles sont ceux du classement officiel.';
+  'Par année : places calculées par l’application parmi les nageurs nés la même année (âge = année de la course − année de naissance). L’organisateur ne publie qu’un classement tous âges : ces places ne sont pas officielles, le podium et les médailles sont ceux du classement officiel.';
 
 /** Titre d'un groupe du classement par année calculé : « Nés en 2015 · 11 ans ». */
 export const bornTitle = (g: { category?: string; born?: number }) => (g.born ? `Nés en ${g.born} · ${g.category}` : (g.category ?? 'Classement'));
@@ -228,7 +228,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const placeNote = (
     computed
       ? [
-          mineOverall?.overall ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length} au classement officiel (tous âges)` : null,
+          mineOverall?.overall ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length} au classement officiel (tous âges)` : null,
           mineOfficial ? podiumGap(officialRows!, mineOfficial) : null,
           mineCat?.place
             ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length} parmi les ${swimmer.gender === 'F' ? 'nées' : 'nés'} en ${mineGroup!.born} (calcul de l’application, pas un classement officiel)`
@@ -236,7 +236,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
         ]
       : [
           mineOverall?.overall
-            ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length}${groups.length > 1 ? ' au général' : inCat(groups[0]?.category)}`
+            ? `${swimmer.firstName} : ${placeLabel(mineOverall.overall)} sur ${overall.length}${groups.length > 1 ? ' au général' : inCat(groups[0]?.category)}`
             : null,
           groups.length > 1 && mineCat?.place ? `${placeLabel(mineCat.place)} sur ${mineGroup!.rows.length}${inCat(mineGroup!.category) || ' dans sa catégorie'}` : null,
           mineGroup && mineCat ? podiumGap(mineGroup.rows, mineCat) : null,
@@ -325,8 +325,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           ))}
           <div className="section-foot">
             {heats.some((h) => h.rows.some((r) => r.timeCs != null))
-              ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si la série n’a pas encore nagé).'
-              : 'À gauche : la ligne ; à droite : le temps d’engagement (meilleur temps annoncé par chaque club). Heures estimées d’après les séries précédentes.'}
+              ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si la série n’a pas encore nagé).'
+              : 'À gauche : la ligne ; à droite : le temps d’engagement (meilleur temps annoncé par chaque club). Heures estimées d’après les séries précédentes.'}
           </div>
         </Section>
       )}

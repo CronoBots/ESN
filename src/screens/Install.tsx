@@ -91,7 +91,7 @@ function copyInvite() {
   navigator.clipboard
     .writeText(link)
     .then(() => overlay.toast('Lien d’invitation copié', '🔗'))
-    .catch(() => overlay.toast('Copie impossible : gardez le message qui contient le lien d’invitation', '⚠️'));
+    .catch(() => overlay.toast('Copie impossible : gardez le message qui contient le lien d’invitation', '⚠️'));
 }
 
 function steps(platform: Platform): Step[] {
@@ -102,7 +102,7 @@ function steps(platform: Platform): Step[] {
       list.push({
         title: (
           <>
-            Copiez votre lien d’invitation :{' '}
+            Copiez votre lien d’invitation :{' '}
             <button className="btn small" onClick={copyInvite}>
               <Icon name="link" /> Copier le lien
             </button>
@@ -114,7 +114,7 @@ function steps(platform: Platform): Step[] {
       list.push({
         title: (
           <>
-            Ouvrez la page dans <b>Safari</b> : touchez <Key icon="more" /> ou <Key icon="external" />, puis « Ouvrir dans Safari ».
+            Ouvrez la page dans <b>Safari</b> : touchez <Key icon="more" /> ou <Key icon="external" />, puis « Ouvrir dans Safari ».
           </>
         ),
         note: 'Le navigateur intégré à cette application ne permet pas l’installation.',
@@ -147,7 +147,7 @@ function steps(platform: Platform): Step[] {
             Faites défiler et touchez <Key icon="addSquare">Sur l’écran d’accueil</Key>.
           </>
         ),
-        note: 'Laissez « Ouvrir comme app web » activé s’il est proposé.',
+        note: 'Laissez « Ouvrir comme app web » activé s’il est proposé.',
       },
       {
         title: (
@@ -163,7 +163,7 @@ function steps(platform: Platform): Step[] {
           </>
         ),
         note: withKey
-          ? 'Elle s’ouvre en plein écran. La première fois, touchez « Coller le lien d’invitation » (le lien copié à l’étape 1), puis choisissez vos nageurs suivis.'
+          ? 'Elle s’ouvre en plein écran. La première fois, touchez « Coller le lien d’invitation » (le lien copié à l’étape 1), puis choisissez vos nageurs suivis.'
           : 'Elle s’ouvre en plein écran, directement sur les nageurs de l’ESN. Sur iPhone, choisissez à nouveau vos nageurs suivis la première fois.',
       },
     );
@@ -176,7 +176,7 @@ function steps(platform: Platform): Step[] {
             {
               title: (
                 <>
-                  Ouvrez la page dans <b>Chrome</b> : touchez <Key icon="dotsV" />, puis « Ouvrir dans Chrome » (ou « Ouvrir dans le navigateur »).
+                  Ouvrez la page dans <b>Chrome</b> : touchez <Key icon="dotsV" />, puis « Ouvrir dans Chrome » (ou « Ouvrir dans le navigateur »).
                 </>
               ),
               note: 'Le navigateur intégré à cette application ne permet pas l’installation.',
@@ -189,7 +189,7 @@ function steps(platform: Platform): Step[] {
             Touchez <Key icon="dotsV" /> en haut à droite de Chrome.
           </>
         ),
-        note: 'Samsung Internet : touchez ☰ en bas à droite. Edge et Firefox : touchez le menu.',
+        note: 'Samsung Internet : touchez ☰ en bas à droite. Edge et Firefox : touchez le menu.',
       },
       {
         title: (
@@ -197,7 +197,7 @@ function steps(platform: Platform): Step[] {
             Touchez <Key icon="phone">Installer l’application</Key>.
           </>
         ),
-        note: 'Selon le téléphone : « Ajouter à l’écran d’accueil ».',
+        note: 'Selon le téléphone : « Ajouter à l’écran d’accueil ».',
       },
       {
         title: (
@@ -212,15 +212,15 @@ function steps(platform: Platform): Step[] {
     {
       title: (
         <>
-          Chrome ou Edge : cliquez sur <Key icon="install" /> à droite de la barre d’adresse, puis <Key>Installer</Key>.
+          Chrome ou Edge : cliquez sur <Key icon="install" /> à droite de la barre d’adresse, puis <Key>Installer</Key>.
         </>
       ),
-      note: 'Ou menu ⋮ → « Installer ESN Compétition » (dans Chrome : sous « Caster, enregistrer et partager »).',
+      note: 'Ou menu ⋮ → « Installer ESN Compétition » (dans Chrome : sous « Caster, enregistrer et partager »).',
     },
     {
       title: (
         <>
-          Safari sur Mac : menu <b>Fichier</b> → <Key>Ajouter au Dock</Key>.
+          Safari sur Mac : menu <b>Fichier</b> → <Key>Ajouter au Dock</Key>.
         </>
       ),
       note: 'macOS 14 (Sonoma) ou plus récent.',
@@ -228,10 +228,10 @@ function steps(platform: Platform): Step[] {
     {
       title: (
         <>
-          Firefox : ajoutez la page à vos favoris.
+          Firefox : ajoutez la page à vos favoris.
         </>
       ),
-      note: 'Firefox ne propose pas l’installation : l’application s’utilise dans un onglet, avec les mêmes fonctions.',
+      note: 'Firefox ne propose pas l’installation : l’application s’utilise dans un onglet, avec les mêmes fonctions.',
     },
   ];
 }
@@ -281,7 +281,7 @@ function InstallGuide({ close }: { close: () => void }) {
           <button className="btn block" onClick={installNow}>
             <Icon name="download" /> Installer maintenant
           </button>
-          <div className="install-or">ou à la main :</div>
+          <div className="install-or">ou à la main :</div>
         </div>
       ) : null}
 

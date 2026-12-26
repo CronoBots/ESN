@@ -64,7 +64,7 @@ function comparison(r: NotifyResult, best: number | undefined, short: boolean): 
     if (short) return '1er temps';
     return r.entryCs ? `Premier temps · engagé en ${formatTime(r.entryCs)}` : 'Premier temps sur cette épreuve';
   }
-  if (t < best) return short ? `record perso −${formatTime(best - t)}` : `Record perso −${formatTime(best - t)} (avant : ${formatTime(best)})`;
+  if (t < best) return short ? `record perso −${formatTime(best - t)}` : `Record perso −${formatTime(best - t)} (avant : ${formatTime(best)})`;
   if (t === best) return short ? 'égale son record' : `Égale son record perso (${formatTime(best)})`;
   return short ? `à ${formatTime(t - best)} du record` : `À ${formatTime(t - best)} de son record (${formatTime(best)})`;
 }
@@ -80,7 +80,7 @@ function headline(r: NotifyResult, short = false): string {
 export function nextLine(e: NotifyEntry, today: string): string {
   const when = [e.date !== today ? dayLabel(e.date) : null, e.startTime ? `vers ${e.startTime}` : null].filter(Boolean).join(' ');
   const where = e.heat ? `série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null;
-  return `Ensuite : ${[`${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${when ? ` ${when}` : ''}`, where].filter(Boolean).join(' · ')}`;
+  return `Ensuite : ${[`${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${when ? ` ${when}` : ''}`, where].filter(Boolean).join(' · ')}`;
 }
 
 /** Bilan de la journée d'un nageur (au moins 2 courses) : courses, records perso, podiums. */
@@ -88,7 +88,7 @@ function dayLine(day: { pb: boolean; medal: boolean }[]): string | null {
   if (day.length < 2) return null;
   const pbs = day.filter((d) => d.pb).length;
   const medals = day.filter((d) => d.medal).length;
-  return [`Sa journée : ${day.length} courses`, pbs ? `${pbs} record${pbs > 1 ? 's' : ''} perso` : null, medals ? `${medals} podium${medals > 1 ? 's' : ''}` : null]
+  return [`Sa journée : ${day.length} courses`, pbs ? `${pbs} record${pbs > 1 ? 's' : ''} perso` : null, medals ? `${medals} podium${medals > 1 ? 's' : ''}` : null]
     .filter(Boolean)
     .join(' · ');
 }
@@ -135,10 +135,10 @@ export function delayText(min: number): string {
  */
 export function soonMessage(name: string, e: NotifyEntry, progress?: MeetProgress): Message {
   const lines = [
-    `Bientôt dans l’eau : ${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? ` vers ${e.startTime}` : ''}`,
+    `Bientôt dans l’eau : ${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? ` vers ${e.startTime}` : ''}`,
     [e.heat ? `Série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null, e.entryCs ? `engagé en ${formatTime(e.entryCs)}` : null].filter(Boolean).join(' · ') || null,
     progress && progress.date === e.date && progress.next != null
-      ? `${e.eventNo != null ? `Épreuve ${e.eventNo} · ` : ''}${progress.next === e.eventNo ? 'c’est l’épreuve suivante' : `en cours : épreuve ${progress.next}`} · ${delayText(progress.delayMin)}`
+      ? `${e.eventNo != null ? `Épreuve ${e.eventNo} · ` : ''}${progress.next === e.eventNo ? 'c’est l’épreuve suivante' : `en cours : épreuve ${progress.next}`} · ${delayText(progress.delayMin)}`
       : null,
   ];
   return { title: name, body: lines.filter(Boolean).join('\n') };
@@ -165,7 +165,7 @@ export function callMessage(list: { name: string; e: NotifyEntry }[], progress?:
   );
   if (sorted.length > shown.length) lines.push(`+ ${sorted.length - shown.length} autres nageurs`);
   const late = progress && progress.date === sorted[0].e.date && progress.delayMin >= 5 ? ` · ${progress.delayMin} min de retard` : '';
-  return { title: `À l’appel : ${sorted.length} nageurs${late}`, body: lines.join('\n') };
+  return { title: `À l’appel : ${sorted.length} nageurs${late}`, body: lines.join('\n') };
 }
 
 /** Programme publié : une ligne par épreuve (jour, heure estimée, série, couloir). */

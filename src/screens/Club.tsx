@@ -399,7 +399,7 @@ export function loadClub(): Promise<boolean> {
   return ensureClub().then((ok) => {
     if (!ok)
       overlay.toast(
-        clubProblem() === 'key' ? 'Lien d’invitation nécessaire : ouvrez celui reçu d’un parent du club' : navigator.onLine ? 'Liste du club indisponible pour le moment' : 'Pas de connexion internet',
+        clubProblem() === 'key' ? 'Lien d’invitation nécessaire : ouvrez celui reçu d’un parent du club' : navigator.onLine ? 'Liste du club indisponible pour le moment' : 'Pas de connexion internet',
         '⚠️',
       );
     return ok;
@@ -607,7 +607,7 @@ function FollowPicker({ close, onDone }: { close: () => void; onDone?: () => voi
               );
             })}
           </div>
-          <div className="section-foot">Tous les nageurs d’un geste : le bord de bassin les met en évidence, et un seul rappel « À l’appel » regroupe ceux qui partent ensemble.</div>
+          <div className="section-foot">Tous les nageurs d’un geste : le bord de bassin les met en évidence, et un seul rappel « À l’appel » regroupe ceux qui partent ensemble.</div>
         </Section>
       )}
       {sections.length === 0 && <Empty icon="person" title="Aucun nageur trouvé" />}
@@ -774,8 +774,8 @@ export function ClubDirectory() {
         </div>
         <div className="section-foot" style={{ margin: '8px 4px 0' }}>
           {active === 'former'
-            ? `Anciens membres : nageurs qui ont représenté l’ESN en compétition. Ils restent hors des classements, sauf si vous les y ajoutez.${hiddenCount ? ` Les ${hiddenCount} anciens sans record du club n’apparaissent qu’en les cherchant par leur nom.` : ''}`
-            : `${byPointer('Cliquez sur', 'Touchez')} le cœur d’un nageur pour le suivre : il apparaît sur l’accueil.`}
+            ? `Anciens membres : nageurs qui ont représenté l’ESN en compétition. Ils restent hors des classements, sauf si vous les y ajoutez.${hiddenCount ? ` Les ${hiddenCount} anciens sans record du club n’apparaissent qu’en les cherchant par leur nom.` : ''}`
+            : `${byPointer('Cliquez sur', 'Touchez')} le cœur d’un nageur pour le suivre : il apparaît sur l’accueil.`}
         </div>
         <div style={{ marginTop: 10 }}>
           <SearchField value={q} onChange={setQ} label="Rechercher un nageur" />
