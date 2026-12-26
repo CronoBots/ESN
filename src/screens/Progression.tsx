@@ -205,7 +205,7 @@ export function Progression() {
             {seasons.length > 1 && (
               <Section title="Meilleur temps par saison" footer="Meilleur temps de chaque saison (septembre → août) et écart avec la saison précédente.">
                 <div className="card" style={{ overflowX: 'auto' }}>
-                  <table className="table">
+                  <table className="table season-table">
                     <thead>
                       <tr>
                         <th>Épreuve</th>

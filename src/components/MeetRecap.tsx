@@ -16,6 +16,8 @@ import { memoLast } from '../lib/memo';
 import { navigate } from '../router';
 import { disqualificationReason } from '../lib/swimNotes';
 
+const NB = '\u00a0';
+
 // Récaps et temps limites d'une compétition gardés d'une ouverture de la page à l'autre (mêmes données)
 const qualsOf = memoLast(
   (meetId: string, day: string, swims: Swim[], swimmers: Swimmer[], championships: Championship[]) =>
@@ -290,25 +292,34 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
                     : [formatTime(swim.timeCs!), swim.place ? <PlaceLabel key="place" place={swim.place} round={swim.round} /> : null]
                         .filter(Boolean)
                         .reduce<ReactNode[]>((parts, item, i) => (i ? [...parts, ' · ', item] : [item]), [])
-                  : [
-                      swim.startTime ? `≈ ${swim.startTime}` : 'À venir',
-                      swim.heat ? `Série ${swim.heat}` : null,
-                      swim.lane != null ? `ligne ${swim.lane}` : null,
-                      swim.entryCs ? `engagé en ${formatTime(swim.entryCs)}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
+                  : null;
+                // Course à venir : jour, série et ligne sous l'épreuve ; heure estimée et temps d'engagement à droite
+                // (tout sur la ligne de droite écrasait le nom de l'épreuve sur téléphone)
+                const sub = [
+                  meet.startDate !== (meet.endDate ?? meet.startDate) ? capitalize(formatLongDay(swim.date)) : null,
+                  !done && swim.heat ? `Série${NB}${swim.heat}` : null,
+                  !done && swim.lane != null ? `ligne${NB}${swim.lane}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
                 return (
                   <button type="button" className="followed-meet-swim" key={swim.id} onClick={() => navigate(`/swim/${swim.id}`)}>
                     <span className="followed-meet-event">
                       {swim.eventNo != null ? `Ép. ${swim.eventNo} · ` : ''}{eventLabel(swim.distance, swim.stroke)}{round(swim)}
-                      {meet.startDate !== (meet.endDate ?? meet.startDate) ? <small>{capitalize(formatLongDay(swim.date))}</small> : null}
+                      {sub ? <small>{sub}</small> : null}
                     </span>
-                    <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
-                      {done && pb?.isPB && <span className="badge pb">PB</span>}
-                      <span>{result}</span>
-                      {done && pb?.isPB && pb.deltaCs != null && <span className="followed-meet-delta">−{formatTime(Math.abs(pb.deltaCs))}</span>}
-                    </span>
+                    {done ? (
+                      <span className={`followed-meet-result${reason ? ' has-dsq-reason' : ''}`} title={reason ? `Motif de disqualification : ${reason}` : undefined}>
+                        {pb?.isPB && <span className="badge pb">PB</span>}
+                        <span>{result}</span>
+                        {pb?.isPB && pb.deltaCs != null && <span className="followed-meet-delta">−{formatTime(Math.abs(pb.deltaCs))}</span>}
+                      </span>
+                    ) : (
+                      <span className="followed-meet-result upcoming">
+                        <b>{swim.startTime ? `≈${NB}${swim.startTime}` : 'À venir'}</b>
+                        {swim.entryCs ? <small>engagé en {formatTime(swim.entryCs)}</small> : null}
+                      </span>
+                    )}
                     <Icon name="chevronRight" className="chev" aria-hidden="true" />
                   </button>
                 );
