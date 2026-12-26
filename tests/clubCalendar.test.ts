@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weekdaysLabel, weeklyByGroup, weeklySessions } from '../src/lib/clubCalendar';
+import { agendaItems } from '../src/lib/agenda';
+import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weekdaysLabel, weeklyByGroup, weeklyDaySessions, weeklySessions } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -301,14 +302,15 @@ describe('horaires habituels par groupe', () => {
     },
   })!.weekly!;
 
-  it('groupes aux mêmes créneaux ensemble, un horaire par ligne avec ses jours', () => {
+  it('un bloc par groupe, même aux mêmes créneaux ; un horaire par ligne avec ses jours', () => {
     const blocks = weeklyByGroup(w);
-    expect(blocks.map((b) => b.groups.join(''))).toEqual(['AB', 'C']);
+    expect(blocks.map((b) => b.group)).toEqual(['A', 'B', 'C']);
+    expect(blocks[1].lines).toEqual(blocks[0].lines);
     expect(blocks[0].lines).toEqual([
       { days: [1, 2, 5], time: '18 h 30 – 20 h 30' },
       { days: [6], time: '8 h – 10 h' },
     ]);
-    expect(blocks[1].lines.map((l) => `${weekdaysLabel(l.days)} ${l.place ?? ''}`.trim())).toEqual(['Du mardi au jeudi', 'Samedi Autre piscine']);
+    expect(blocks[2].lines.map((l) => `${weekdaysLabel(l.days)} ${l.place ?? ''}`.trim())).toEqual(['Du mardi au jeudi', 'Samedi Autre piscine']);
   });
 
   it('jours en clair', () => {
@@ -316,5 +318,46 @@ describe('horaires habituels par groupe', () => {
     expect(weekdaysLabel([2, 3, 4, 5])).toBe('Du mardi au vendredi');
     expect(weekdaysLabel([6, 7])).toBe('Samedi et dimanche');
     expect(weekdaysLabel([])).toBe('');
+  });
+});
+
+describe('entraînement physique (créneau nommé)', () => {
+  const c = parseClubCalendar({
+    events: [],
+    weekly: {
+      title: 'Entraînements de la semaine',
+      from: '2027-01-04',
+      until: '2027-06-30',
+      place: 'Piscine habituelle',
+      slots: [
+        { day: 2, time: '18 h 30 – 20 h 30', groups: ['A', 'B'] },
+        { day: 2, time: '18 h 45 – 20 h 30', groups: ['C'] },
+        { day: 2, time: '18 h – 18 h 45', groups: ['C'], label: 'Entraînement physique' },
+        { day: 3, time: '18 h 30 – 20 h 30', groups: ['A', 'B'] },
+        { day: 3, groups: ['B'], label: 'Entraînement physique' },
+        { day: 4, groups: ['A'] },
+      ],
+    },
+  })!;
+
+  it('heure facultative seulement pour un créneau nommé ; bassin d’abord dans le bloc du groupe', () => {
+    expect(c.weekly!.slots).toHaveLength(5);
+    const [, b, cc] = weeklyByGroup(c.weekly!);
+    expect(b.lines.map((l) => `${weekdaysLabel(l.days)} ${l.time ?? '-'} ${l.label ?? ''}`.trim())).toEqual(['Mardi et mercredi 18 h 30 – 20 h 30', 'Mercredi - Entraînement physique']);
+    expect(cc.lines.map((l) => l.label ?? 'bassin')).toEqual(['bassin', 'Entraînement physique']);
+  });
+
+  it('un seul rappel par jour et par groupe, à l’heure de la première séance', () => {
+    expect(weeklyDaySessions(c, '2027-01-05', '2027-01-06').map((s) => `${s.date} ${s.groups.join('')} ${s.time}`)).toEqual([
+      '2027-01-05 AB 18 h 30 – 20 h 30',
+      '2027-01-05 C 18 h – 18 h 45 (physique), 18 h 45 – 20 h 30',
+      '2027-01-06 A 18 h 30 – 20 h 30',
+      '2027-01-06 B 18 h 30 – 20 h 30, physique (horaire à préciser)',
+    ]);
+    const due = dueTrainingReminders(c, '2027-01-05', 15 * 60 + 5).map((r) => `${r.groups.join('')} ${r.title}`);
+    expect(due).toEqual(['C Entraînement aujourd’hui · 18 h\u00a0–\u00a018 h 45 (physique), 18 h 45\u00a0–\u00a020 h 30']);
+    // Calendrier : la séance nommée garde son nom, sans heure : « horaire à préciser »
+    const items = agendaItems({ cal: c, meets: [], events: [] }, '2027-01-06', '2027-01-06');
+    expect(items.map((i) => `${i.title} ${i.time}`)).toContain('Entraînement physique horaire à préciser');
   });
 });

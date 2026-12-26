@@ -14,9 +14,11 @@
     "slots": [
       { "day": 1, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
       { "day": 2, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
+      { "day": 2, "time": "18\u00a0h – 18\u00a0h\u00a045", "groups": ["C"], "label": "Entraînement physique" },
       { "day": 2, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
       { "day": 3, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
       { "day": 3, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
+      { "day": 3, "groups": ["B"], "label": "Entraînement physique" },
       { "day": 5, "time": "18\u00a0h\u00a030 – 20\u00a0h\u00a030", "groups": ["A", "B"] },
       { "day": 5, "time": "18\u00a0h\u00a045 – 20\u00a0h\u00a030", "groups": ["C"] },
       { "day": 6, "time": "8\u00a0h – 10\u00a0h", "groups": ["A", "B"] }

@@ -147,15 +147,13 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
   );
 }
 
-/** Horaires habituels par groupe (groupes aux mêmes créneaux ensemble), ceux des nageurs suivis d'abord, prochaine pause annoncée. */
+/** Horaires habituels, un bloc par groupe (A, B, C), celui des nageurs suivis en évidence, prochaine pause annoncée. */
 function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const pause = nextWeeklyBreak(cal, today);
   const paused = !!weeklyBreakOn(cal, today);
   const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
   const weekday = !paused && today >= w.from ? isoWeekday(today) : 0;
-  const blocks = weeklyByGroup(w)
-    .map((b) => ({ ...b, names: [...new Set(b.groups.flatMap((g) => mine.get(g) ?? []))] }))
-    .sort((a, b) => Number(b.names.length > 0) - Number(a.names.length > 0));
+  const blocks = weeklyByGroup(w).map((b) => ({ ...b, names: mine.get(b.group) ?? [] }));
   return (
     <article className="card club-news-card">
       <div className="club-news-head">
@@ -174,17 +172,20 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
         </p>
       )}
       {blocks.map((b) => (
-        <section key={b.groups.join('')} className={`club-weekly-group${b.names.length ? ' mine' : ''}`} aria-label={groupsLabel(b.groups, cal.groupNames)}>
+        <section key={b.group} className={`club-weekly-group${b.names.length ? ' mine' : ''}`} aria-label={groupsLabel([b.group], cal.groupNames)}>
           <div className="club-weekly-group-head">
             <Icon name="users" />
-            <b>{groupsLabel(b.groups, cal.groupNames)}</b>
+            <b>Groupe {b.group}</b>
+            {cal.groupNames[b.group] && <span className="club-weekly-coach">{cal.groupNames[b.group]}</span>}
             {b.names.length > 0 && <span className="badge first">{b.names.join(', ')}</span>}
           </div>
           <ul className="club-weekly-lines">
             {b.lines.map((l) => (
-              <li key={`${l.time}-${l.place ?? ''}`} className={l.days.includes(weekday) ? 'today' : undefined}>
+              <li key={`${l.time ?? ''}-${l.place ?? ''}-${l.label ?? ''}`} className={l.days.includes(weekday) ? 'today' : undefined}>
                 <span className="club-weekly-days">{weekdaysLabel(l.days)}</span>
-                <span className="club-weekly-time tnum">{l.time.replace(/ – /g, '\u00a0–\u00a0')}</span>
+                <span className="club-weekly-time tnum">
+                  {[l.label, l.time?.replace(/ – /g, '\u00a0–\u00a0') ?? (l.label ? 'horaire à préciser' : null)].filter(Boolean).join(' · ')}
+                </span>
                 {l.place && <span className="club-weekly-place">{l.place}</span>}
               </li>
             ))}

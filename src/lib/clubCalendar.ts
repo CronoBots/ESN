@@ -36,15 +36,19 @@ export interface ClubSession {
   groups: string[];
   /** Piscine, si elle n'est pas la piscine habituelle. */
   place?: string;
+  /** Autre chose que la séance en bassin : « Entraînement physique ». */
+  label?: string;
 }
 
 /** Créneau habituel d'entraînement : jour de la semaine (1 = lundi … 7 = dimanche), heure, groupes. */
 export interface WeeklySlot {
   day: number;
-  /** « 18 h – 20 h ». */
-  time: string;
+  /** « 18 h – 20 h » ; absent seulement pour un créneau nommé dont l'heure n'est pas encore connue. */
+  time?: string;
   groups: string[];
   place?: string;
+  /** Autre chose que la séance en bassin : « Entraînement physique ». */
+  label?: string;
 }
 
 /** Semaine sans entraînement habituel (congé scolaire, piscine fermée). */
@@ -180,8 +184,17 @@ function parseWeekly(raw: unknown): WeeklySchedule | undefined {
   const r = raw as Partial<WeeklySchedule> | null;
   if (!r || !isDate(r.from) || !isDate(r.until) || r.until < r.from || !Array.isArray(r.slots)) return undefined;
   const slots = r.slots
-    .filter((x): x is WeeklySlot => !!x && Number.isInteger(x.day) && x.day >= 1 && x.day <= 7 && isText(x.time) && isGroups(x.groups) && x.groups.length > 0)
-    .map((x) => ({ day: x.day, time: x.time, groups: x.groups, ...(isText(x.place) ? { place: x.place } : {}) }))
+    .filter(
+      (x): x is WeeklySlot =>
+        !!x && Number.isInteger(x.day) && x.day >= 1 && x.day <= 7 && (isText(x.time) || (x.time == null && isText(x.label))) && isGroups(x.groups) && x.groups.length > 0,
+    )
+    .map((x) => ({
+      day: x.day,
+      ...(isText(x.time) ? { time: x.time } : {}),
+      groups: x.groups,
+      ...(isText(x.place) ? { place: x.place } : {}),
+      ...(isText(x.label) ? { label: x.label } : {}),
+    }))
     .sort((a, b) => a.day - b.day || (sessionStart(a.time) ?? 0) - (sessionStart(b.time) ?? 0));
   if (!slots.length) return undefined;
   const breaks = (Array.isArray(r.breaks) ? r.breaks : [])
@@ -301,7 +314,7 @@ export function clubReminders(
     }
     // Sinon, sa prochaine séance habituelle si elle a lieu aujourd'hui ou demain
     if (!sessionNotice) {
-      const next = weeklySessions(cal, today, addDays(today, 1)).find((x) => x.groups.includes(sw.group!));
+      const next = weeklyDaySessions(cal, today, addDays(today, 1)).find((x) => x.groups.includes(sw.group!));
       if (next) out.push({ kind: 'session', title: next.place ?? cal.weekly!.title, session: next, more: 0 });
     }
   }
@@ -377,7 +390,7 @@ export function dueTrainingReminders(cal: ClubCalendar | null, today: string, no
   const out: TrainingReminder[] = [];
   const all = [
     ...(cal.notices ?? []).flatMap((n) => (n.sessions ?? []).map((s) => ({ s, title: n.title }))),
-    ...weeklySessions(cal, today, tomorrow).map((s) => ({ s, title: s.place ?? cal.weekly!.title })),
+    ...weeklyDaySessions(cal, today, tomorrow).map((s) => ({ s, title: s.place ?? cal.weekly!.title })),
   ];
   for (const { s, title } of all) {
     const start = sessionStart(s.time);
@@ -424,7 +437,45 @@ export function weeklySessions(cal: ClubCalendar | null, from: string, to: strin
   for (let d = from < w.from ? w.from : from; d <= to && d <= w.until; d = addDays(d, 1)) {
     if (weeklyBreakOn(cal, d) || exceptionalDay(cal, d)) continue;
     const day = isoWeekday(d);
-    for (const slot of w.slots) if (slot.day === day) out.push({ date: d, time: slot.time, groups: slot.groups, ...((slot.place ?? w.place) ? { place: slot.place ?? w.place } : {}) });
+    for (const slot of w.slots)
+      if (slot.day === day)
+        out.push({
+          date: d,
+          ...(slot.time ? { time: slot.time } : {}),
+          groups: slot.groups,
+          ...((slot.place ?? w.place) ? { place: slot.place ?? w.place } : {}),
+          ...(slot.label ? { label: slot.label } : {}),
+        });
+  }
+  return out;
+}
+
+/** « 18 h – 18 h 45 (physique) », « physique (horaire à préciser) », « 18 h 45 – 20 h 30 ». */
+function sessionPart(s: ClubSession): string {
+  const what = s.label?.replace(/^entraînement\s+/i, '').toLowerCase();
+  if (!what) return s.time ?? '';
+  return s.time ? `${s.time} (${what})` : `${what} (horaire à préciser)`;
+}
+
+/**
+ * Séances habituelles réunies par jour et par groupe (entraînement physique puis bassin : un seul rappel, à l'heure de
+ * la première), puis les groupes qui ont exactement la même journée ensemble.
+ */
+export function weeklyDaySessions(cal: ClubCalendar | null, from: string, to: string): ClubSession[] {
+  const all = weeklySessions(cal, from, to);
+  const out: ClubSession[] = [];
+  for (const date of [...new Set(all.map((s) => s.date))]) {
+    const ofDay = all.filter((s) => s.date === date);
+    for (const g of [...new Set(ofDay.flatMap((s) => s.groups))].sort()) {
+      const mine = ofDay
+        .filter((s) => s.groups.includes(g))
+        .sort((a, b) => (sessionStart(a.time) ?? 24 * 60) - (sessionStart(b.time) ?? 24 * 60));
+      const time = mine.map(sessionPart).filter(Boolean).join(', ');
+      const place = mine.every((s) => s.place === mine[0].place) ? mine[0].place : undefined;
+      const same = out.find((o) => o.date === date && o.time === time && o.place === place);
+      if (same) same.groups = [...same.groups, g];
+      else out.push({ date, ...(time ? { time } : {}), groups: [g], ...(place ? { place } : {}) });
+    }
   }
   return out;
 }
@@ -432,39 +483,33 @@ export function weeklySessions(cal: ClubCalendar | null, from: string, to: strin
 /** Un horaire d'un groupe et ses jours (1 = lundi … 7 = dimanche). */
 export interface WeeklyLine {
   days: number[];
-  time: string;
+  time?: string;
   place?: string;
+  label?: string;
 }
 
-/** Groupes qui ont exactement les mêmes créneaux, et leurs horaires. */
+/** Un groupe et ses horaires. */
 export interface WeeklyGroup {
-  groups: string[];
+  group: string;
   lines: WeeklyLine[];
 }
 
 /**
- * Horaires habituels par groupe : les groupes aux créneaux identiques ensemble (A et B), puis un horaire par ligne
- * avec tous ses jours (« Lundi, mardi, mercredi et vendredi · 18 h 30 – 20 h 30 »).
+ * Horaires habituels par groupe (un bloc par groupe, même si deux groupes ont les mêmes créneaux), un horaire par
+ * ligne avec tous ses jours (« Lundi, mardi, mercredi et vendredi · 18 h 30 – 20 h 30 »).
  */
 export function weeklyByGroup(w: WeeklySchedule): WeeklyGroup[] {
-  const letters = [...new Set(w.slots.flatMap((s) => s.groups))].sort();
-  const signature = (g: string) =>
-    w.slots
-      .filter((s) => s.groups.includes(g))
-      .map((s) => `${s.day}|${s.time}|${s.place ?? ''}`)
-      .join(';');
-  const blocks = new Map<string, string[]>();
-  for (const g of letters) blocks.set(signature(g), [...(blocks.get(signature(g)) ?? []), g]);
-  return [...blocks.values()].map((groups) => {
+  return [...new Set(w.slots.flatMap((s) => s.groups))].sort().map((group) => {
     const lines: WeeklyLine[] = [];
     for (const s of w.slots) {
-      if (!s.groups.includes(groups[0])) continue;
-      const same = lines.find((l) => l.time === s.time && l.place === s.place);
+      if (!s.groups.includes(group)) continue;
+      const same = lines.find((l) => l.time === s.time && l.place === s.place && l.label === s.label);
       if (same) {
         if (!same.days.includes(s.day)) same.days.push(s.day);
-      } else lines.push({ days: [s.day], time: s.time, ...(s.place ? { place: s.place } : {}) });
+      } else lines.push({ days: [s.day], ...(s.time ? { time: s.time } : {}), ...(s.place ? { place: s.place } : {}), ...(s.label ? { label: s.label } : {}) });
     }
-    return { groups, lines };
+    // Séances en bassin d'abord, puis les autres (entraînement physique)
+    return { group, lines: [...lines.filter((l) => !l.label), ...lines.filter((l) => l.label)] };
   });
 }
 

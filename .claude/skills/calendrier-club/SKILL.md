@@ -55,7 +55,9 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
     "breaks": [{ "from": "2027-02-15", "until": "2027-02-19", "note": "Congé de détente" }]
   }
   ```
-  `day` : 1 = lundi … 7 = dimanche ; un créneau par jour, heure et piscine (`place` du créneau s'il diffère). `breaks` :
+  `day` : 1 = lundi … 7 = dimanche ; un créneau par jour, heure et piscine (`place` du créneau s'il diffère). Autre
+  séance que le bassin : `label` (« Entraînement physique ») ; son `time` peut manquer tant que l'heure n'est pas connue
+  (l'application écrit « horaire à préciser »). Les séances d'un même jour et d'un même groupe font un seul rappel. `breaks` :
   semaines sans entraînement habituel (congés scolaires, piscine fermée) ; les séances des vacances annoncées par le
   club vont dans `notices` (skill `infos-club`) et remplacent les créneaux habituels de leur première à leur dernière
   séance. L'application montre les créneaux dans Club › Infos du club (14 jours avant `from` jusqu'à `until`), la séance

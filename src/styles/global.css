@@ -5278,6 +5278,10 @@ button.meet-nav-btn:active {
   color: var(--text-2);
 }
 
+.club-weekly-coach {
+  color: var(--text-2);
+}
+
 .club-weekly-lines {
   margin: 4px 0 0;
   padding: 0 0 0 25px;
