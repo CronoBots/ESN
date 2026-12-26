@@ -10,14 +10,40 @@ import { Icon } from './Icon';
 import { onAppRefresh } from '../lib/refreshEvent';
 
 const CALENDAR_URL = './data/club-calendar.json';
+const COPY_KEY = 'esn-calendrier-club';
 let loading: Promise<ClubCalendar | null> | null = null;
 
-/** Calendrier du club : réseau d'abord, dernière copie hors connexion (service worker). */
+/** Dernière copie gardée sur le téléphone : l'Accueil s'affiche complet tout de suite, même sur un réseau lent. */
+function storedCopy(): ClubCalendar | null {
+  try {
+    const raw = localStorage.getItem(COPY_KEY);
+    return raw ? parseClubCalendar(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+let latest: ClubCalendar | null = storedCopy();
+
+/** Une copie du calendrier est déjà là (pas besoin d'attendre le réseau avant le premier affichage). */
+export const hasClubCalendar = () => latest != null;
+
+/** Calendrier du club : réseau d'abord (dernière copie hors connexion, service worker) ; copie gardée ensuite. */
 export function loadClubCalendar(): Promise<ClubCalendar | null> {
   loading ??= fetch(CALENDAR_URL, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
-    .then(parseClubCalendar)
-    .catch(() => null);
+    .then((raw: unknown) => {
+      const cal = parseClubCalendar(raw);
+      if (!cal) return latest;
+      latest = cal;
+      try {
+        localStorage.setItem(COPY_KEY, JSON.stringify(raw));
+      } catch {
+        /* stockage plein ou refusé : la copie reste en mémoire */
+      }
+      return cal;
+    })
+    .catch(() => latest);
   return loading;
 }
 
@@ -28,7 +54,8 @@ export function reloadClubCalendar(): Promise<ClubCalendar | null> {
 }
 
 export function useClubCalendar(): ClubCalendar | null {
-  const [cal, setCal] = useState<ClubCalendar | null>(null);
+  // Copie déjà connue (gardée, ou lue avant le premier affichage) : pas de cadre qui apparaît après coup
+  const [cal, setCal] = useState<ClubCalendar | null>(() => latest);
   useEffect(() => {
     let alive = true;
     const load = () => loadClubCalendar().then((c) => alive && c && setCal(c));

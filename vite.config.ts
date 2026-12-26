@@ -51,11 +51,32 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+/**
+ * Polices du premier écran annoncées dans la page (preload) : téléchargées en même temps que le code, au lieu
+ * d'attendre qu'il démarre. L'application les attend sous l'écran d'ouverture : le texte ne se décale pas ensuite.
+ */
+function fontPreloadPlugin(): Plugin {
+  return {
+    name: 'esn-font-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const fonts = Object.keys(ctx.bundle ?? {}).filter((f) => f.endsWith('.woff2'));
+        return {
+          html,
+          tags: fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `./${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const })),
+        };
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   // Date de la version (bas des Réglages) : pour vérifier qu'un téléphone a bien la dernière
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
-  plugins: [react(), serviceWorkerPlugin()],
+  plugins: [react(), fontPreloadPlugin(), serviceWorkerPlugin()],
   build: {
     target: 'es2020',
     sourcemap: false,

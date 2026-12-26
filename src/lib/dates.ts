@@ -16,6 +16,8 @@ export function toISO(d: Date): string {
 }
 
 export function fromISO(iso: string): Date {
+  // AAAA-MM-JJ (le cas courant, appelé des milliers de fois) : lu sans découper la chaîne
+  if (iso.length === 10 && iso[4] === '-' && iso[7] === '-') return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
 }
@@ -130,6 +132,12 @@ export function ongoingBadge(start: string, end?: string, today = todayISO()): s
  * Saison sportive (septembre → août) : 2026-11-14 → "2026-2027".
  */
 export function seasonOf(iso: string): string {
+  // AAAA-MM-JJ : saison lue directement (septembre ouvre la saison)
+  if (iso.length >= 7 && iso[4] === '-') {
+    const y = +iso.slice(0, 4);
+    const m = +iso.slice(5, 7);
+    if (y > 1900 && m >= 1 && m <= 12) return m >= 9 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+  }
   const d = fromISO(iso);
   const y = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1;
   return `${y}-${y + 1}`;

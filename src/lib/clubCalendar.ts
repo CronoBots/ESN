@@ -626,12 +626,15 @@ const nameStems = (s: string) => new Set([...words(s)].filter((w) => !/^\d+$/.te
  * nom en commun (un mot courant comme « meeting » ne suffit pas : un autre meeting le même week-end).
  */
 export function publishedMeet(ev: ClubEvent, meets: Meet[]): Meet | undefined {
-  const evEnd = ev.end ?? ev.start;
+  // Au plus un jour d'écart : bornes calculées une fois, puis simple comparaison de dates AAAA-MM-JJ
+  // (l'historique complet compte des centaines de compétitions, relues à chaque affichage)
+  const latestStart = addDays(ev.end ?? ev.start, 1);
+  const earliestEnd = addDays(ev.start, -1);
   const city = words(ev.city);
   const name = nameStems(ev.name);
   return meets.find((m) => {
     const mEnd = m.endDate ?? m.startDate;
-    if (daysBetween(evEnd, m.startDate) > 1 || daysBetween(mEnd, ev.start) > 1) return false;
+    if (m.startDate > latestStart || mEnd < earliestEnd) return false;
     const mCity = words(m.city ?? '');
     const mName = words(m.name);
     const mStems = nameStems(m.name);

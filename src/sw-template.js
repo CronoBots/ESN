@@ -121,7 +121,9 @@ self.addEventListener('fetch', (event) => {
   // dernière copie en secours hors connexion, dans le cache des données (gardé lors des mises à jour).
   if (url.pathname.includes('/data/')) {
     event.respondWith(
-      fetch(req)
+      // Toujours revalidé (le calendrier annoncé dans la page arrive sans consigne de cache)
+      fetch(req, { cache: 'no-cache' })
+        .catch(() => fetch(req))
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

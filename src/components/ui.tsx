@@ -618,13 +618,35 @@ export function StrokeDot({ stroke }: { stroke: Stroke }) {
   return <span className="stroke-dot" style={{ background: `var(${STROKE_BY_ID[stroke].colorVar})` }} aria-hidden="true" />;
 }
 
-/** Pastille du sélecteur : sous le bouton choisi (position et largeur réelles), sans glisser au premier affichage. */
+/**
+ * Pastille du sélecteur : sous le bouton choisi (position et largeur réelles), sans glisser au premier affichage.
+ * Les mesures de tous les sélecteurs de l'écran sont groupées juste avant l'image suivante : toutes les lectures
+ * d'abord, puis les écritures (et seulement si la place change). Mesurer chaque sélecteur à son affichage
+ * recalculait la mise en page de tout l'écran autant de fois qu'il y a de sélecteurs (lent à l'ouverture d'une
+ * compétition).
+ */
+const thumbQueue = new Set<HTMLDivElement>();
+let thumbFrame = 0;
+
 function placeThumb(el: HTMLDivElement | null) {
-  const active = el?.querySelector<HTMLElement>('button.active');
-  if (!el || !active || !active.offsetWidth) return;
-  el.style.setProperty('--seg-x', `${active.offsetLeft}px`);
-  el.style.setProperty('--seg-w', `${active.offsetWidth}px`);
-  if (!el.classList.contains('has-thumb')) requestAnimationFrame(() => el.classList.add('has-thumb'));
+  if (!el || typeof requestAnimationFrame === 'undefined') return;
+  thumbQueue.add(el);
+  thumbFrame ||= requestAnimationFrame(placeThumbs);
+}
+
+function placeThumbs() {
+  thumbFrame = 0;
+  const reads = [...thumbQueue].map((el) => {
+    const active = el.isConnected ? el.querySelector<HTMLElement>('button.active') : null;
+    return { el, x: active?.offsetLeft ?? 0, w: active?.offsetWidth ?? 0 };
+  });
+  thumbQueue.clear();
+  for (const { el, x, w } of reads) {
+    if (!w) continue;
+    if (el.style.getPropertyValue('--seg-x') !== `${x}px`) el.style.setProperty('--seg-x', `${x}px`);
+    if (el.style.getPropertyValue('--seg-w') !== `${w}px`) el.style.setProperty('--seg-w', `${w}px`);
+    if (!el.classList.contains('has-thumb')) requestAnimationFrame(() => el.classList.add('has-thumb'));
+  }
 }
 
 export function Segmented<T extends string>({
@@ -640,6 +662,7 @@ export function Segmented<T extends string>({
 }) {
   // Pastille qui glisse sous l'option choisie (placée d'après la largeur réelle des boutons)
   const box = useRef<HTMLDivElement>(null);
+  // À chaque affichage (choix, libellés qui changent) : mesure groupée avant l'image suivante, sans coût si rien ne bouge
   useLayoutEffect(() => placeThumb(box.current));
   useEffect(() => {
     const el = box.current;

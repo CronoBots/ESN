@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { getState, initStore } from './store/store';
 import { ensureClub } from './screens/Club';
+import { hasClubCalendar, loadClubCalendar } from './components/ClubCalendar';
 // Polices embarquées (fonctionnent hors-ligne) : Barlow pour le texte, Barlow Condensed pour les titres et les temps
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
@@ -24,10 +25,22 @@ function hideSplash() {
   }, Math.max(0, min - performance.now()));
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Pendant l'écran d'ouverture : calendrier du club (sans copie sur le téléphone) et polices, chargés en
+// même temps que les données. L'Accueil arrive complet, sans cadre ni texte qui se décale ensuite.
+const calendarReady = hasClubCalendar() ? Promise.resolve() : Promise.race([loadClubCalendar(), wait(2500)]);
+const fontsReady = document.fonts?.load
+  ? Promise.race([
+      Promise.allSettled(['400 16px Barlow', '500 16px Barlow', '600 16px Barlow', '700 16px Barlow', '600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"'].map((f) => document.fonts.load(f))),
+      wait(1500),
+    ])
+  : Promise.resolve();
+
 // Données lues dans IndexedDB, puis liste du club chargée au premier lancement, avant le premier
 // affichage (sous l'écran d'ouverture) : l'application arrive directement sur les nageurs de l'ESN
 initStore()
-  .then(() => Promise.race([ensureClub(), new Promise((r) => setTimeout(r, 6000))]))
+  .then(() => Promise.race([Promise.all([ensureClub(), calendarReady, fontsReady]), wait(6000)]))
   .finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
