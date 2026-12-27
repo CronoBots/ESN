@@ -11,7 +11,6 @@ import { NextMeetCard } from '../components/NextMeet';
 import { AgendaDays } from '../components/Agenda';
 import { ClubEventCard, useClubCalendar } from '../components/ClubCalendar';
 import { MeetHighlightsCard } from '../components/MeetTimeline';
-import { ClubKeyPrompt } from '../components/ClubKey';
 import { useWide } from '../components/Desk';
 import { agendaItems, type AgendaItem } from '../lib/agenda';
 import { clubEventFor, sessionStart, upcomingClubEvents, type ClubCalendar, type ClubEvent } from '../lib/clubCalendar';
@@ -45,18 +44,11 @@ export function Today() {
   const today = todayISO();
   const mine = useMemo(() => mySwimmers(data.swimmers), [data.swimmers]);
   const clubMode = hasClubMembers(data.swimmers);
-  // Le club a changé de clé et ce téléphone ne l'a pas reçue : lien d'invitation à rouvrir
-  const expired = !!data.settings.club?.expired;
   const names = mine.length > 0 && mine.length <= 3 ? ` · ${andList(mine.map((s) => s.firstName))}` : '';
   return (
     <>
       <NavBar title="Accueil" subtitle={`${capitalize(formatLongDay(today))}${names}`} wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
-        {expired && (
-          <Section title="Accès au club" footer="Vos nageurs suivis et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">
-            <ClubKeyPrompt renew />
-          </Section>
-        )}
         {mine.length ? <MySwimmersToday swimmers={mine} /> : <Welcome clubMode={clubMode} />}
       </div>
     </>

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { buildDemoData, isDemo } from '../lib/demo';
-import type { AppData, EntryRecords, Goal, LiveSyncSettings, Meet, NationalRank, Settings, Swim, Swimmer } from './types';
+import type { AppData, EntryRecords, FollowedRef, Goal, LiveSyncSettings, Meet, NationalRank, Settings, Swim, Swimmer } from './types';
 import { closeSwimmer, sameSwimmer, swimmerNames, type ReportMeet, type ReportSwim } from '../lib/results';
 import type { Roster } from '../lib/roster';
 import { CLUB } from '../club';
@@ -808,6 +808,65 @@ export const actions = {
       return added.length ? { ...s, swimmers } : s;
     });
     return added;
+  },
+
+  /**
+   * Clé du club périmée (le club en a changé) : la liste du club, les courses, les classements et les records
+   * sont effacés de l'appareil, qui revient à la page du lien d'invitation. Restent les réglages d'affichage,
+   * l'ancienne clé (réessayée à chaque ouverture) et les noms des nageurs suivis, remis au nouveau lien.
+   */
+  lockClub() {
+    setState((s) => {
+      const ref = (sw: Swimmer): FollowedRef => ({
+        firstName: sw.firstName,
+        lastName: sw.lastName,
+        ...(sw.birthYear ? { birthYear: sw.birthYear } : {}),
+        ...(sw.relation === 'child' ? { child: true } : {}),
+      });
+      const before = s.settings.lockedOut;
+      const followed = s.swimmers.filter((sw) => sw.favorite || sw.relation === 'child').map(ref);
+      const sel = s.swimmers.find((sw) => sw.id === s.settings.selectedSwimmerId && (sw.favorite || sw.relation === 'child'));
+      const selected = sel ? ref(sel) : before?.selected;
+      const code = s.settings.club?.code ?? before?.code;
+      const empty = emptyData();
+      return {
+        ...empty,
+        settings: {
+          ...empty.settings,
+          theme: s.settings.theme,
+          includeTraining: s.settings.includeTraining,
+          defaultCourse: s.settings.defaultCourse,
+          celebrate: s.settings.celebrate,
+          ...(code ? { lockedOut: { code, followed: followed.length ? followed : (before?.followed ?? []), ...(selected ? { selected } : {}) } } : {}),
+        },
+      };
+    });
+  },
+
+  /**
+   * Nouveau lien d'invitation ouvert après un verrouillage : les nageurs suivis reviennent (retrouvés par leur
+   * nom dans la liste du club). `done` : la liste gardée est oubliée.
+   */
+  restoreFollowed(done = false) {
+    setState((s) => {
+      const lock = s.settings.lockedOut;
+      if (!lock) return s;
+      const swimmers = s.swimmers.map((sw) => {
+        const r = lock.followed.find((x) => sameSwimmer(x, sw));
+        return r ? { ...sw, favorite: true, ...(r.child ? { relation: 'child' as const } : {}) } : sw;
+      });
+      const sel = lock.selected && swimmers.find((sw) => sameSwimmer(lock.selected!, sw));
+      return {
+        ...s,
+        swimmers,
+        settings: {
+          ...s.settings,
+          onboarded: s.settings.onboarded || lock.followed.length > 0,
+          ...(sel ? { selectedSwimmerId: sel.id } : {}),
+          ...(done ? { lockedOut: undefined } : {}),
+        },
+      };
+    });
   },
 
   /** Oublie le code du club (les nageurs et leurs résultats restent). */

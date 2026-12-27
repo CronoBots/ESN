@@ -294,7 +294,7 @@ export function useRosterAvailable(): boolean {
 /** Clés à essayer, dans l'ordre : collée, lien d'invitation, gardée sur le téléphone. */
 function candidateKeys(extra?: string): string[] {
   const club = getState().settings.club;
-  const list = [extra, LINK_KEY, club && !club.expired ? club.code : undefined, club?.code];
+  const list = [extra, LINK_KEY, club && !club.expired ? club.code : undefined, club?.code, getState().settings.lockedOut?.code];
   const out: string[] = [];
   for (const k of list) if (k && !out.some((o) => sameKey(o, k))) out.push(k.trim());
   return out;
@@ -311,7 +311,15 @@ async function unlockClub(keys: string[], enc?: EncryptedRoster | null): Promise
     try {
       const roster = await decryptRoster(enc, code);
       actions.applyRoster(roster, code, enc.iv);
-      void applyClubHistory().then(applyClubRankings).then(applyClubEntries).then(applyOfficialRecords);
+      // Appareil verrouillé puis rouvert avec le nouveau lien : les nageurs suivis reviennent (ceux de la liste
+      // tout de suite, les autres une fois l'historique du club appliqué)
+      actions.restoreFollowed();
+      void applyClubHistory()
+        .then(applyClubRankings)
+        .then(applyClubEntries)
+        .then(applyOfficialRecords)
+        .catch(() => {})
+        .finally(() => actions.restoreFollowed(true));
       return 'ok';
     } catch (e) {
       if (!(e instanceof WrongCodeError)) return 'offline';
@@ -358,6 +366,13 @@ export async function refreshClubRoster(): Promise<number> {
   if (isDemo()) return 0;
   const club = getState().settings.club;
   if (!club) return 0;
+  // Clé marquée périmée par une version précédente : l'appareil est verrouillé, sauf si un nouveau lien vient de l'ouvrir
+  if (club.expired) {
+    if ((await ensureClub()) && !getState().settings.club?.expired) return 0;
+    problem = 'key';
+    actions.lockClub();
+    return 0;
+  }
   const enc = await fetchRoster();
   // Même liste déjà lue par cette version de l'application : rien à refaire
   if (!enc || (enc.iv === club.version && (club.rosterParser ?? 1) >= ROSTER_PARSER)) {
@@ -376,12 +391,13 @@ export async function refreshClubRoster(): Promise<number> {
     return added;
   } catch (e) {
     if (!(e instanceof WrongCodeError)) return 0;
-    // Le club a changé de clé : celle du lien d'invitation ; sinon, à redemander
+    // Le club a changé de clé : celle du lien d'invitation ; sinon l'appareil est verrouillé (liste du club,
+    // courses et classements effacés) jusqu'à l'ouverture du nouveau lien
     const before = getState().swimmers.length;
     const others = candidateKeys().filter((k) => !sameKey(k, club.code));
     if ((await unlockClub(others, enc)) === 'ok') return Math.max(0, getState().swimmers.length - before);
     problem = 'key';
-    actions.updateSettings({ club: { ...club, version: enc.iv, expired: true } });
+    actions.lockClub();
     return 0;
   }
 }

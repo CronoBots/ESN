@@ -5,6 +5,7 @@ import { BrandLogo } from '../components/ui';
 import { clubProblem, ensureClub } from './Club';
 import { ClubKeyPrompt } from '../components/ClubKey';
 import { useEffect, useState } from 'react';
+import { useData } from '../store/store';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'download', title: 'Résultats officiels automatiques', text: 'Suivez votre enfant : ses résultats de compétition arrivent tout seuls.' },
@@ -21,6 +22,8 @@ export function Onboarding() {
   const [loading, setLoading] = useState(true);
   // Sans lien d'invitation (ou avec un lien périmé) : la liste du club ne s'ouvre pas
   const [needKey, setNeedKey] = useState(false);
+  // Appareil verrouillé : le club a changé de clé et ce téléphone n'a pas encore ouvert le nouveau lien
+  const renew = !!useData().settings.lockedOut;
   const retry = () => {
     setLoading(true);
     void ensureClub().then((ok) => {
@@ -46,7 +49,7 @@ export function Onboarding() {
       </div>
       <div className="onboard-actions">
         {needKey && !loading ? (
-          <ClubKeyPrompt onOpen={() => navigate('/', { replace: true })} />
+          <ClubKeyPrompt renew={renew} onOpen={() => navigate('/', { replace: true })} />
         ) : (
         <>
         <div className="onboard-join" role="status">

@@ -7,7 +7,7 @@ import { overlay } from './ui';
 /**
  * Lien d'invitation nécessaire : l'application est réservée aux familles du club. Sur iPhone,
  * l'application installée ne reçoit pas le lien ouvert dans Safari : on le colle ici.
- * `renew` : téléphone déjà installé dont la clé n'ouvre plus les fichiers (le club a changé de clé).
+ * `renew` : appareil verrouillé dont la clé n'ouvre plus les fichiers (le club a changé de clé).
  */
 export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; renew?: boolean }) {
   const [typing, setTyping] = useState(false);
@@ -50,8 +50,8 @@ export function ClubKeyPrompt({ onOpen, renew = false }: { onOpen?: () => void; 
             <>
               <b>Nouveau lien d’invitation à ouvrir</b>
               <span>
-                Le club a changé la clé d’accès de l’application, par sécurité. Ce téléphone a encore l’ancienne : ouvrez une fois le
-                nouveau lien d’invitation pour retrouver la liste du club et les nouveaux résultats.
+                Le club a changé la clé d’accès de l’application, par sécurité : la liste du club a été retirée de cet appareil. Ouvrez
+                le nouveau lien d’invitation reçu d’un parent du club ; vos nageurs suivis reviendront tout seuls.
               </span>
             </>
           ) : (

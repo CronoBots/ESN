@@ -155,6 +155,25 @@ export interface Settings {
   club?: ClubAccess;
   /** Nageurs suivis dont ce téléphone ne reçoit pas les notifications (identifiants). */
   pushMuted?: string[];
+  /** Clé du club périmée (le club en a changé) : appareil verrouillé jusqu'à l'ouverture du nouveau lien d'invitation. */
+  lockedOut?: ClubLockout;
+}
+
+/** Nageur suivi retenu par son nom pendant un verrouillage (les fiches sont effacées de l'appareil). */
+export interface FollowedRef {
+  firstName: string;
+  lastName: string;
+  birthYear?: number;
+  child?: boolean;
+}
+
+export interface ClubLockout {
+  /** Ancienne clé, réessayée à chaque ouverture : un fichier du club mal publié ne verrouille pas pour de bon. */
+  code: string;
+  /** Nageurs suivis sur cet appareil, remis à l'ouverture du nouveau lien. */
+  followed: FollowedRef[];
+  /** Nageur affiché à l'onglet Nageur. */
+  selected?: FollowedRef;
 }
 
 export interface ClubAccess {
@@ -165,7 +184,7 @@ export interface ClubAccess {
   updated: string;
   groups: RosterGroup[];
   count: number;
-  /** Nouvelle liste publiée avec un autre code : à redemander. */
+  /** Ancienne marque « clé périmée » (versions précédentes) : l'appareil est maintenant verrouillé (Settings.lockedOut). */
   expired?: boolean;
   /** Version de l'historique du club déjà appliquée. */
   historyVersion?: string;
