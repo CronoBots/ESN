@@ -12,6 +12,7 @@ import { todayISO, formatDate, formatRange, meetBadge, seasonOf, seasonShort, se
 import { courseLabel, eventLabel, STROKE_BY_ID } from '../lib/events';
 import { formatTime } from '../lib/time';
 import { LEVELS } from '../lib/levels';
+import { ageCategory } from '../lib/ageCategory';
 import { rankLabel } from '../lib/rankings';
 import { bestPerformances, bestTimesTable, clubRecordsHeld, esnArrival, pointsTrend, recordsByBand, seasonsSummary, strokeProfile, topRanks, type PointsTrend } from '../lib/profile';
 import { qualificationHighlights, qualifyingSummary } from '../lib/qualifying';
@@ -23,6 +24,7 @@ import { AllroundCard, championshipShort, QualifyingGoals, useQualifying } from 
 import { otherClubMedals, SHOW_MEDAL_COUNTS } from '../lib/medals';
 import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { ClubReminders } from './ClubNews';
+import { openGroupSheet } from './GroupSheet';
 import { SeasonRecapCard } from './SeasonRecap';
 import { NextMeetCard } from './NextMeet';
 import { useMedia, useWide } from './Desk';
@@ -122,11 +124,14 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   // Nageur du club sans photo : la pastille et un bouton expliquent comment en ajouter une (SplashMe)
   const photoMissing = usePhotoMissing(swimmer);
   const club = esn ? CLUB.name : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
-  // Groupe d'entraînement (liste du club) et prénom de son entraîneur (calendrier du club) : « Groupe B · Emilie »
+  // Groupe d'entraînement (liste du club) et prénom de son entraîneur (calendrier du club) : « Groupe B · Emilie » ;
+  // d'un toucher, les horaires et les nageurs du groupe
   const group =
     esn && swimmer.group
       ? [groupName(data.settings.club?.groups ?? [], swimmer.group), cal?.groupNames?.[swimmer.group]].filter(Boolean).join(' · ')
       : undefined;
+  // Catégorie d'âge FFBN (« Benjamine ») des nageurs du club
+  const category = esn ? ageCategory(age, swimmer.gender) : undefined;
   // Arrivé d'un autre club : depuis quand à l'ESN (première course pour l'ESN) et le club d'avant ; le détail
   // (dernière course pour l'ancien club) est dans l'historique
   const arrival = esn ? esnArrival(mine) : undefined;
@@ -422,50 +427,68 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
         {/* En-tête : photo, prénom et NOM, club */}
         <header className={`pcard-head${esn ? ' has-logo' : ''}`}>
-          {/* Nageur du club sans photo : touchez la pastille pour savoir comment en ajouter une */}
-          {photoMissing ? (
-            <button type="button" className="pcard-photo" onClick={() => openPhotoHelp(swimmer)} aria-label={`Ajouter une photo de ${swimmer.firstName}`}>
-              <Avatar swimmer={swimmer} size={84} onBrand />
-              <span className="pcard-photo-badge" aria-hidden="true">
-                <Icon name="camera" />
-              </span>
-            </button>
-          ) : (
-            <Avatar swimmer={swimmer} size={84} onBrand />
-          )}
-          <div className="pcard-id">
-            <h2 className="pcard-name">
-              <span className="pcard-first">{swimmer.firstName}</span> <FitLastName name={swimmer.lastName.toUpperCase()} />
-            </h2>
-            {club && (
-              <div className="pcard-club">
-                <span>{club}</span>
-              </div>
-            )}
-            {group && (
-              <div className="pcard-group">
-                <Icon name="users" /> {group}
-              </div>
-            )}
-            {arrival && (
-              <div className="pcard-since">
-                Depuis {monthYearShort(arrival.firstTo)}
-                {arrival.from ? ` · avant\u00a0: ${arrival.from}` : ''}
-              </div>
-            )}
-            {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
-            {specialties.length > 0 && (
-              <div className="pcard-strong">
-                <span>Nages fortes&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
-              </div>
-            )}
-            {photoMissing && (
-              <button type="button" className="pcard-photo-link" onClick={() => openPhotoHelp(swimmer)}>
-                <Icon name="camera" /> Ajouter une photo
+          {/* Étage du haut : qui est le nageur (photo, nom, club) */}
+          <div className="pcard-top">
+            {/* Nageur du club sans photo : l'appareil photo sur la pastille explique comment en ajouter une */}
+            {photoMissing ? (
+              <button type="button" className="pcard-photo" onClick={() => openPhotoHelp(swimmer)} aria-label={`Ajouter une photo de ${swimmer.firstName}`}>
+                <Avatar swimmer={swimmer} size={84} onBrand />
+                <span className="pcard-photo-badge" aria-hidden="true">
+                  <Icon name="camera" />
+                </span>
               </button>
+            ) : (
+              <Avatar swimmer={swimmer} size={84} onBrand />
             )}
+            <div className="pcard-id">
+              <h2 className="pcard-name">
+                <span className="pcard-first">{swimmer.firstName}</span> <FitLastName name={swimmer.lastName.toUpperCase()} />
+              </h2>
+              {club && <div className="pcard-club">{club}</div>}
+              {arrival && (
+                <div className="pcard-since">
+                  Depuis {monthYearShort(arrival.firstTo)}
+                  {arrival.from ? ` · avant\u00a0: ${arrival.from}` : ''}
+                </div>
+              )}
+            </div>
           </div>
-          {!home && <FollowButton swimmer={swimmer} />}
+          {/* Étage du bas, sur toute la largeur : catégorie, groupe (d'un toucher : horaires et nageurs du groupe),
+              nages fortes, bouton « Suivre » */}
+          {(category || group || specialties.length > 0 || !home) && (
+            <div className="pcard-meta">
+              <div className="pcard-meta-main">
+                {(category || group) && (
+                  <div className="pcard-tags">
+                    {category && (
+                      <span className="pcard-tag cat" title="Catégorie d’âge (FFBN)">
+                        <span className="sr-only">Catégorie d’âge : </span>
+                        {category}
+                      </span>
+                    )}
+                    {group && (
+                      <button
+                        type="button"
+                        className="pcard-tag"
+                        onClick={() => openGroupSheet(swimmer.group!, swimmer.id)}
+                        aria-label={`${group} : horaires et nageurs du groupe`}
+                      >
+                        <Icon name="users" /> {group}
+                        <Icon name="chevronRight" className="pcard-tag-chev" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {/* Les deux nages qui rapportent le plus de points (voir « Profil par nage ») */}
+                {specialties.length > 0 && (
+                  <div className="pcard-strong">
+                    <span>Nages fortes&nbsp;:</span> <b>{specialties.map((x) => STROKE_BY_ID[x.stroke].label).join(' · ')}</b>
+                  </div>
+                )}
+              </div>
+              {!home && <FollowButton swimmer={swimmer} />}
+            </div>
+          )}
           {/* Logo du club dans le coin, tout en blanc sur le bleu (comme l'écusson d'un maillot) */}
           {esn && <BrandLogo variant="mark" height={26} className="pcard-corner-logo" />}
         </header>

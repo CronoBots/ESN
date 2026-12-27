@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { smooth } from '../lib/motion';
 import {
   clubReminders,
@@ -29,6 +29,7 @@ import { useData } from '../store/store';
 import type { Swimmer } from '../store/types';
 import { GroupsBadge, deadlineLabel, nowClock, openClubEvent, useClubCalendar } from './ClubCalendar';
 import { DateBlock } from './MeetTimeline';
+import { openClubSection } from './HeadActions';
 import { overlay, Row, Section, Segmented } from './ui';
 import { Icon, type IconName } from './Icon';
 
@@ -148,9 +149,18 @@ function NoticeCard({ n, cal, mine, today }: { n: ClubNotice; cal: ClubCalendar;
   );
 }
 
+/** Groupe à montrer d'abord en arrivant par la fiche d'un nageur (« Groupe B · Emilie »). */
+let requestedGroup: string | null = null;
+
+/** Ouvre l'onglet Club sur les horaires de ce groupe d'entraînement. */
+export function openGroupSchedule(group: string) {
+  requestedGroup = group;
+  openClubSection('horaires');
+}
+
 /**
- * Horaires habituels, groupe par groupe (A, B, C) : celui des nageurs suivis s'ouvre d'abord, les autres d'un
- * toucher ; prochaine pause annoncée ; rappel par notification.
+ * Horaires habituels, groupe par groupe (A, B, C) : celui des nageurs suivis s'ouvre d'abord (ou celui demandé
+ * depuis la fiche d'un nageur), les autres d'un toucher ; prochaine pause annoncée ; rappel par notification.
  */
 function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const pause = nextWeeklyBreak(cal, today);
@@ -158,7 +168,10 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
   const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
   const weekday = !paused && today >= w.from ? isoWeekday(today) : 0;
   const blocks = weeklyByGroup(w).map((b) => ({ ...b, names: mine.get(b.group) ?? [] }));
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(() => requestedGroup);
+  useEffect(() => {
+    requestedGroup = null;
+  }, []);
   const shown = blocks.find((b) => b.group === picked) ?? blocks.find((b) => b.names.length) ?? blocks[0];
   return (
     <article className="card club-news-card club-weekly">
