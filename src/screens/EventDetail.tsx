@@ -123,6 +123,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
         dayRange: s.dayRange,
         cs: s.timeCs!,
         pb: pbFlags.get(s.id)?.isPB,
+        swimId: s.id,
         label: s.meetId ? meetsById.get(s.meetId)?.name : s.context === 'training' ? 'Entraînement' : undefined,
       })),
     },
@@ -136,7 +137,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
           color: COMPARE_COLORS[(i + 1) % COMPARE_COLORS.length],
           points: eventHistory(data.swims, id, course, distance, stroke)
             .filter((s) => countsForRecords(s, include))
-            .map((s) => ({ date: s.date, dayRange: s.dayRange, cs: s.timeCs!, label: s.meetId ? meetsById.get(s.meetId)?.name : undefined })),
+            .map((s) => ({ date: s.date, dayRange: s.dayRange, cs: s.timeCs!, swimId: s.id, label: s.meetId ? meetsById.get(s.meetId)?.name : undefined })),
         } as ChartSeries;
       })
       .filter((s): s is ChartSeries => !!s),
@@ -288,10 +289,11 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   series={series}
                   goalCs={levels?.next?.cs}
                   height={250}
+                  onOpen={(id) => navigate(`/swim/${id}`)}
                   ariaLabel={`Progression sur ${eventLabel(distance, stroke)} : ${valid.length} temps, record ${formatTime(best!.timeCs)}`}
                 />
                 <div className="muted small center" style={{ padding: '4px 0 8px' }}>
-                  Plus bas = plus rapide · cercle doré : record{levels?.next ? ` · pointillé : niveau ${levels.next.level}` : ''} · {byPointer('survolez', 'touchez')} la courbe pour le détail
+                  Plus bas = plus rapide · cercle doré : record{levels?.next ? ` · pointillé : niveau ${levels.next.level}` : ''} · {byPointer('survolez', 'touchez')} la courbe, puis ouvrez la course
                 </div>
               </div>
             </div>

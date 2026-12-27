@@ -1,5 +1,6 @@
-import { useData } from '../store/store';
-import { hasClubMembers, useSelectedSwimmer } from '../store/hooks';
+import { useRef } from 'react';
+import { actions, useData } from '../store/store';
+import { hasClubMembers, mySwimmers, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
@@ -7,6 +8,7 @@ import { SwimmerChips } from '../components/SwimmerChips';
 import { openFollow, openFollowPicker } from './Club';
 import type { Swimmer } from '../store/types';
 import { SwimmerFile } from '../components/SwimmerFile';
+import { useSwipePages } from '../lib/swipe';
 import { HeadActions } from '../components/HeadActions';
 
 /**
@@ -18,6 +20,18 @@ export function SwimmerTab() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
   const clubMode = hasClubMembers(data.swimmers);
+  // Glisser l'en-tête bleu de la fiche : nageur suivi précédent ou suivant (dans l'ordre des pastilles)
+  const area = useRef<HTMLDivElement>(null);
+  const mine = swimmer ? mySwimmers(data.swimmers, swimmer) : [];
+  const at = mine.findIndex((s) => s.id === swimmer?.id);
+  const last = useRef(at);
+  const from = last.current === at ? '' : at > last.current ? ' from-right' : ' from-left';
+  const side = useRef(from);
+  if (last.current !== at) {
+    last.current = at;
+    side.current = from;
+  }
+  useSwipePages(area, (dir) => mine.length > 1 && actions.selectSwimmer(mine[(at + dir + mine.length) % mine.length].id), { handle: '.pcard-head', enabled: mine.length > 1 });
   const noChild = clubMode && !data.swimmers.some((s) => s.relation === 'child' || s.favorite);
 
   if (noChild) {
@@ -70,7 +84,11 @@ export function SwimmerTab() {
       <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide action={<HeadActions />} />
       <div className="page wide">
         <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
-        <HomeContent swimmer={swimmer} />
+        <div className="swipe-area" ref={area}>
+          <div key={swimmer.id} className={`swipe-page${side.current}`}>
+            <HomeContent swimmer={swimmer} />
+          </div>
+        </div>
       </div>
     </>
   );

@@ -37,14 +37,52 @@
   ],
   "shortcuts": [
     {
-      "name": "Compétitions",
-      "short_name": "Compétitions",
-      "url": "./#/meets"
+      "name": "Agenda",
+      "short_name": "Agenda",
+      "url": "./#/agenda",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Records",
-      "short_name": "Records",
-      "url": "./#/records"
+      "name": "Résultats",
+      "short_name": "Résultats",
+      "url": "./#/resultats",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Nageur",
+      "short_name": "Nageur",
+      "url": "./#/nageur",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Club",
+      "short_name": "Club",
+      "url": "./#/esn",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

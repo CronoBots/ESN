@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Meet, Swimmer } from '../store/types';
 import { addMonths, agendaItems, agendaRange, agendaStep, itemsOn, monthWeeks, seasonMonths, weekDays, type AgendaItem, type AgendaKind, type AgendaMode } from '../lib/agenda';
 import type { ClubCalendar, ClubEvent } from '../lib/clubCalendar';
 import { formatLongDay, formatMonthYear, formatRange, formatShortWeekday, seasonLabel, seasonOf, todayISO } from '../lib/dates';
 import { courseLabel } from '../lib/events';
 import { capitalize, deName, frSpaces } from '../lib/text';
+import { useSwipePages } from '../lib/swipe';
 import { navigate } from '../router';
 import { GroupsBadge, openClubEvent } from './ClubCalendar';
 import { Icon } from './Icon';
@@ -46,11 +47,17 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
   const today = todayISO();
   const [mode, setModeState] = useState<AgendaMode>(readMode);
   const [at, setAtState] = useState(() => kept ?? { cursor: today, day: null });
+  /** D'où arrive la période affichée : de la droite (suivante), de la gauche (précédente), en fondu (autre vue). */
+  const [side, setSide] = useState('');
   const setAt = (cursor: string, day: string | null = null) => {
+    const was = agendaRange(mode, at.cursor).from;
+    const now = agendaRange(mode, cursor).from;
+    if (now !== was) setSide(now > was ? ' from-right' : ' from-left');
     kept = { cursor, day };
     setAtState(kept);
   };
   const setMode = (m: AgendaMode) => {
+    if (m !== mode) setSide(' zoom');
     setModeState(m);
     try {
       localStorage.setItem(MODE_KEY, m);
@@ -65,6 +72,10 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
     setAt(at.day ?? (inView ? today : at.cursor), m === 'month' ? at.day : null);
     setMode(m);
   };
+
+  // Balayage du doigt sur le calendrier : semaine, mois ou saison d'avant ou d'après
+  const area = useRef<HTMLDivElement>(null);
+  useSwipePages(area, (dir) => setAt(agendaStep(mode, at.cursor, dir)));
 
   const { from, to } = agendaRange(mode, at.cursor);
   const items = useMemo(() => {
@@ -110,6 +121,8 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
           </button>
         </div>
 
+        <div className="swipe-area clip" ref={area}>
+        <div key={`${mode}-${from}`} className={`swipe-page${side}`}>
         {mode === 'week' && <WeekView cursor={at.cursor} items={items} today={today} cal={cal} />}
         {mode === 'month' && (
           <MonthView cursor={at.cursor} items={items} today={today} day={at.day} onDay={(d) => setAt(d, d === at.day ? null : d)} />
@@ -125,6 +138,8 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
             }}
           />
         )}
+        </div>
+        </div>
 
         {present.length > 0 && (
           <div className="agenda-legend">
@@ -138,7 +153,7 @@ export function Agenda({ cal, meets, events, swimmer }: { cal: ClubCalendar | nu
         )}
 
         {mode === 'month' && (
-          <div className="agenda-detail">
+          <div className="agenda-detail" key={at.day ?? 'mois'}>
             {at.day ? (
               <>
                 <div className="agenda-detail-title">{capitalize(formatLongDay(at.day))}</div>
@@ -256,8 +271,18 @@ function dayClass(items: AgendaItem[], day: string) {
 
 function MonthView({ cursor, items, today, day, onDay }: { cursor: string; items: AgendaItem[]; today: string; day: string | null; onDay: (d: string) => void }) {
   const month = cursor.slice(0, 7);
+  // Clavier : les flèches passent d'un jour ou d'une semaine à l'autre dans la grille
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!by) return;
+    const days = [...e.currentTarget.querySelectorAll<HTMLElement>('.agenda-day')];
+    const next = days[days.indexOf(document.activeElement as HTMLElement) + by];
+    if (!next || !days.includes(document.activeElement as HTMLElement)) return;
+    e.preventDefault();
+    next.focus();
+  };
   return (
-    <div className="agenda-month">
+    <div className="agenda-month" onKeyDown={onKey}>
       {WEEKDAYS.map((w) => (
         <span key={w} className="agenda-head" aria-hidden="true">
           {w}

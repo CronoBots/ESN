@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { currentSpot, restoreSpot, type Spot } from './lib/scrollMemory';
 import { canTransition, navTransition, pageReady, type NavKind } from './lib/motion';
 
 /**
@@ -37,6 +38,8 @@ function parse(raw: string): Route {
 
 let current = parse(window.location.hash);
 const stack: string[] = [];
+/** Place dans chaque page de `stack` au moment de la quitter (même ordre). */
+const spots: Spot[] = [];
 /** Nombre d'entrées d'historique ajoutées par l'application. */
 let pushed = 0;
 const listeners = new Set<() => void>();
@@ -57,13 +60,14 @@ const isRoot = (r: Route) => r.path.length === 0 || (r.path.length === 1 && ROOT
 let target: Route | null = null;
 const latest = () => target ?? current;
 
-function show(next: Route, kind: NavKind, animate = true) {
+function show(next: Route, kind: NavKind, animate = true, spot: Spot = { y: 0 }) {
   if (kind === 'push' && isRoot(next) && isRoot(latest())) kind = 'tab';
   if (!animate || !canTransition()) {
     target = null;
     current = next;
-    emit();
-    scrollTop();
+    if (spot.y || spot.row) flushSync(emit);
+    else emit();
+    void restoreSpot(spot);
     return;
   }
   target = next;
@@ -73,8 +77,8 @@ function show(next: Route, kind: NavKind, animate = true) {
       target = null;
     }
     flushSync(emit);
-    scrollTop();
-    return pageReady();
+    // Retour : la page est remise à sa place avant que la transition ne la montre
+    return pageReady().then(() => restoreSpot(spot));
   });
 }
 
@@ -92,14 +96,6 @@ function setUrl(raw: string, mode: 'push' | 'replace') {
     } else window.history.replaceState({ nageo: raw }, '', url);
   } catch {
     /* historique indisponible : la navigation reste en mémoire */
-  }
-}
-
-function scrollTop() {
-  try {
-    window.scrollTo({ top: 0 });
-  } catch {
-    /* ignore */
   }
 }
 
@@ -205,13 +201,18 @@ function syncFromLocation() {
   const raw = parse(window.location.hash).raw;
   if (raw === latest().raw) return;
   let back = false;
+  let spot: Spot | undefined;
   if (stack.length && stack[stack.length - 1] === raw) {
     back = true;
     stack.pop();
+    spot = spots.pop();
     pushed = Math.max(0, pushed - 1);
-  } else stack.push(latest().raw);
+  } else {
+    stack.push(latest().raw);
+    spots.push(currentSpot());
+  }
   // Geste retour de Safari : le navigateur anime déjà le changement de page
-  show(parse(raw), back ? 'back' : 'push', !uaTransition);
+  show(parse(raw), back ? 'back' : 'push', !uaTransition, spot);
   uaTransition = false;
 }
 window.addEventListener('hashchange', syncFromLocation);
@@ -232,7 +233,10 @@ export function useRoute(): Route {
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
   const raw = parse(to.replace(/^#/, '')).raw;
   if (raw === latest().raw && !opts.replace) return;
-  if (!opts.replace) stack.push(latest().raw);
+  if (!opts.replace) {
+    stack.push(latest().raw);
+    spots.push(currentSpot());
+  }
   setUrl(raw, opts.replace ? 'replace' : 'push');
   show(parse(raw), 'push');
 }
@@ -258,9 +262,10 @@ export function goBack(fallback = '/') {
 
 function memoryBack(fallback: string) {
   const prev = stack.pop();
+  const spot = spots.pop();
   const raw = prev ?? parse(fallback).raw;
   setUrl(raw, 'replace');
-  show(parse(raw), 'back');
+  show(parse(raw), 'back', true, spot);
 }
 
 export function href(path: string): string {

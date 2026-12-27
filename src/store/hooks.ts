@@ -98,6 +98,9 @@ export function useSelectedSwimmer(): Swimmer | undefined {
   }, [data.swimmers, data.settings.selectedSwimmerId]);
 }
 
+/** Meilleurs temps d'un nageur, hors d'un composant (recherche). */
+export const personalBestsOf = (swims: Swim[], swimmerId: string, include: boolean) => personalBests(swimsOf(swims, swimmerId), swimmerId, include);
+
 export function usePersonalBests(swimmerId: string | undefined) {
   const data = useData();
   return useMemo(

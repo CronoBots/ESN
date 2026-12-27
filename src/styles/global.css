@@ -9833,3 +9833,163 @@ button.pcard-tag:focus-visible {
 .group-sheet-list .row.current {
   background: var(--accent-soft);
 }
+
+/* ------------------------------------------------------------------ */
+/* Gestes, recherche globale et courbes interactives                   */
+/* ------------------------------------------------------------------ */
+
+/* Balayage : le contenu suit le doigt, la période suivante arrive du bon côté */
+.swipe-area {
+  touch-action: pan-y;
+}
+
+.swipe-area.clip {
+  overflow-x: clip;
+}
+
+.swipe-page.from-right {
+  animation: swipe-in-right 0.34s var(--ease-nav);
+}
+
+.swipe-page.from-left {
+  animation: swipe-in-left 0.34s var(--ease-nav);
+}
+
+.swipe-page.zoom {
+  animation: swipe-zoom 0.26s var(--ease-nav);
+}
+
+.agenda-detail {
+  animation: swipe-zoom 0.24s var(--ease-nav);
+}
+
+@keyframes swipe-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes swipe-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+@keyframes swipe-zoom {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Loupe en haut des onglets : ronde sur téléphone, avec son nom et son raccourci sur ordinateur */
+.refresh-btn.head-search .search-kbd {
+  height: 20px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+}
+
+@media (max-width: 899px) {
+  .refresh-btn.head-search .search-kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .refresh-btn.head-search {
+    padding: 0;
+    width: 40px;
+  }
+}
+
+/* Recherche globale */
+.gs-group {
+  margin-bottom: 16px;
+}
+
+.gs-title {
+  padding: 4px 4px 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.gs-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.gs-row {
+  cursor: pointer;
+}
+
+/* Ligne choisie au clavier ou à la souris */
+@media (hover: hover) and (pointer: fine) {
+  .gs-row.on {
+    background: var(--fill);
+  }
+}
+
+/* Courbe : période, réticule qui glisse d'une course à l'autre, ouverture de la course */
+.chart-range {
+  margin-bottom: 10px;
+}
+
+.chart-cross {
+  transition: transform 0.16s var(--ease-nav);
+}
+
+.chart-readout.opens {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.chart-readout.single.opens {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.readout-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.readout-open svg {
+  width: 16px;
+  height: 16px;
+}
+
+.readout-open:active {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-page,
+  .agenda-detail,
+  .chart-cross {
+    animation: none !important;
+    transition: none !important;
+  }
+}

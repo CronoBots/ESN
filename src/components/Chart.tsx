@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatTime } from '../lib/time';
-import { formatDate, fromISO, swimDate } from '../lib/dates';
+import { chartRanges, type ChartRange } from '../lib/chartRanges';
+import { formatDate, fromISO, swimDate, todayISO } from '../lib/dates';
+import { haptic } from '../lib/motion';
+import { Icon } from './Icon';
+import { Segmented } from './ui';
 
 export interface ChartPoint {
   date: string;
@@ -9,7 +13,11 @@ export interface ChartPoint {
   cs: number;
   label?: string;
   pb?: boolean;
+  /** Course à ouvrir depuis la lecture sous la courbe. */
+  swimId?: string;
 }
+
+const RANGE_LABEL: Record<ChartRange, string> = { all: 'Tout', year: '12\u00a0mois', season: 'Cette saison' };
 
 export interface ChartSeries {
   id: string;
@@ -27,19 +35,29 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
  * des temps sous le tracé (jamais par-dessus les courbes).
  */
 export function ProgressChart({
-  series,
+  series: given,
   goalCs,
   height = 240,
   ariaLabel,
+  onOpen,
 }: {
   series: ChartSeries[];
   goalCs?: number | null;
   height?: number;
   ariaLabel: string;
+  /** Ouvre la course pointée (bouton « Voir » de la lecture, touche Entrée). */
+  onOpen?: (swimId: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [active, setActive] = useState<number | null>(null);
+  /** Point choisi d'un clic ou d'un toucher : il reste affiché quand le pointeur quitte la courbe. */
+  const pinned = useRef(false);
+  const [range, setRange] = useState<ChartRange>('all');
+  const today = todayISO();
+  const ranges = chartRanges(given[0]?.points ?? [], today);
+  const cut = ranges.find((r) => r.id === range)?.from ?? '';
+  const series = useMemo(() => (cut ? given.map((s) => ({ ...s, points: s.points.filter((p) => p.date >= cut) })) : given), [given, cut]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -120,18 +138,23 @@ export function ProgressChart({
         best = i;
       }
     });
+    // Un tic sous le doigt à chaque course franchie
+    if (e.pointerType === 'touch' && best !== active) haptic();
     setActive(best);
   };
 
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     if (e.key === 'ArrowRight') setActive((a) => Math.min(xs.length - 1, (a ?? -1) + 1));
     else if (e.key === 'ArrowLeft') setActive((a) => Math.max(0, (a ?? xs.length) - 1));
-    else if (e.key === 'Escape') setActive(null);
+    else if (e.key === 'Escape' && active != null) {
+      pinned.current = false;
+      setActive(null);
+    } else if (e.key === 'Enter' && onOpen && opened) onOpen(opened);
     else return;
     e.preventDefault();
   };
 
-  const activeT = active != null ? xs[active] : null;
+  const activeT = active != null ? (xs[active] ?? null) : null;
   const single = series.length === 1;
   // Lecture : pour chaque série, son temps à la date pointée (ou le dernier
   // connu avant), sinon son dernier temps. Sous le tracé : rien ne le masque.
@@ -141,8 +164,25 @@ export function ProgressChart({
     return { s, p: at, exact: activeT == null || at?.t === activeT };
   });
 
+  /** Course lue pour le nageur principal (touche Entrée). */
+  const opened = readout[0]?.p?.swimId;
+
   return (
     <div className="chart" ref={wrapRef}>
+      {ranges.length > 0 && (
+        <div className="chart-range">
+          <Segmented
+            value={cut ? range : 'all'}
+            onChange={(r) => {
+              pinned.current = false;
+              setActive(null);
+              setRange(r);
+            }}
+            ariaLabel="Période de la courbe"
+            options={ranges.map((r) => ({ id: r.id, label: RANGE_LABEL[r.id] }))}
+          />
+        </div>
+      )}
       <svg
         width={width}
         height={height}
@@ -150,13 +190,18 @@ export function ProgressChart({
         role="img"
         aria-label={ariaLabel}
         tabIndex={0}
-        onPointerMove={onMove}
-        onPointerDown={onMove}
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'mouse' || !pinned.current) onMove(e);
+        }}
+        onPointerDown={(e) => {
+          // Souris : un clic garde le point, un second le libère
+          pinned.current = e.pointerType !== 'mouse' || !pinned.current;
+          onMove(e);
+        }}
         onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') setActive(null);
+          if (e.pointerType === 'mouse' && !pinned.current) setActive(null);
         }}
         onKeyDown={onKey}
-        onBlur={() => setActive(null)}
       >
         <g className="grid">
           {model.yTicks.map((v) => (
@@ -206,7 +251,7 @@ export function ProgressChart({
             ? `${path}L${pts[pts.length - 1].x.toFixed(1)},${pad.top + innerH}L${pts[0].x.toFixed(1)},${pad.top + innerH}Z`
             : null;
           return (
-            <g key={s.id}>
+            <g key={`${s.id}-${cut}`}>
               {area && <path className="chart-area-in" d={area} fill={s.color} opacity={0.1} />}
               {/* La courbe se dévoile de gauche à droite à l'ouverture (voir .chart-draw) */}
               <path className="chart-draw" d={path} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -227,14 +272,14 @@ export function ProgressChart({
 
         {activeT != null && (
           <g pointerEvents="none">
-            <line x1={sx(activeT)} x2={sx(activeT)} y1={pad.top} y2={pad.top + innerH} stroke="var(--text-3)" strokeWidth={1} strokeDasharray="3 3" />
+            <line className="chart-cross" style={{ transform: `translateX(${sx(activeT)}px)` }} x1={0} x2={0} y1={pad.top} y2={pad.top + innerH} stroke="var(--text-3)" strokeWidth={1} strokeDasharray="3 3" />
             {readout.map(({ s, p }) =>
-              p ? <circle key={s.id} cx={sx(p.t)} cy={sy(p.cs)} r={6} fill={s.color} stroke="var(--card)" strokeWidth={2} /> : null,
+              p ? <circle key={s.id} className="chart-cross" style={{ transform: `translate(${sx(p.t)}px, ${sy(p.cs)}px)` }} r={7} fill={s.color} stroke="var(--card)" strokeWidth={2} /> : null,
             )}
           </g>
         )}
       </svg>
-      <div className={`chart-readout${single ? ' single' : ''}`} aria-live="polite">
+      <div className={`chart-readout${single ? ' single' : ''}${onOpen ? ' opens' : ''}`} aria-live="polite">
         {readout.map(({ s, p, exact }) => (
           <div key={s.id} className={`readout-row${exact ? '' : ' before'}`}>
             {!single && <span className="line-key" style={{ background: s.color }} aria-hidden="true" />}
@@ -254,6 +299,15 @@ export function ProgressChart({
                     : [swimDate(p), p.label].filter(Boolean).join('\u00a0· ')}
               </span>
             </span>
+            {onOpen &&
+              (p?.swimId ? (
+                <button type="button" className="readout-open" onClick={() => onOpen(p.swimId!)} aria-label={`Voir la course : ${formatTime(p.cs)}, ${swimDate(p)}`}>
+                  Voir
+                  <Icon name="chevronRight" />
+                </button>
+              ) : (
+                <span />
+              ))}
           </div>
         ))}
       </div>

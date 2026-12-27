@@ -7,6 +7,8 @@ import { UiHost, overlay } from './components/ui';
 import { isSyncing, mirroredChanged, shouldAutoSyncLive, syncLive, type LiveSyncResult } from './lib/liveResults';
 import { Icon, type IconName } from './components/Icon';
 import { SidebarExtras } from './components/SidebarExtras';
+import { openGlobalSearch } from './components/GlobalSearch';
+import { smooth } from './lib/motion';
 import { PullToRefresh, resumeRefresh } from './components/Refresh';
 import { Today } from './screens/Today';
 import { SwimmerTab } from './screens/Home';
@@ -195,6 +197,13 @@ function LiveRedirect({ liveId, poolside }: { liveId?: string; poolside?: boolea
   return null;
 }
 
+/** Onglet touché : s'il est déjà affiché, la page remonte en haut (habitude des applications du téléphone). */
+function openTab(path: string) {
+  const here = location.hash.replace(/^#/, '').split('?')[0] || '/';
+  if (here === path) window.scrollTo({ top: 0, behavior: smooth() });
+  else navigate(path);
+}
+
 export function App() {
   const route = useRoute();
   const data = useData();
@@ -342,10 +351,15 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, [showOnboarding]);
 
-  // Clavier (ordinateur) : « / » cherche un nageur, Alt+1 à Alt+5 ouvrent les onglets
+  // Clavier (ordinateur) : Ctrl+K (ou ⌘K) cherche dans toute l'application, « / » cherche un nageur, Alt+1 à Alt+5 ouvrent les onglets
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!document.querySelector('.sheet, .action-sheet')) openGlobalSearch();
+        return;
+      }
       const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
       if (typing || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       const sheetOpen = !!document.querySelector('.sheet');
@@ -399,7 +413,7 @@ export function App() {
           <button
             key={t.id}
             className={`side-item${tab === t.id ? ' active' : ''}`}
-            onClick={() => navigate(t.path)}
+            onClick={() => openTab(t.path)}
             aria-current={tab === t.id ? 'page' : undefined}
             aria-keyshortcuts={`Alt+${i + 1}`}
             title={`${t.label} (Alt+${i + 1})`}
@@ -439,7 +453,7 @@ export function App() {
           aria-hidden="true"
         />
         {TABS.map((t) => (
-          <button key={t.id} className={`tab${tab === t.id ? ' active' : ''}`} onClick={() => navigate(t.path)} aria-current={tab === t.id ? 'page' : undefined}>
+          <button key={t.id} className={`tab${tab === t.id ? ' active' : ''}`} onClick={() => openTab(t.path)} aria-current={tab === t.id ? 'page' : undefined}>
             <Icon name={t.icon} />
             {t.label}
           </button>
