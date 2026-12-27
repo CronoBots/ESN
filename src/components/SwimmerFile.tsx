@@ -29,7 +29,7 @@ import { useMedia, useWide } from './Desk';
 import { Roll } from './Roll';
 import { openPhotoHelp, usePhotoMissing } from './PhotoHelp';
 import { awaitingMeets, findResultsNow, useSyncStatus } from '../screens/autoResults';
-import { FollowButton, isFollowed } from '../screens/Club';
+import { FollowButton, groupName, isFollowed } from '../screens/Club';
 import type { Swimmer } from '../store/types';
 
 /** Espace insécable (« 6 limites », « 2 Mistral » ne se coupent pas). */
@@ -122,6 +122,11 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   // Nageur du club sans photo : la pastille et un bouton expliquent comment en ajouter une (SplashMe)
   const photoMissing = usePhotoMissing(swimmer);
   const club = esn ? CLUB.name : swimmer.former ? 'Ancien membre de l’ESN' : swimmer.club;
+  // Groupe d'entraînement (liste du club) et prénom de son entraîneur (calendrier du club) : « Groupe B · Emilie »
+  const group =
+    esn && swimmer.group
+      ? [groupName(data.settings.club?.groups ?? [], swimmer.group), cal?.groupNames?.[swimmer.group]].filter(Boolean).join(' · ')
+      : undefined;
   // Arrivé d'un autre club : depuis quand à l'ESN (première course pour l'ESN) et le club d'avant ; le détail
   // (dernière course pour l'ancien club) est dans l'historique
   const arrival = esn ? esnArrival(mine) : undefined;
@@ -416,7 +421,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
     <>
       <article className="pcard" aria-label={`Fiche ${deName(fullName(swimmer))}`}>
         {/* En-tête : photo, prénom et NOM, club */}
-        <header className="pcard-head">
+        <header className={`pcard-head${esn ? ' has-logo' : ''}`}>
           {/* Nageur du club sans photo : touchez la pastille pour savoir comment en ajouter une */}
           {photoMissing ? (
             <button type="button" className="pcard-photo" onClick={() => openPhotoHelp(swimmer)} aria-label={`Ajouter une photo de ${swimmer.firstName}`}>
@@ -434,8 +439,12 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             </h2>
             {club && (
               <div className="pcard-club">
-                {esn && <BrandLogo variant="mark" height={20} className="pcard-club-logo" />}
                 <span>{club}</span>
+              </div>
+            )}
+            {group && (
+              <div className="pcard-group">
+                <Icon name="users" /> {group}
               </div>
             )}
             {arrival && (
@@ -457,6 +466,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             )}
           </div>
           {!home && <FollowButton swimmer={swimmer} />}
+          {/* Logo du club dans le coin, sur une pastille blanche (couleurs officielles) */}
+          {esn && <BrandLogo variant="mark" height={26} onWhite className="pcard-corner-logo" />}
         </header>
 
         {/* Identité sportive : intitulés en capitales, valeurs alignées */}

@@ -6328,16 +6328,6 @@ button.meet-nav-btn:active {
   opacity: 0.85;
 }
 
-/* Logo du club sur une pastille blanche : ses couleurs restent celles du club sur le fond bleu */
-.pcard-club-logo {
-  flex-shrink: 0;
-  height: 20px;
-  width: auto;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: #fff;
-}
-
 .pcard-head .follow-btn {
   align-self: flex-start;
   color: #fff;
@@ -9706,4 +9696,41 @@ html.vt-theme::view-transition-new(sidebar) {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
+}
+
+/* Fiche d'un nageur du club : logo de l'ESN dans le coin en haut à droite, groupe d'entraînement sous le club.
+   Le logo s'arrête au-dessus de la ligne du nom de famille (même long, même sur un petit écran) */
+.pcard-corner-logo {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  z-index: 1;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+/* Le prénom passe à la ligne avant le logo ; le cœur « Suivre » descend en bas à droite */
+.pcard-head.has-logo .pcard-first {
+  padding-right: 64px;
+}
+.pcard-head.has-logo .follow-btn {
+  align-self: flex-end;
+}
+.pcard-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.pcard-group svg {
+  width: 15px;
+  height: 15px;
 }

@@ -63,10 +63,13 @@ describe('thème foncé : réglage et premier affichage', () => {
     expect(() => setThemePref('dark')).not.toThrow();
   });
 
-  it('logo de l’application : version éclaircie en thème foncé', () => {
+  it('logo de l’application : version éclaircie en thème foncé, sauf sur une pastille blanche', () => {
     const ui = readFileSync(join(ROOT, 'src/components/ui.tsx'), 'utf8');
-    expect(ui).toContain("const dark = useTheme() === 'dark';");
+    expect(ui).toContain("const dark = useTheme() === 'dark' && !onWhite;");
     expect(ui).toContain("src={`./brand/${base}${dark ? '-dark' : ''}.png`}");
+    // Coin de la fiche d'un nageur du club : pastille blanche, couleurs officielles
+    const file = readFileSync(join(ROOT, 'src/components/SwimmerFile.tsx'), 'utf8');
+    expect(file).toMatch(/<BrandLogo variant="mark" height=\{\d+\} onWhite className="pcard-corner-logo" \/>/);
   });
 
   it('réglage Thème dans Réglages › Préférences : Auto, Clair, Foncé', () => {
