@@ -2,7 +2,7 @@ import type { Meet, Swim, Swimmer } from '../store/types';
 import type { ClubCalendar, ClubEvent } from './clubCalendar';
 import { clubEventOf } from './clubCalendar';
 import { formatMonthYear } from './dates';
-import { courseLabel, eventLabel, parseFullEventKey, STROKES } from './events';
+import { eventLabel, parseFullEventKey, STROKES } from './events';
 
 /**
  * Recherche dans toute l'application (loupe des onglets, Ctrl+K) : pages, nageurs, épreuves de mes nageurs,
@@ -51,8 +51,6 @@ const STROKE_NAMES = new Map(STROKES.map((s) => [s.id as string, words(`${eventL
 export interface EventHit {
   swimmer: Swimmer;
   best: Swim;
-  label: string;
-  sub: string;
   to: string;
 }
 export interface SearchResults {
@@ -96,11 +94,10 @@ export function searchAll(
       const ev = parseFullEventKey(key);
       if (!ev) continue;
       const names = STROKE_NAMES.get(ev.stroke) ?? [];
-      const course = courseLabel(ev.course);
       // Une distance se tape en entier : « 50 » ne ramène pas le 500, « 100 » pas le 1000
       const ok = query.every((t) => t === String(ev.distance) || names.some((w) => w.startsWith(t)) || who.some((w) => w.startsWith(t)));
       if (!ok) continue;
-      out.events.push({ swimmer, best, label: eventLabel(ev.distance, ev.stroke), sub: `${swimmer.firstName}\u00a0· bassin de ${course}`, to: `/event/${swimmer.id}/${ev.course}/${ev.distance}/${ev.stroke}` });
+      out.events.push({ swimmer, best, to: `/event/${swimmer.id}/${ev.course}/${ev.distance}/${ev.stroke}` });
     }
   }
   // Par nageur, du plus court au plus long, petit bassin d'abord

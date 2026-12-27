@@ -2,12 +2,13 @@ import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type R
 import type { ClubEvent } from '../lib/clubCalendar';
 import { formatRange, todayISO } from '../lib/dates';
 import { isDemo } from '../lib/demo';
+import { courseLabel, eventLabel, parseFullEventKey } from '../lib/events';
 import { PAGES, searchAll, type SearchPage } from '../lib/search';
 import { formatTime } from '../lib/time';
 import { navigate } from '../router';
 import { fullName, mySwimmers, personalBestsOf } from '../store/hooks';
 import { useData } from '../store/store';
-import type { Meet, Swimmer } from '../store/types';
+import type { Course, Meet, Stroke, Swimmer } from '../store/types';
 import { openClubEvent, useClubCalendar } from './ClubCalendar';
 import { Icon } from './Icon';
 import { Avatar, Empty, SheetLayout, StrokeTag, overlay } from './ui';
@@ -70,6 +71,14 @@ const meetIcon = (
 );
 const meetEntry = (m: Meet): Entry => ({ key: `m-${m.id}`, icon: meetIcon, title: m.name, sub: [formatRange(m.startDate, m.endDate), m.city].filter(Boolean).join(`${NB}· `), to: `/meet/${m.id}` });
 
+const eventEntry = (to: string, s: Swimmer, course: Course, distance: number, stroke: Stroke): Entry => ({
+  key: `e-${to}`,
+  icon: <StrokeTag stroke={stroke} distance={distance} size={36} />,
+  title: eventLabel(distance, stroke),
+  sub: `${s.firstName}${NB}· bassin de ${courseLabel(course)}`,
+  to,
+});
+
 /**
  * Recherche dans toute l'application : loupe en haut des onglets, ou Ctrl+K (⌘K) au clavier. Flèches pour
  * choisir, Entrée pour ouvrir.
@@ -100,6 +109,11 @@ function GlobalSearch({ close }: { close: () => void }) {
             const s = data.swimmers.find((x) => x.id === id);
             return s ? swimmerEntry(s) : null;
           }
+          if (kind === 'event') {
+            const s = data.swimmers.find((x) => x.id === id);
+            const ev = parseFullEventKey(`${rest[0]}:${rest[1]}-${rest[2]}`);
+            return s && ev ? eventEntry(to, s, ev.course, ev.distance, ev.stroke) : null;
+          }
           return null;
         })
         .filter((x): x is Entry => !!x);
@@ -122,7 +136,7 @@ function GlobalSearch({ close }: { close: () => void }) {
       { title: 'Nageurs', items: r.swimmers.map(swimmerEntry) },
       {
         title: 'Épreuves de mes nageurs',
-        items: r.events.map((e) => ({ key: `e-${e.to}`, icon: <StrokeTag stroke={e.best.stroke} distance={e.best.distance} size={36} />, title: e.label, sub: e.sub, value: formatTime(e.best.timeCs!), to: e.to })),
+        items: r.events.map((e) => ({ ...eventEntry(e.to, e.swimmer, e.best.course, e.best.distance, e.best.stroke), value: formatTime(e.best.timeCs!) })),
       },
       { title: 'Compétitions à venir', items: r.upcoming.map(event) },
       { title: r.moreMeets ? `Compétitions${NB}· ${r.meets.length} sur ${r.meets.length + r.moreMeets}` : 'Compétitions', items: r.meets.map(meetEntry) },
