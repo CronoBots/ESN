@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { smooth } from '../lib/motion';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
@@ -26,6 +26,7 @@ import { ClubEventCard, useClubCalendar } from './ClubCalendar';
 import { ClubReminders } from './ClubNews';
 import { openGroupSheet } from './GroupSheet';
 import { SeasonRecapCard } from './SeasonRecap';
+import { recapSeason } from '../lib/seasonRecap';
 import { NextMeetCard } from './NextMeet';
 import { useMedia, useWide } from './Desk';
 import { Roll } from './Roll';
@@ -207,14 +208,17 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           : undefined,
       open: () => navigate(`/swimmer/${id}/history?filtre=medailles`),
     });
-  kpis.push({
-    key: 'pb',
-    label: 'PB cette saison',
-    value: String(summary.pbsThisSeason),
-    sub: summary.pbsThisSeason ? `record${summary.pbsThisSeason > 1 ? 's' : ''} perso battu${summary.pbsThisSeason > 1 ? 's' : ''}` : 'pas encore cette saison',
-  });
-  // Nombre pair de chiffres (en carré) : le nombre de courses complète au besoin
-  if (kpis.length % 2) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
+  // Les records perso de la saison en cours sont déjà dans le bloc « Saison » plus bas (et le nombre de courses
+  // dans « Toutes les courses ») : ils ne sont repris ici que s'ils manquent ailleurs ou pour avoir au moins deux chiffres
+  const seasonShown = useMemo(() => recapSeason(mine, today) === seasonOf(today), [mine, today]);
+  if (!seasonShown || kpis.length < 2)
+    kpis.push({
+      key: 'pb',
+      label: 'PB cette saison',
+      value: String(summary.pbsThisSeason),
+      sub: summary.pbsThisSeason ? `record${summary.pbsThisSeason > 1 ? 's' : ''} perso battu${summary.pbsThisSeason > 1 ? 's' : ''}` : 'pas encore cette saison',
+    });
+  if (kpis.length < 2) kpis.push({ key: 'races', label: races > 1 ? 'Courses' : 'Course', value: String(races), sub: 'en compétition' });
 
   const palmares: { key: string; kind: string; icon: IconName; title: string; detail: string; open: () => void }[] = [];
   for (const { championship: c, events } of quals?.qualified ?? [])
@@ -506,7 +510,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
         {summary.races > 0 && (
           <section className="pcard-section" aria-label="Chiffres clés">
             <h3 className="pcard-title">Chiffres clés</h3>
-            <div className="pcard-kpis">
+            <div className="pcard-kpis" style={{ '--n': kpis.length } as CSSProperties}>
               {kpis.map((k) => {
                 const body = (
                   <>
@@ -739,7 +743,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             </Section>
           )}
 
-          <SeasonRecapCard swimmer={swimmer} mine={mine} pbFlags={pbFlags} rankings={data.rankings} />
+          {/* Bilan de la saison, sans répéter la meilleure course ni le rang belge déjà en chiffres clés */}
+          <SeasonRecapCard swimmer={swimmer} mine={mine} pbFlags={pbFlags} rankings={data.rankings} shown={{ best: signature?.swim, rank: bestRank }} />
 
           {light && levels}
 

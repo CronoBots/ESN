@@ -15,7 +15,20 @@ const NB = '\u00a0';
  * Bilan de la saison (en cours, ou la précédente en septembre) : chiffres clés, plus forte progression, meilleure
  * course et meilleur rang belge, avec une image à partager (dessinée sur le téléphone, rien n'est envoyé).
  */
-export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer: Swimmer; mine: Swim[]; pbFlags: PbLookup; rankings?: NationalRank[] }) {
+export function SeasonRecapCard({
+  swimmer,
+  mine,
+  pbFlags,
+  rankings,
+  shown,
+}: {
+  swimmer: Swimmer;
+  mine: Swim[];
+  pbFlags: PbLookup;
+  rankings?: NationalRank[];
+  /** Course et rang belge déjà affichés plus haut (chiffres clés de la fiche) : pas répétés à l'écran (l'image les garde) */
+  shown?: { best?: Swim; rank?: NationalRank };
+}) {
   const today = todayISO();
   const recap = useMemo(() => {
     const season = recapSeason(mine, today);
@@ -55,6 +68,8 @@ export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer:
   };
 
   const m = recap.medals;
+  const best = recap.best && !(shown?.best && sameSwim(recap.best.swim, shown.best)) ? recap.best : undefined;
+  const rank = recap.rank && !(shown?.rank && sameRank(recap.rank, shown.rank)) ? recap.rank : undefined;
   const km = (recap.meters / 1000).toLocaleString('fr-BE', { maximumFractionDigits: 1 });
   const p = recap.progress;
   return (
@@ -107,7 +122,7 @@ export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer:
           </div>
         )}
       </div>
-      {(p || recap.best || recap.rank) && (
+      {(p || best || rank) && (
         <div className="list recap-list">
           {p && (
             <div className="recap-line">
@@ -118,21 +133,21 @@ export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer:
               </span>
             </div>
           )}
-          {recap.best && (
+          {best && (
             <div className="recap-line">
               <span className="recap-k">Meilleure course</span>
               <span className="recap-v">
-                {eventLabel(recap.best.swim.distance, recap.best.swim.stroke)} {courseLabel(recap.best.swim.course)} en <span className="tnum">{formatTime(recap.best.swim.timeCs)}</span> ·{' '}
-                <span className="tnum">{recap.best.points}</span>{NB}points
+                {eventLabel(best.swim.distance, best.swim.stroke)} {courseLabel(best.swim.course)} en <span className="tnum">{formatTime(best.swim.timeCs)}</span> ·{' '}
+                <span className="tnum">{best.points}</span>{NB}points
               </span>
             </div>
           )}
-          {recap.rank && (
+          {rank && (
             <div className="recap-line">
               <span className="recap-k">Meilleur rang belge</span>
               <span className="recap-v">
-                {rankLabel(recap.rank.rank)}
-                {recap.rank.of ? ` sur ${recap.rank.of}` : ''} en {eventLabel(recap.rank.distance, recap.rank.stroke)} {courseLabel(recap.rank.course)}
+                {rankLabel(rank.rank)}
+                {rank.of ? ` sur ${rank.of}` : ''} en {eventLabel(rank.distance, rank.stroke)} {courseLabel(rank.course)}
               </span>
             </div>
           )}
@@ -144,4 +159,14 @@ export function SeasonRecapCard({ swimmer, mine, pbFlags, rankings }: { swimmer:
       </div>
     </Section>
   );
+}
+
+/** Même course (date, épreuve, bassin, temps) */
+function sameSwim(a: Swim, b: Swim): boolean {
+  return a === b || (a.date === b.date && a.distance === b.distance && a.stroke === b.stroke && a.course === b.course && a.timeCs === b.timeCs);
+}
+
+/** Même rang belge (saison, épreuve, bassin, place) */
+function sameRank(a: NationalRank, b: NationalRank): boolean {
+  return a === b || (a.season === b.season && a.distance === b.distance && a.stroke === b.stroke && a.course === b.course && a.rank === b.rank);
 }

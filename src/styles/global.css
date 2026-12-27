@@ -452,9 +452,6 @@ html.pwa .large-brand {
   .large-title-end {
     gap: 6px;
   }
-  .large-title-end .brand-logo {
-    height: 28px !important;
-  }
 }
 
 .large-subtitle {
@@ -464,7 +461,7 @@ html.pwa .large-brand {
   font-size: 15px;
 }
 
-/* Grand titre des onglets : bouton « Actualiser » puis l'écusson, à droite */
+/* Grand titre des onglets : boutons « Actualiser » et Réglages, à droite (sans écusson : la carte du nageur le porte) */
 .large-title-end {
   display: flex;
   align-items: center;
@@ -6567,10 +6564,18 @@ button.pcard-kpi:active {
   font-weight: 600;
 }
 
-/* Tablette et ordinateur : les quatre chiffres clés sur une ligne */
+/* Téléphone : deux par ligne ; un chiffre seul en fin de grille prend toute la largeur */
+.pcard-kpis > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Tablette et ordinateur : tous les chiffres clés sur une ligne (2 à 4 selon la fiche) */
 @media (min-width: 700px) {
   .pcard-kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  }
+  .pcard-kpis > :last-child:nth-child(odd) {
+    grid-column: auto;
   }
 }
 

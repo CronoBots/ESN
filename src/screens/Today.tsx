@@ -50,7 +50,7 @@ export function Today() {
   const names = mine.length > 0 && mine.length <= 3 ? ` · ${andList(mine.map((s) => s.firstName))}` : '';
   return (
     <>
-      <NavBar title="Accueil" subtitle={`${capitalize(formatLongDay(today))}${names}`} crest wide={wide} action={<HeadActions />} />
+      <NavBar title="Accueil" subtitle={`${capitalize(formatLongDay(today))}${names}`} wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {expired && (
           <Section title="Accès au club" footer="Vos nageurs suivis et leurs résultats restent sur ce téléphone ; la liste du club et ses mises à jour reviennent avec le lien.">

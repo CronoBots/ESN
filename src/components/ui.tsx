@@ -473,7 +473,6 @@ export function NavBar({
   right,
   left,
   wide,
-  crest,
   brand,
   action,
 }: {
@@ -484,11 +483,9 @@ export function NavBar({
   right?: ReactNode;
   left?: ReactNode;
   wide?: boolean;
-  /** Écusson du club à droite du grand titre (en-têtes des onglets, tous identiques). */
-  crest?: boolean;
   /** Logo centré à la place du grand titre (accueil) ; le titre reste lu par les lecteurs d'écran. */
   brand?: ReactNode;
-  /** Bouton à droite du grand titre, avant l'écusson (« Actualiser » des onglets). */
+  /** Boutons à droite du grand titre (« Actualiser », Réglages). */
   action?: ReactNode;
 }) {
   // Titre en grand dans la page ; sans titre en grand (fiches), il s'affiche dans la ligne des boutons
@@ -529,12 +526,7 @@ export function NavBar({
           ) : (
             <div className="large-title-row">
               <h1 className="large-title">{title}</h1>
-              {(action || crest) && (
-                <div className="large-title-end">
-                  {action}
-                  {crest && <BrandLogo variant="mark" height={34} />}
-                </div>
-              )}
+              {action && <div className="large-title-end">{action}</div>}
             </div>
           )}
           {subtitle && <div className="large-subtitle">{subtitle}</div>}

@@ -30,7 +30,7 @@ export function ClubHome() {
   );
   return (
     <>
-      <NavBar title="Club" subtitle={CLUB.name} crest wide={wide} action={<HeadActions />} />
+      <NavBar title="Club" subtitle={CLUB.name} wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {wide ? (
           // Ordinateur : la vie du club au centre, les nageurs, l'équipement et les coordonnées à droite

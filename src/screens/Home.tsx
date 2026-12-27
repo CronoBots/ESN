@@ -1,5 +1,5 @@
 import { useData } from '../store/store';
-import { hasClubMembers, isActiveMember, useSelectedSwimmer } from '../store/hooks';
+import { hasClubMembers, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
@@ -23,7 +23,7 @@ export function SwimmerTab() {
   if (noChild) {
     return (
       <>
-        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest action={<HeadActions />} />
+        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide action={<HeadActions />} />
         <div className="page wide">
           <Empty
             icon="person"
@@ -48,7 +48,7 @@ export function SwimmerTab() {
   if (!swimmer) {
     return (
       <>
-        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest action={<HeadActions />} />
+        <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide action={<HeadActions />} />
         <div className="page wide">
           <Empty
             icon="person"
@@ -67,9 +67,7 @@ export function SwimmerTab() {
 
   return (
     <>
-      {/* Même en-tête que les autres onglets ; l'écusson du club n'y est pas répété quand la carte du nageur
-          (juste en dessous) le porte déjà dans son coin */}
-      <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide crest={!isActiveMember(swimmer)} action={<HeadActions />} />
+      <NavBar title="Nageur" subtitle="Fiche, meilleurs temps et objectifs" wide action={<HeadActions />} />
       <div className="page wide">
         <SwimmerChips swimmer={swimmer} onAdd={() => openFollow()} min={1} />
         <HomeContent swimmer={swimmer} />

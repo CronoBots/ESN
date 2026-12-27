@@ -198,7 +198,7 @@ export function AgendaScreen() {
   );
   return (
     <>
-      <NavBar title="Agenda" subtitle="Entraînements, compétitions et stages" crest wide={wide} action={<HeadActions />} />
+      <NavBar title="Agenda" subtitle="Entraînements, compétitions et stages" wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {selected && <ScopeSwitch value={clubView ? 'club' : 'mine'} onChange={setView} ariaLabel="Agenda affiché" />}
         {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
@@ -259,7 +259,7 @@ export function ResultsScreen() {
   const { swimmer, now, itemRow, clubMeetIds } = useMeetLists(clubView);
   return (
     <>
-      <NavBar title="Résultats" subtitle="Compétitions, records et classements" crest wide={wide} action={<HeadActions />} />
+      <NavBar title="Résultats" subtitle="Compétitions, records et classements" wide={wide} action={<HeadActions />} />
       <div className={`page${wide ? ' wide' : ''}`}>
         {selected && <ScopeSwitch value={clubView ? 'club' : 'mine'} onChange={setView} ariaLabel="Résultats affichés" />}
         {swimmer && !clubView && <SwimmerChips swimmer={swimmer} />}
