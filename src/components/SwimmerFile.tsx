@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { smooth } from '../lib/motion';
 import { actions, useData } from '../store/store';
 import { fullName, isActiveMember, swimsOf, usePbFlags } from '../store/hooks';
@@ -435,7 +435,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
           )}
           <div className="pcard-id">
             <h2 className="pcard-name">
-              <span className="pcard-first">{swimmer.firstName}</span> <span className="pcard-last">{swimmer.lastName.toUpperCase()}</span>
+              <span className="pcard-first">{swimmer.firstName}</span> <FitLastName name={swimmer.lastName.toUpperCase()} />
             </h2>
             {club && (
               <div className="pcard-club">
@@ -466,8 +466,8 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             )}
           </div>
           {!home && <FollowButton swimmer={swimmer} />}
-          {/* Logo du club dans le coin, sur une pastille blanche (couleurs officielles) */}
-          {esn && <BrandLogo variant="mark" height={26} onWhite className="pcard-corner-logo" />}
+          {/* Logo du club dans le coin, tout en blanc sur le bleu (comme l'écusson d'un maillot) */}
+          {esn && <BrandLogo variant="mark" height={26} className="pcard-corner-logo" />}
         </header>
 
         {/* Identité sportive : intitulés en capitales, valeurs alignées */}
@@ -836,3 +836,53 @@ function HeroTrend({ trend }: { trend: PointsTrend }) {
 
 /** « oct. 2023 » */
 const monthYearShort = (iso: string) => formatDate(iso).split('\u00a0').slice(1).join('\u00a0');
+
+/**
+ * Nom de famille de la carte sans coupure au milieu d'un mot : sur une ligne, en plus petit s'il le faut
+ * (jusqu'à 22 px) ; sinon à la ligne entre deux mots (« VAN DAMME ») ; dans un mot seulement en dernier
+ * recours. Recalculé quand la largeur change (rotation, fenêtre) et une fois la police chargée.
+ */
+function FitLastName({ name }: { name: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let width = -1;
+    const fits = () => el.scrollWidth <= el.clientWidth + 1;
+    const shrink = (min: number) => {
+      el.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(el).fontSize) || 30;
+      while (!fits() && size > min) {
+        size -= 1;
+        el.style.fontSize = `${size}px`;
+      }
+      return fits();
+    };
+    const fit = () => {
+      el.classList.remove('wrap', 'break');
+      if (shrink(22)) return;
+      el.classList.add('wrap');
+      if (shrink(20)) return;
+      el.classList.add('break');
+    };
+    fit();
+    document.fonts?.ready.then(fit).catch(() => {});
+    // Seulement quand la largeur change : la hauteur, elle, change avec la taille du nom
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(([entry]) => {
+            const w = Math.round(entry.contentRect.width);
+            if (w === width) return;
+            width = w;
+            fit();
+          });
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [name]);
+  return (
+    <span ref={ref} className="pcard-last">
+      {name}
+    </span>
+  );
+}

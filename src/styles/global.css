@@ -9698,17 +9698,19 @@ html.vt-theme::view-transition-new(sidebar) {
   margin-top: 6px;
 }
 
-/* Fiche d'un nageur du club : logo de l'ESN dans le coin en haut à droite, groupe d'entraînement sous le club.
-   Le logo s'arrête au-dessus de la ligne du nom de famille (même long, même sur un petit écran) */
+/* Fiche d'un nageur du club : logo de l'ESN dans le coin en haut à droite, tout en blanc sur le bleu comme
+   l'écusson d'un maillot (le nageur, les vagues et « SERAING » restent dessinés : ce sont des jours du logo).
+   Il s'arrête au-dessus de la ligne du nom de famille (même long, même sur un petit écran). */
 .pcard-corner-logo {
   position: absolute;
-  top: 9px;
-  right: 10px;
+  top: 8px;
+  right: 13px;
   z-index: 1;
-  padding: 4px 6px;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+.pcard-corner-logo img {
+  filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(8, 24, 80, 0.35));
+  opacity: 0.95;
 }
 /* Le prénom passe à la ligne avant le logo ; le cœur « Suivre » descend en bas à droite */
 .pcard-head.has-logo .pcard-first {
@@ -9733,4 +9735,17 @@ html.vt-theme::view-transition-new(sidebar) {
 .pcard-group svg {
   width: 15px;
   height: 15px;
+}
+
+/* Nom de famille sur une ligne (taille ajustée par la fiche) ; sinon à la ligne entre deux mots ; coupé dans
+   un mot seulement en dernier recours */
+.pcard-name .pcard-last {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.pcard-name .pcard-last.wrap {
+  white-space: normal;
+}
+.pcard-name .pcard-last.break {
+  overflow-wrap: anywhere;
 }

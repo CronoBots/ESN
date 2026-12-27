@@ -907,18 +907,15 @@ export function BrandLogo({
   height = 40,
   variant = 'full',
   className = '',
-  onWhite,
 }: {
   height?: number;
   /** full = logo du club + « COMPÉTITION » ; mark = logo du club seul (petites tailles) */
   variant?: 'full' | 'mark';
   className?: string;
-  /** Sur une pastille blanche : couleurs officielles, même en thème foncé */
-  onWhite?: boolean;
 }) {
   const base = variant === 'full' ? 'esn-competition' : 'esn-mark';
   // Thème foncé : même logo, vert et bleu éclaircis pour rester lisibles sur le fond noir
-  const dark = useTheme() === 'dark' && !onWhite;
+  const dark = useTheme() === 'dark';
   return (
     <span className={`brand-logo ${className}`} style={{ height }} role="img" aria-label={variant === 'full' ? 'ESN Compétition' : 'ESN Seraing'}>
       <img src={`./brand/${base}${dark ? '-dark' : ''}.png`} alt="" height={height} />
