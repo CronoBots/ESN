@@ -59,7 +59,7 @@ export function pushDevice(ua = navigator.userAgent, touchMac = navigator.platfo
 }
 /** Navigateur intégré à une autre application (vue web Android, Facebook, Instagram, Google…). */
 export const inAppBrowser = (ua = navigator.userAgent) => /; wv\)|FBAN|FBAV|FB_IAB|Instagram|Snapchat|musical_ly|Bytedance|LinkedInApp|Line\/|GSA\//.test(ua);
-const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const standalone = () => window.matchMedia?.('(display-mode: standalone), (display-mode: window-controls-overlay)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
 function read(key: string): string | null {
   try {

@@ -29,7 +29,7 @@ export function platformOf(ua: string, touchPoints = 0): Platform {
 
 /** Application ouverte depuis l'écran d'accueil (installée). */
 export function installedApp(): boolean {
-  return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+  return window.matchMedia?.('(display-mode: standalone), (display-mode: window-controls-overlay)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 }
 
 /** Semaine ISO : « 2026-W52 ». */

@@ -401,6 +401,11 @@ export function App() {
       >
         Aller au contenu
       </button>
+      {/* Ordinateur (application installée) : barre de titre de la fenêtre, au bleu du club, pour la déplacer */}
+      <div className="titlebar" aria-hidden="true">
+        <img src="./icons/favicon-64.png" alt="" width="18" height="18" />
+        ESN Compétition
+      </div>
       <nav className="sidebar" aria-label="Navigation principale">
         <div className="side-tabs">
         {/* Pastille de l'onglet actif : glisse d'une entrée à l'autre */}

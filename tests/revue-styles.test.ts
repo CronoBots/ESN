@@ -261,6 +261,20 @@ describe('écran d’ouverture et barre d’état', () => {
     const strip = css.slice(css.indexOf('html.pwa body::before {'));
     expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: var\(--status-bar\);/);
   });
+
+  it('ordinateur : barre de titre de la fenêtre au bleu du club, déplaçable, toujours reconnue comme installée', () => {
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
+    expect(manifest.display_override).toEqual(['window-controls-overlay']);
+    expect(manifest.display).toBe('standalone');
+    expect(html).toContain("matchMedia('(display-mode: window-controls-overlay)')");
+    expect(html).toMatch(/wco\.matches \|\| navigator\.standalone === true \? 'pwa' : 'web'/);
+    expect(css).toMatch(/html\.wco \{\s*--safe-top: env\(titlebar-area-height, 33px\);/);
+    expect(css).toMatch(/html\.wco \.titlebar \{[^}]*app-region: drag;/);
+    expect(css).toMatch(/html\.wco \.sheet,[^{]*\{[^}]*app-region: no-drag;/);
+    for (const f of ['src/lib/push.ts', 'src/lib/usage.ts', 'src/screens/Install.tsx']) {
+      expect(readFileSync(f, 'utf8')).toContain('(display-mode: window-controls-overlay)');
+    }
+  });
 });
 
 describe('styles', () => {

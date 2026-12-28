@@ -23,9 +23,14 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <script>
       // Application installée (plein écran) ou version web (dans un navigateur) : marge du haut adaptée
+      var wco = matchMedia('(display-mode: window-controls-overlay)');
       document.documentElement.classList.add(
-        matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ? 'pwa' : 'web',
+        matchMedia('(display-mode: standalone)').matches || wco.matches || navigator.standalone === true ? 'pwa' : 'web',
       );
+      // Ordinateur (application installée dans Edge ou Chrome) : barre de titre de la fenêtre au bleu du club
+      var setWco = function () { document.documentElement.classList.toggle('wco', wco.matches); };
+      setWco();
+      if (wco.addEventListener) wco.addEventListener('change', setWco);
       // Thème clair, foncé ou automatique (comme le téléphone), posé avant le premier affichage : pas
       // d'éclair blanc à l'ouverture le soir (même logique que src/lib/theme.ts)
       (function () {

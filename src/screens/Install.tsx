@@ -39,7 +39,7 @@ function useInstallState() {
 
 export function isStandalone(): boolean {
   return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: standalone), (display-mode: window-controls-overlay)').matches ||
     (navigator as unknown as { standalone?: boolean }).standalone === true
   );
 }

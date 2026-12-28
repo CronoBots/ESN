@@ -3577,7 +3577,7 @@ textarea.textinput {
   .demo-banner {
     width: 100%;
     max-width: 760px;
-    margin: 16px auto 0;
+    margin: calc(16px + var(--safe-top)) auto 0;
     box-sizing: border-box;
   }
 }
@@ -10101,7 +10101,7 @@ button.pcard-tag:focus-visible {
 @media (min-width: 900px) {
   .app.demo .demo-banner ~ * .page-head:not(.plain),
   .app.demo .demo-banner ~ .page-head:not(.plain) {
-    --demo-space: calc(16px + 48px);
+    --demo-space: calc(var(--safe-top) + 16px + 48px);
   }
 }
 
@@ -10128,4 +10128,67 @@ html.pwa body::before {
 }
 html.pwa:not(.past-head):has(.page-head:not(.plain)) body::before {
   opacity: 0;
+}
+
+/* Ordinateur (application installée dans Edge ou Chrome) : la barre de titre de la fenêtre devient une bande
+   au bleu du club (Window Controls Overlay, manifeste). La page monte jusqu'en haut de la fenêtre et la zone
+   de la barre de titre joue le rôle de la zone de l'heure du téléphone (--safe-top) : l'en-tête du club passe
+   dessous, la bande fixe prend le relais en défilant. Réduire, agrandir et fermer restent à droite, sur le
+   même bleu (theme-color) ; html.wco est posé par index.html. */
+html.wco {
+  --safe-top: env(titlebar-area-height, 33px);
+}
+.titlebar {
+  display: none;
+}
+html.wco .titlebar {
+  position: fixed;
+  top: env(titlebar-area-y, 0px);
+  left: env(titlebar-area-x, 0px);
+  z-index: 52;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: env(titlebar-area-width, calc(100% - 140px));
+  height: env(titlebar-area-height, 33px);
+  padding: 0 14px;
+  box-sizing: border-box;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+  /* Toute la barre sert à déplacer la fenêtre (double-clic : agrandir) */
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+html.wco .titlebar img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+/* Bande du club sous la barre de titre : bord du haut d'un seul bleu (celui de la barre latérale et des
+   boutons de la fenêtre, theme-color), dégradé vers le bas seulement, sans reflet sous les boutons */
+html.wco .page-head:not(.plain) {
+  background: linear-gradient(180deg, var(--status-bar) 0%, #1a42a8 60%, #14348a 100%);
+}
+html.wco[data-theme='dark'] .page-head:not(.plain) {
+  background: linear-gradient(180deg, var(--status-bar) 0%, #14275a 60%, #0f1e47 100%);
+}
+/* Fenêtres, menus et messages par-dessus la barre de titre : cliquables, pas de déplacement de la fenêtre */
+html.wco .sheet-backdrop,
+html.wco .sheet,
+html.wco .action-sheet,
+html.wco .toast-wrap,
+html.wco .skip-link {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* Barre latérale (ordinateur, tablette en paysage) : le haut, sous l'heure ou la barre de titre, du même bleu
+   que la bande : une seule barre bleue sur toute la largeur */
+@media (min-width: 900px) {
+  html.pwa .sidebar {
+    background: linear-gradient(var(--status-bar) 0 var(--safe-top), var(--card) 0);
+  }
 }
