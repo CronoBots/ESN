@@ -494,45 +494,48 @@ export function NavBar({
   useEffect(() => {
     document.title = title && title !== APP_NAME ? `${title} · ${APP_NAME}` : APP_NAME;
   }, [title]);
-  return (
-    <>
-      <header className={`navbar${bigTitle ? '' : ' no-large'}${wide ? ' wide' : ''}${bigTitle && !back && !left && !right ? ' bare' : ''}`}>
-        <div className="navbar-row">
-          <div className="navbar-left">
-            {back ? (
-              <button
-                className="icon-btn back"
-                aria-label="Retour"
-                onClick={() => goBack(typeof back === 'string' ? back : '/')}
-              >
-                <Icon name="chevronLeft" />
-              </button>
-            ) : (
-              left
-            )}
-          </div>
-          {large ? <div className="navbar-title">{title}</div> : <h1 className="navbar-title">{title}</h1>}
-          <div className="navbar-right">{right}</div>
-        </div>
-      </header>
-      {large && (
-        <div className={`large-head${wide ? ' wide' : ''}${brand ? ' brand' : ''}`}>
-          {brand ? (
-            <>
-              <h1 className="sr-only">{title}</h1>
-              <div className="large-brand">{brand}</div>
-              {action && <div className="large-brand-action">{action}</div>}
-            </>
+  const header = (
+    <header className={`navbar${bigTitle ? '' : ' no-large'}${wide ? ' wide' : ''}${bigTitle && !back && !left && !right ? ' bare' : ''}`}>
+      <div className="navbar-row">
+        <div className="navbar-left">
+          {back ? (
+            <button
+              className="icon-btn back"
+              aria-label="Retour"
+              onClick={() => goBack(typeof back === 'string' ? back : '/')}
+            >
+              <Icon name="chevronLeft" />
+            </button>
           ) : (
-            <div className="large-title-row">
-              <h1 className="large-title">{title}</h1>
-              {action && <div className="large-title-end">{action}</div>}
-            </div>
+            left
           )}
-          {subtitle && <div className="large-subtitle">{subtitle}</div>}
         </div>
-      )}
-    </>
+        {large ? <div className="navbar-title">{title}</div> : <h1 className="navbar-title">{title}</h1>}
+        <div className="navbar-right">{right}</div>
+      </div>
+    </header>
+  );
+  if (!large) return header;
+  // Grand titre : en-tête aux couleurs du club (bande bleue ESN et ligne d'eau), sauf sous le logo centré
+  return (
+    <div className={`page-head${brand ? ' plain' : ''}`}>
+      {header}
+      <div className={`large-head${wide ? ' wide' : ''}${brand ? ' brand' : ''}`}>
+        {brand ? (
+          <>
+            <h1 className="sr-only">{title}</h1>
+            <div className="large-brand">{brand}</div>
+            {action && <div className="large-brand-action">{action}</div>}
+          </>
+        ) : (
+          <div className="large-title-row">
+            <h1 className="large-title">{title}</h1>
+            {action && <div className="large-title-end">{action}</div>}
+          </div>
+        )}
+        {subtitle && <div className="large-subtitle">{subtitle}</div>}
+      </div>
+    </div>
   );
 }
 

@@ -47,10 +47,10 @@ describe('thème foncé : réglage et premier affichage', () => {
     expect(html).toContain("matchMedia('(prefers-color-scheme: dark)')");
     expect(html).toContain('<meta name="color-scheme" content="light dark" />');
     // Fond et écran d'ouverture foncés, logo éclairci
-    expect(html).toMatch(/html\[data-theme='dark'\] \{ background: #0c0c0e; \}/);
-    expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: #0c0c0e; \}/);
+    expect(html).toMatch(/html\[data-theme='dark'\] \{ background: #0a1020; \}/);
+    expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: #0a1020; \}/);
     expect(html).toContain('./brand/esn-competition-dark.png');
-    expect(THEME_BG.dark).toBe('#0c0c0e');
+    expect(THEME_BG.dark).toBe('#0a1020');
     expect(dark('bg')).toBe(THEME_BG.dark);
   });
 

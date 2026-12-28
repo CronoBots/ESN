@@ -9469,7 +9469,8 @@ html.vt .page > :nth-child(-n + 6) {
 }
 
 /* =========================================================================
-   Thème foncé (Réglages › Thème : Auto, Clair, Foncé) : fond presque noir, cartes anthracite, texte blanc.
+   Thème foncé (Réglages › Thème : Auto, Clair, Foncé) : « piscine de nuit », fond bleu nuit, cartes bleu ardoise,
+   texte blanc.
    « Auto » le prend quand le téléphone est en mode sombre (souvent programmé le soir).
    Contrastes vérifiés (WCAG AA, 4,5:1 et plus) : textes secondaires 6,3:1 sur les cartes, bleu des liens
    6,8:1, blanc sur les badges de nage 4,6:1. Couleurs des nages : palette validée sur fond sombre
@@ -9477,17 +9478,17 @@ html.vt .page > :nth-child(-n + 6) {
    ========================================================================= */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0c0c0e;
-  --bg-solid: #0c0c0e;
-  --card: #1c1c1f;
-  --card-2: #26262a;
-  --card-3: #333338;
-  --fill: rgba(235, 235, 245, 0.09);
-  --fill-2: rgba(235, 235, 245, 0.16);
-  --separator: rgba(235, 235, 245, 0.12);
-  --text: #f4f4f5;
-  --text-2: rgba(244, 244, 245, 0.72);
-  --text-3: rgba(244, 244, 245, 0.6);
+  --bg: #0a1020;
+  --bg-solid: #0a1020;
+  --card: #141c2f;
+  --card-2: #1c253b;
+  --card-3: #29334d;
+  --fill: rgba(200, 214, 255, 0.09);
+  --fill-2: rgba(200, 214, 255, 0.16);
+  --separator: rgba(200, 214, 255, 0.13);
+  --text: #f2f5fb;
+  --text-2: rgba(242, 245, 251, 0.72);
+  --text-3: rgba(242, 245, 251, 0.6);
   --accent: #7aa2ff;
   --accent-fill: #2e64de;
   --accent-ink: #ffffff;
@@ -9498,12 +9499,12 @@ html.vt .page > :nth-child(-n + 6) {
   --danger-soft: rgba(255, 69, 58, 0.2);
   --warning: #ffb340;
   --gold: #f5c542;
-  --bar-bg: rgba(12, 12, 14, 0.8);
-  --glass: rgba(36, 36, 40, 0.82);
-  --glass-border: rgba(235, 235, 245, 0.1);
+  --bar-bg: rgba(10, 16, 32, 0.8);
+  --glass: rgba(24, 33, 54, 0.84);
+  --glass-border: rgba(200, 214, 255, 0.11);
   --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
-  /* Un liseré à la place de l'ombre (une ombre ne se voit pas sur le noir) */
-  --shadow: 0 0 0 0.5px rgba(235, 235, 245, 0.08);
+  /* Un liseré à la place de l'ombre (une ombre ne se voit pas sur le fond foncé) */
+  --shadow: 0 0 0 0.5px rgba(200, 214, 255, 0.1);
   --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
   --brand-green: #4caf6a;
   --brand-blue: #7aa2ff;
@@ -9521,7 +9522,7 @@ html.vt .page > :nth-child(-n + 6) {
   --chart-line: #4b93ea;
   --chart-2: #e0703f;
   --chart-3: #1fb07d;
-  --chart-grid: rgba(235, 235, 245, 0.1);
+  --chart-grid: rgba(200, 214, 255, 0.1);
   --chart-goal: #f5c542;
   /* Niveaux FFBN : fonds sous un texte blanc (4,6:1 et plus) */
   --lvl-mistral: #0d8478;
@@ -9992,4 +9993,119 @@ button.pcard-tag:focus-visible {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* =========================================================================
+   En-tête de page aux couleurs du club : bande bleue ESN sous le grand titre, terminée par la ligne
+   d'eau (flotteurs blancs et verts, comme sur la carte du nageur). Titre et boutons en blanc
+   (contraste 7:1 et plus). La zone de l'heure et de la batterie (application installée) garde la
+   couleur du fond : l'heure reste foncée et lisible.
+   ========================================================================= */
+.page-head:not(.plain) {
+  --head-ink: #fff;
+  --head-ink-2: rgba(255, 255, 255, 0.82);
+  --head-btn: rgba(255, 255, 255, 0.16);
+  --head-btn-hover: rgba(255, 255, 255, 0.26);
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 6px;
+  padding-bottom: 18px;
+  color: var(--head-ink);
+  background:
+    linear-gradient(var(--bg) 0 var(--safe-top), transparent 0),
+    radial-gradient(70% 160% at 100% 0%, rgba(255, 255, 255, 0.13), transparent 62%),
+    linear-gradient(165deg, #1f4fc4 0%, #1a42a8 58%, #14348a 100%);
+}
+
+/* Reflets de l'eau, très discrets (les mêmes que la carte du nageur, immobiles) */
+.page-head:not(.plain)::before {
+  content: '';
+  position: absolute;
+  inset: var(--safe-top) 0 0;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Ligne d'eau du club au bas de la bande */
+.page-head:not(.plain)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)),
+    repeating-linear-gradient(90deg, transparent 0 10px, rgba(12, 34, 100, 0.6) 10px 11.5px),
+    repeating-linear-gradient(90deg, #f4f7ff 0 57.5px, #2fb35a 57.5px 115px);
+  pointer-events: none;
+}
+
+.page-head:not(.plain) .navbar,
+.page-head:not(.plain) .large-title,
+.page-head:not(.plain) .navbar-title,
+.page-head:not(.plain) .icon-btn {
+  color: var(--head-ink);
+}
+
+.page-head:not(.plain) .large-subtitle {
+  color: var(--head-ink-2);
+}
+
+.page-head:not(.plain) .refresh-btn,
+.page-head:not(.plain) .icon-btn.filled {
+  background: var(--head-btn);
+  color: var(--head-ink);
+}
+
+.page-head:not(.plain) .search-kbd {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.page-head:not(.plain) :focus-visible {
+  outline-color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .page-head:not(.plain) .refresh-btn:hover,
+  .page-head:not(.plain) .icon-btn:hover {
+    background: var(--head-btn-hover);
+  }
+}
+
+/* Thème foncé : la bande passe au bleu nuit, la ligne d'eau un peu atténuée */
+[data-theme='dark'] .page-head:not(.plain) {
+  background:
+    linear-gradient(var(--bg) 0 var(--safe-top), transparent 0),
+    radial-gradient(70% 160% at 100% 0%, rgba(122, 162, 255, 0.14), transparent 62%),
+    linear-gradient(165deg, #1a3170 0%, #14275a 58%, #0f1e47 100%);
+}
+[data-theme='dark'] .page-head:not(.plain)::after {
+  opacity: 0.85;
+}
+
+/* Démo : la bande du club remonte derrière le bandeau « Démo » (48 px de haut, marge au-dessus) */
+.app.demo .demo-banner {
+  position: relative;
+  z-index: 2;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+.app.demo .demo-banner ~ * .page-head:not(.plain),
+.app.demo .demo-banner ~ .page-head:not(.plain) {
+  --demo-space: calc(var(--safe-top) + 8px + 48px);
+  margin-top: calc(-1 * var(--demo-space));
+  padding-top: var(--demo-space);
+}
+@media (min-width: 900px) {
+  .app.demo .demo-banner ~ * .page-head:not(.plain),
+  .app.demo .demo-banner ~ .page-head:not(.plain) {
+    --demo-space: calc(16px + 48px);
+  }
+}
+
+/* Liste vide (rien à montrer) : pas de liseré de carte orphelin sous l'en-tête */
+.list:empty {
+  display: none;
 }

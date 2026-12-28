@@ -11,7 +11,7 @@ export type Theme = 'light' | 'dark';
 
 const KEY = 'esn-theme';
 /** Couleur du fond (barre du navigateur, barre d'état) de chaque thème : la même que --bg. */
-export const THEME_BG: Record<Theme, string> = { light: '#f4f4f5', dark: '#0c0c0e' };
+export const THEME_BG: Record<Theme, string> = { light: '#f4f4f5', dark: '#0a1020' };
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
