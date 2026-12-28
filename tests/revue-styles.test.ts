@@ -255,8 +255,11 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/<noscript>\s*<style>[^<]*#splash\s*\{\s*display:\s*none/);
   });
 
-  it('barre d’état « default » : heure et batterie lisibles sur le fond clair avant iOS 26', () => {
-    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
+  it('barre d’état « black-translucent » : heure en blanc sur une bande fixe au bleu du club, sur toutes les pages', () => {
+    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+    expect(html).toMatch(/name="theme-color" content="#1f4fc4"/);
+    const strip = css.slice(css.indexOf('html.pwa body::before {'));
+    expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: var\(--status-bar\);/);
   });
 });
 

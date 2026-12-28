@@ -10,8 +10,10 @@ export type ThemePref = 'auto' | 'light' | 'dark';
 export type Theme = 'light' | 'dark';
 
 const KEY = 'esn-theme';
-/** Couleur du fond (barre du navigateur, barre d'état) de chaque thème : la même que --bg. */
+/** Couleur du fond de chaque thème : la même que --bg. */
 export const THEME_BG: Record<Theme, string> = { light: '#f4f4f5', dark: '#0a1020' };
+/** Barre d'état et barre du navigateur : le bleu de l'en-tête du club (--status-bar), heure en blanc. */
+export const THEME_BAR: Record<Theme, string> = { light: '#1f4fc4', dark: '#1a3170' };
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -39,7 +41,7 @@ export function applyTheme(theme: Theme = resolveTheme()) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (root.dataset.theme !== theme) root.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BG[theme]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BAR[theme]);
 }
 
 type TransitionDoc = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> } };

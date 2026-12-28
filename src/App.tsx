@@ -476,12 +476,28 @@ function ScrollTop() {
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setShow(window.scrollY > window.innerHeight * 0.8));
+      raf = requestAnimationFrame(() => {
+        setShow(window.scrollY > window.innerHeight * 0.8);
+        // Zone de l'heure (application installée) : bande bleue fixe dès que l'en-tête du club est passé
+        // dessous (avant, l'en-tête lui-même passe sous l'heure, sans raccord visible)
+        const head = document.querySelector('.page-head:not(.plain)');
+        const strip = parseFloat(getComputedStyle(document.body, '::before').height) || 0;
+        document.documentElement.classList.toggle('past-head', !head || head.getBoundingClientRect().bottom <= strip + 8);
+      });
     };
     onScroll();
+    // Nouvel écran (sans défilement) : l'en-tête est mesuré une fois affiché
+    let later = window.setTimeout(onScroll, 600);
+    const onRoute = () => {
+      window.clearTimeout(later);
+      later = window.setTimeout(onScroll, 450);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('hashchange', onRoute);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('hashchange', onRoute);
+      window.clearTimeout(later);
       cancelAnimationFrame(raf);
     };
   }, []);

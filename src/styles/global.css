@@ -50,6 +50,8 @@
   --brand-blue: #002ca4;
   /* Bleu ESN plein : barre du haut et carte du nageur (texte blanc à 6,3:1) */
   --brand-solid: #2357d0;
+  /* Zone de l'heure de l'application installée et barre du navigateur (theme-color) : bleu de l'en-tête */
+  --status-bar: #1f4fc4;
 
   /* Couleurs d'identité des nages. Validées daltonisme (protan/deutan) et vision
      normale entre voisines dans l'ordre d'affichage Libre, Dos, Brasse, Papillon,
@@ -304,9 +306,9 @@ p a:not([class]),
 
 /*
  * Pas de barre en haut de l'écran : les boutons (retour, ajouter…) et le titre défilent avec la page.
- * Barre d'état « default » (index.html) : iOS réserve la zone de l'heure et de la batterie, en texte
- * foncé lisible sur toutes les versions (en « black-translucent », l'heure était blanche sur le fond
- * clair avant iOS 26).
+ * Barre d'état « black-translucent » (index.html) : l'heure et la batterie sont en blanc, sur une bande
+ * fixe au bleu du club (--status-bar, voir « Zone de l'heure » plus bas), sur toutes les pages et toutes
+ * les versions d'iOS.
  */
 .navbar {
   position: relative;
@@ -9506,6 +9508,7 @@ html.vt .page > :nth-child(-n + 6) {
   /* Un liseré à la place de l'ombre (une ombre ne se voit pas sur le fond foncé) */
   --shadow: 0 0 0 0.5px rgba(200, 214, 255, 0.1);
   --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
+  --status-bar: #1a3170;
   --brand-green: #4caf6a;
   --brand-blue: #7aa2ff;
   --brand-solid: #2357d0;
@@ -9998,8 +10001,7 @@ button.pcard-tag:focus-visible {
 /* =========================================================================
    En-tête de page aux couleurs du club : bande bleue ESN sous le grand titre, terminée par la ligne
    d'eau (flotteurs blancs et verts, comme sur la carte du nageur). Titre et boutons en blanc
-   (contraste 7:1 et plus). La zone de l'heure et de la batterie (application installée) garde la
-   couleur du fond : l'heure reste foncée et lisible.
+   (contraste 7:1 et plus). Dans l'application installée, la bande passe aussi sous l'heure et la batterie.
    ========================================================================= */
 .page-head:not(.plain) {
   --head-ink: #fff;
@@ -10012,7 +10014,6 @@ button.pcard-tag:focus-visible {
   padding-bottom: 18px;
   color: var(--head-ink);
   background:
-    linear-gradient(var(--bg) 0 var(--safe-top), transparent 0),
     radial-gradient(70% 160% at 100% 0%, rgba(255, 255, 255, 0.13), transparent 62%),
     linear-gradient(165deg, #1f4fc4 0%, #1a42a8 58%, #14348a 100%);
 }
@@ -10021,7 +10022,7 @@ button.pcard-tag:focus-visible {
 .page-head:not(.plain)::before {
   content: '';
   position: absolute;
-  inset: var(--safe-top) 0 0;
+  inset: 0;
   z-index: -1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
   pointer-events: none;
@@ -10077,7 +10078,6 @@ button.pcard-tag:focus-visible {
 /* Thème foncé : la bande passe au bleu nuit, la ligne d'eau un peu atténuée */
 [data-theme='dark'] .page-head:not(.plain) {
   background:
-    linear-gradient(var(--bg) 0 var(--safe-top), transparent 0),
     radial-gradient(70% 160% at 100% 0%, rgba(122, 162, 255, 0.14), transparent 62%),
     linear-gradient(165deg, #1a3170 0%, #14275a 58%, #0f1e47 100%);
 }
@@ -10108,4 +10108,24 @@ button.pcard-tag:focus-visible {
 /* Liste vide (rien à montrer) : pas de liseré de carte orphelin sous l'en-tête */
 .list:empty {
   display: none;
+}
+
+/* Zone de l'heure et de la batterie (application installée) : bande fixe au bleu du club, sous l'heure en
+   blanc (barre d'état « black-translucent ») ; le contenu passe dessous en défilant. Effacée tant que
+   l'en-tête du club est sous l'heure (même bleu, avec ses reflets : pas de raccord) ; html.past-head est
+   posé au défilement (App.tsx). Sous les fenêtres (assombrie par leur voile), au-dessus de la page. */
+html.pwa body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: var(--safe-top);
+  background: var(--status-bar);
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+html.pwa:not(.past-head):has(.page-head:not(.plain)) body::before {
+  opacity: 0;
 }
