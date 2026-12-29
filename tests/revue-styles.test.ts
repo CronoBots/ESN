@@ -260,7 +260,7 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/name="theme-color" content="#1f4fc4"/);
     const strip = css.slice(css.indexOf('html.pwa body::before {'));
     expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: transparent;/);
-    expect(css).toMatch(/html\.pwa:not\(\.past-head\):has\(\.page-head:not\(\.plain\)\) body::before \{\s*opacity: 0;/);
+    expect(css).toMatch(/html\.pwa:not\(\.past-head\):not\(\.wco\):has\(\.page-head:not\(\.plain\)\) body::before \{\s*opacity: 0;/);
     // Barre d'état et barre du navigateur : couleur du fond une fois défilée (bleue sur ordinateur)
     const theme = readFileSync('src/lib/theme.ts', 'utf8');
     expect(theme).toMatch(/const blue = root\.classList\.contains\('wco'\) \|\| !root\.classList\.contains\('past-head'\);/);
@@ -283,8 +283,9 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toContain("matchMedia('(display-mode: window-controls-overlay)')");
     expect(html).toMatch(/wco\.matches \|\| navigator\.standalone === true \? 'pwa' : 'web'/);
     expect(css).toMatch(/html\.wco \{\s*--safe-top: env\(titlebar-area-height, 33px\);/);
-    expect(css).toMatch(/html\.wco body::before \{\s*background: var\(--waves\) var\(--waves-x\) 0 \/ 160px 34px repeat-x, var\(--status-bar\);/);
-    expect(css).toMatch(/html\.wco \.sidebar \{[^}]*background:\s*var\(--waves\) var\(--waves-x\) 0/);
+    expect(css).toMatch(/html\.wco body::before \{\s*background: var\(--status-bar\);/);
+    expect(css).toMatch(/html\.pwa:not\(\.past-head\):not\(\.wco\):has\(\.page-head:not\(\.plain\)\) body::before/);
+    expect(css).toMatch(/html\.wco \.titlebar \{[^}]*background: var\(--waves\) var\(--waves-x\) 0 \/ 160px 34px repeat-x;[^}]*mask-image: linear-gradient\(to right/);
     expect(css).toMatch(/html\.wco \.titlebar \{[^}]*app-region: drag;/);
     expect(css).toMatch(/html\.wco \.sheet,[^{]*\{[^}]*app-region: no-drag;/);
     for (const f of ['src/lib/push.ts', 'src/lib/usage.ts', 'src/screens/Install.tsx']) {

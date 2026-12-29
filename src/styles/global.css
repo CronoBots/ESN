@@ -10132,7 +10132,7 @@ html.pwa body::before {
   pointer-events: none;
   transition: opacity 0.15s ease;
 }
-html.pwa:not(.past-head):has(.page-head:not(.plain)) body::before {
+html.pwa:not(.past-head):not(.wco):has(.page-head:not(.plain)) body::before {
   opacity: 0;
 }
 
@@ -10152,8 +10152,10 @@ html.wco {
     --waves-x: calc(264px + var(--safe-left));
   }
 }
+/* Barre de titre : bande fixe d'un bleu uni, toujours affichée (la page défile dessous), au même bleu que le
+   haut de l'en-tête du club et que la zone des boutons de la fenêtre (peinte par Edge, sans vagues possibles) */
 html.wco body::before {
-  background: var(--waves) var(--waves-x) 0 / 160px 34px repeat-x, var(--status-bar);
+  background: var(--status-bar);
 }
 .titlebar {
   display: none;
@@ -10176,6 +10178,11 @@ html.wco .titlebar {
   letter-spacing: 0.01em;
   white-space: nowrap;
   user-select: none;
+  /* Reflets de l'eau sur toute la barre, de la barre latérale à l'en-tête ; ils s'estompent avant les boutons
+     de la fenêtre (zone peinte par Edge) */
+  background: var(--waves) var(--waves-x) 0 / 160px 34px repeat-x;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
   /* Toute la barre sert à déplacer la fenêtre (double-clic : agrandir) */
   -webkit-app-region: drag;
   app-region: drag;
@@ -10202,14 +10209,12 @@ html.wco .skip-link {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
-/* Barre latérale : le haut, sous la barre de titre, du même bleu et avec les mêmes vagues que la bande : une
-   seule barre sur toute la largeur */
+/* Barre latérale : le haut, sous la barre de titre, du même bleu ; trait de séparation à droite seulement
+   sous la barre de titre */
 @media (min-width: 900px) {
   html.wco .sidebar {
-    /* Trait de séparation à droite : seulement sous la barre de titre */
     border-right: 0;
     background:
-      var(--waves) var(--waves-x) 0 / 160px 34px repeat-x,
       linear-gradient(var(--status-bar), var(--status-bar)) 0 0 / 100% var(--safe-top) no-repeat,
       linear-gradient(var(--separator), var(--separator)) 100% var(--safe-top) / 1px 100% no-repeat,
       var(--card);
