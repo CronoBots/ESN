@@ -502,6 +502,7 @@ function ScrollTop() {
     const onRoute = () => {
       window.clearTimeout(later);
       later = window.setTimeout(onScroll, 450);
+      onScroll(); // tout de suite aussi : pas de bande foncée sous l'heure au retour sur un onglet
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('hashchange', onRoute);

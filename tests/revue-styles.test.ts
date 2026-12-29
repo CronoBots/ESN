@@ -255,6 +255,12 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/<noscript>\s*<style>[^<]*#splash\s*\{\s*display:\s*none/);
   });
 
+  it('iPhone : en haut de page, la zone de l’heure prend le bleu de l’en-tête (fond de html, body transparent)', () => {
+    expect(css).toMatch(/html:not\(\.wco\) body \{\s*background: transparent;/);
+    expect(css).toMatch(/html:not\(\.wco\):not\(\.past-head\):has\(\.page-head:not\(\.plain\)\) \{\s*background: linear-gradient\(var\(--bg-solid\), var\(--bg-solid\)\) var\(--status-bar\);/);
+    expect(html).toMatch(/html\[data-theme='dark'\]:has\(#splash\) \{ background: #1a3170; \}/);
+  });
+
   it('barre d’état « default » : heure foncée ; en défilant, le contenu passe sous l’heure dans le flou d’iOS', () => {
     expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
     expect(html).toMatch(/name="theme-color" content="#1a3170"/);

@@ -10386,6 +10386,22 @@ html.pwa:not(.past-head):not(.wco):has(.page-head:not(.plain)) body::before {
   opacity: 0;
 }
 
+/* iPhone : au-dessus de la page, sous l'heure, iOS prolonge la couleur du fond de la page (background-color de html
+   et body), pas l'en-tête. Tant que l'en-tête du club est en haut, cette couleur est donc le bleu de l'en-tête ;
+   la page elle-même garde son fond, peint par-dessus en image (iOS n'en tient pas compte pour la zone de l'heure). */
+@media (max-width: 899px) {
+  html:not(.wco) {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  html:not(.wco) body {
+    background: transparent;
+  }
+  html:not(.wco):not(.past-head):has(.page-head:not(.plain)) {
+    background: linear-gradient(var(--bg-solid), var(--bg-solid)) var(--status-bar);
+  }
+}
+
 /* Ordinateur (application installée dans Edge ou Chrome) : la barre de titre de la fenêtre devient une bande
    au bleu du club (Window Controls Overlay, manifeste). La page monte jusqu'en haut de la fenêtre et la zone
    de la barre de titre joue le rôle de la zone de l'heure du téléphone (--safe-top) : l'en-tête du club passe
