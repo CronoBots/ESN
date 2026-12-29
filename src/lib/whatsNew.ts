@@ -1,9 +1,9 @@
 import type { IconName } from '../components/Icon';
 
 /**
- * Nouveautés de l'application, de la plus récente à la plus ancienne (carte de l'Accueil, Réglages › Nouveautés).
+ * Nouveautés de l'application, de la plus récente à la plus ancienne (fenêtre de l'Accueil, Réglages › Nouveautés).
  * À compléter à chaque ajout visible par les familles : une phrase simple, jamais de nom de nageur ni de coordonnées.
- * Les trois premières nouveautés de la dernière mise à jour sont sur la carte de l'Accueil.
+ * Les trois premières nouveautés de la dernière mise à jour sont dans la fenêtre qui s'ouvre sur l'Accueil.
  */
 export interface NewsItem {
   icon: IconName;
@@ -71,5 +71,5 @@ export function visibleReleases(hasContact: boolean, releases: Release[] = RELEA
   return releases.map((r) => ({ ...r, items: r.items.filter((i) => hasContact || !i.contact) })).filter((r) => r.items.length);
 }
 
-/** Carte complète tant que la dernière mise à jour n'a pas été vue ; ensuite, une simple ligne. */
+/** La fenêtre s'ouvre tant que la dernière mise à jour n'a pas été présentée. */
 export const isUnseen = (latest: string, seen: string | null) => !seen || seen < latest;

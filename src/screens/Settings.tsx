@@ -198,7 +198,7 @@ export function Settings() {
                   {isDemo() && <Row icon="users" iconBg="#0a84ff" title="Votre club aussi ?" sub="Demander l’application pour votre club, gratuite" chevron onClick={openClubRequest} />}
                   {!isStandalone() && <Row icon="phone" title="Installer sur l’écran d’accueil" chevron onClick={promptInstall} />}
                   <Row icon="edit" iconBg="#ff9500" title="Une idée, un problème ?" sub="Écrire à l’équipe de l’application" chevron onClick={openFeedback} />
-                  <WhatsNewRow always />
+                  <WhatsNewRow plain />
                   <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
                 </div>
               </Section>

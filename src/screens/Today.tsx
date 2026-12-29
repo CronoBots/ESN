@@ -7,7 +7,7 @@ import { navigate } from '../router';
 import { HeadActions, openClubSection } from '../components/HeadActions';
 import { LiveBanner } from '../components/LiveBanner';
 import { ClubReminders } from '../components/ClubNews';
-import { WhatsNewCard, WhatsNewRow } from '../components/WhatsNew';
+import { useFirstSteps, WhatsNewAuto, WhatsNewRow } from '../components/WhatsNew';
 import { NextMeetCard } from '../components/NextMeet';
 import { AgendaDays } from '../components/Agenda';
 import { ClubEventCard, useClubCalendar } from '../components/ClubCalendar';
@@ -58,6 +58,7 @@ export function Today() {
 
 /** Aucun nageur suivi : les choisir, et en attendant la vie du club (direct, semaine, dernier week-end). */
 function Welcome({ clubMode }: { clubMode: boolean }) {
+  useFirstSteps();
   const data = useData();
   const cal = useClubCalendar();
   const today = todayISO();
@@ -88,6 +89,7 @@ function Welcome({ clubMode }: { clubMode: boolean }) {
         </Section>
       )}
       <ClubWeekendCard />
+      <WhatsNewRow />
     </>
   );
 }
@@ -157,7 +159,7 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
       <div className="col">
         <LiveBanner />
         <ClubReminders swimmers={swimmers} />
-        <WhatsNewCard />
+        <WhatsNewAuto />
         <InstallBanner />
         {/* La carte ouvre la compétition ; la liste complète est dans l'Agenda (lien de « Cette semaine ») */}
         {next && (

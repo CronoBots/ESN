@@ -8952,20 +8952,16 @@ button.agenda-item:active {
   transform: rotate(90deg);
 }
 
-/* Accueil : « Quoi de neuf ? », les nouveautés de la dernière mise à jour */
-.whats-new {
-  margin: 18px 0;
-  padding: 0;
-  overflow: hidden;
-}
-
+/* « Quoi de neuf ? » : fenêtre ouverte une fois par-dessus l'Accueil à chaque mise à jour */
 /* En-tête : le bleu du bassin, ses reflets et la ligne d'eau, comme en haut des onglets */
 .whats-new-head {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 14px 8px 20px 16px;
+  padding: 24px 8px 22px 20px;
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
   background: var(--waves), linear-gradient(160deg, #2a56c6, #16306f);
   color: #fff;
 }
@@ -8980,12 +8976,42 @@ button.agenda-item:active {
   background: var(--rope);
 }
 
-.whats-new-head h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 26px;
+.whats-new-head::before {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.whats-new-head .sheet-title {
+  padding: 0;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
+  text-align: left;
+}
+
+.whats-new-body {
+  padding: 16px 16px 4px;
+}
+
+.whats-new-body .whats-new-list {
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.whats-new-foot {
+  flex-shrink: 0;
+  padding: 12px 16px calc(var(--safe-bottom) + 14px);
+}
+
+.whats-new-foot .btn {
+  width: 100%;
+}
+
+.whats-new-foot p {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .whats-new-head p {
