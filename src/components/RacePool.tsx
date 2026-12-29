@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Segmented } from './ui';
 import { Icon } from './Icon';
 import { courseLabel } from '../lib/events';
-import { raceAt, type Race } from '../lib/raceSim';
+import { placeAt, raceAt, type Race } from '../lib/raceSim';
 import { formatDelta, formatNumber, formatTime } from '../lib/time';
 import type { Course } from '../store/types';
 
@@ -26,6 +26,8 @@ export interface RaceLane {
   ghost?: boolean;
   /** Nageur de la page, mis en valeur dans une série. */
   me?: boolean;
+  /** Disqualifié : sa course se rejoue, sans place. */
+  unranked?: boolean;
 }
 
 /** Le bassin : un couloir par nageur, chronomètre et commandes. Les positions sont écrites directement à chaque image. */
@@ -63,10 +65,14 @@ export function RacePool({
       bar.current.value = String(t);
       bar.current.setAttribute('aria-valuetext', formatTime(Math.floor(t)));
     }
-    // Place en cours de course (distance parcourue), puis à l'arrivée (temps)
     const states = lanes.map((l) => raceAt(l.race, t));
-    const ahead = (a: number, b: number) =>
-      states[a].done || states[b].done ? lanes[a].race.totalCs < lanes[b].race.totalCs : states[a].m > states[b].m + 1e-6;
+    const ranked = lanes.filter((l) => !l.unranked);
+    // Place à l'arrivée (temps officiels) ; en cours de course, celle du dernier passage publié pour tous
+    const rankOf = (l: RaceLane, done: boolean) => {
+      if (!ranks || l.unranked || t === 0) return '';
+      const at = done ? { place: 1 + ranked.filter((x) => x.race.totalCs < l.race.totalCs).length, m: 0 } : placeAt(ranked.map((x) => x.race), ranked.indexOf(l), t);
+      return at ? `${at.place}${at.place === 1 ? 'er' : 'e'}${at.m ? ` au ${at.m}${NB}m` : ''} · ` : '';
+    };
     lanes.forEach((l, i) => {
       const row = box.current?.children[i] as HTMLElement | undefined;
       if (!row) return;
@@ -79,25 +85,24 @@ export function RacePool({
       }
       const old = row.querySelector<HTMLElement>('.race-mover.before');
       if (old && l.before) old.style.transform = `translate3d(${(raceAt(l.before, t).x * 100).toFixed(3)}%, 0, 0)`;
-      // Avance (−) ou retard (+) sur ce temps, à la distance où il en est
+      // Écart avec ce temps, connu seulement à l'arrivée
       const diff = row.querySelector<HTMLElement>('.race-diff');
       if (diff && l.before) {
-        const gain = Math.round((Math.min(t, l.race.totalCs) / l.race.totalCs) * (l.race.totalCs - l.before.totalCs));
-        diff.textContent = t > 0 ? formatDelta(gain) : '';
+        const gain = l.race.totalCs - l.before.totalCs;
+        diff.textContent = s.done ? formatDelta(gain) : '';
         diff.dataset.ahead = String(gain < 0);
       }
       const info = row.querySelector<HTMLElement>('.race-info');
       if (info) {
         const gap = l.race.totalCs - firstCs;
-        const place = ranks && t > 0 ? 1 + lanes.filter((_, k) => k !== i && ahead(k, i)).length : 0;
-        const rank = place ? `${place}${place === 1 ? 'er' : 'e'} · ` : '';
+        const rank = rankOf(l, s.done);
         info.textContent = s.done
           ? `${rank}${formatTime(l.race.totalCs)}${!l.ghost && gap > 0 ? ` (${formatDelta(gap)})` : ''}`
           : t === 0
             ? l.before && beforeLabel
               ? `${beforeLabel} ${formatTime(l.before.totalCs)}`
               : formatTime(l.race.totalCs)
-            : `${rank}${Math.floor(s.m)}${NB}m · ${mps(s.speed)}`;
+            : `${rank}moy. ${mps(s.speed)}`;
       }
     });
   };

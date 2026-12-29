@@ -1,6 +1,6 @@
 import type { Swim } from '../store/types';
 import type { SheetHeat, SheetRow } from './heatSheet';
-import { buildRace, type Pacing, type Race } from './raceSim';
+import { buildRace, type Race } from './raceSim';
 
 type Event = Pick<Swim, 'distance' | 'stroke' | 'course'>;
 
@@ -8,13 +8,13 @@ type Event = Pick<Swim, 'distance' | 'stroke' | 'course'>;
  * Courses d'une série à rejouer, par ligne d'eau : le temps officiel de chacun (celui nagé pour un disqualifié,
  * s'il est publié) et ses passages. `out` : ceux qui n'ont pas de temps (forfait, abandon…).
  */
-export function heatRaces(heat: SheetHeat, ev: Event, pacing: Pacing | null): { races: { row: SheetRow; race: Race }[]; out: SheetRow[] } {
+export function heatRaces(heat: SheetHeat, ev: Event): { races: { row: SheetRow; race: Race }[]; out: SheetRow[] } {
   const races: { row: SheetRow; race: Race }[] = [];
   const out: SheetRow[] = [];
   for (const row of [...heat.rows].sort((a, b) => (a.lane ?? 99) - (b.lane ?? 99))) {
     const timeCs = row.status === 'OK' ? row.timeCs : row.status === 'DSQ' ? row.swumCs : undefined;
     const race = timeCs
-      ? buildRace({ distance: ev.distance, stroke: ev.stroke, timeCs, splits: row.splits as number[] | undefined, splitEvery: row.splitStep as Swim['splitEvery'] }, ev.course, pacing)
+      ? buildRace({ distance: ev.distance, timeCs, splits: row.splits as number[] | undefined, splitEvery: row.splitStep as Swim['splitEvery'] }, ev.course)
       : null;
     if (race) races.push({ row, race });
     else out.push(row);

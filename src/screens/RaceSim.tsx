@@ -11,7 +11,7 @@ import { chronoCompare, countsForRecords } from '../lib/stats';
 import { gridLabel, levelStatus } from '../lib/levels';
 import { clubRecordLines } from '../lib/clubRecordLines';
 import { RacePool, type RaceLane as Lane } from '../components/RacePool';
-import { buildRace, clubPacing, groupLaps, hasMarks, measuredMarks, scaleRace, tableStep } from '../lib/raceSim';
+import { buildRace, hasMarks, measuredMarks, passages } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
 import { formatNumber, formatTime } from '../lib/time';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
@@ -92,7 +92,6 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     for (const l of m.values()) l.sort((a, b) => a.timeCs! - b.timeCs!);
     return m;
   }, [data.swims, course, distance, stroke, include]);
-  const pacing = useMemo(() => clubPacing(data.swims, distance, stroke), [data.swims, distance, stroke]);
 
   const swimmers = ids.map((id) => data.swimmers.find((s) => s.id === id)).filter((s): s is Swimmer => !!s);
   const swimOf = (id: string) => {
@@ -128,18 +127,18 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     const out: Lane[] = [];
     swimmers.forEach((sw, i) => {
       const s = swimOf(sw.id);
-      const race = s && buildRace(s, course, pacing);
+      const race = s && buildRace(s, course);
       const old = race && previous ? previousOf(s) : undefined;
-      if (race) out.push({ before: old ? scaleRace(race, old.timeCs!) : undefined, id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
+      if (race) out.push({ before: (old && buildRace(old, course)) || undefined, id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
     });
     for (const g of ghosts) {
       if (!ghostIds.includes(g.id)) continue;
-      const race = buildRace({ distance, stroke, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, course, pacing);
+      const race = buildRace({ distance, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, course);
       if (race) out.push({ id: g.id, name: g.label, race, ghost: true, mark: g.mark });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previous, ids, picked, bySwimmer, pacing, ghosts, ghostIds, course, distance, stroke, data.swimmers]);
+  }, [previous, ids, picked, bySwimmer, ghosts, ghostIds, course, distance, stroke, data.swimmers]);
 
   const toggleGhost = (id: string) => setGhostIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const pick = () => {
@@ -169,8 +168,6 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
   const refSwim = reference && swimOf(reference.id);
   const real = lanes.filter((l) => !l.ghost);
   const official = real.some((l) => hasMarks(l.race));
-  const step = real.length ? tableStep(real.map((l) => l.race)) : 0;
-  const estimated = real.some((l) => groupLaps(l.race, step).some((x) => !x.measured));
 
   return (
     <>
@@ -314,15 +311,14 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
         </Section>
 
         {real.length > 0 && (
-          <Section title={official ? 'Vitesse et temps de passage' : 'Vitesse par longueur'}>
+          <Section title={official ? 'Temps de passage' : 'Temps et vitesse'}>
             <LapTable lanes={real} />
             <div className="section-foot">
-              En m/s, avec le temps du tronçon. En gras : le plus rapide.
-              {official && ' Les temps de passage officiels sont repris tels quels.'}
-              {estimated &&
-                ` ≈ : passage non relevé, vitesse estimée ${
-                  pacing ? `d’après l’allure moyenne de ${pacing.races} courses du club sur cette épreuve` : 'd’après une allure type (départ plus rapide, puis léger ralentissement)'
-                }. Le temps d’arrivée, lui, est toujours le temps officiel.`}
+              {official
+                ? 'Temps officiels\u00a0: cumulé à chaque passage, puis temps et vitesse moyenne depuis le passage précédent. « – »\u00a0: passage non publié.'
+                : 'Aucun passage publié pour cette course\u00a0: seuls le temps d’arrivée et la vitesse moyenne sont connus.'}{' '}
+              Entre deux temps officiels, le nageur avance dans le bassin à sa vitesse moyenne.
+              {real.length > 1 && ' En gras\u00a0: le plus rapide.'}
             </div>
           </Section>
         )}
@@ -332,8 +328,6 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
 }
 
 function LapTable({ lanes }: { lanes: Lane[] }) {
-  const step = tableStep(lanes.map((l) => l.race));
-  const tables = lanes.map((l) => groupLaps(l.race, step));
   return (
     <div className="card race-table-card">
       <table className="table race-table">
@@ -349,22 +343,40 @@ function LapTable({ lanes }: { lanes: Lane[] }) {
           </tr>
         </thead>
         <tbody>
-          {tables[0].map((row, i) => {
-            const best = Math.max(...tables.map((t) => t[i].speed));
+          {passages(lanes.map((l) => l.race)).map((m) => {
+            const times = lanes.map((l) => l.race.points.find((p) => p.m === m)?.cs);
+            const best = Math.min(...times.map((x) => x ?? Infinity));
             return (
-              <tr key={row.to}>
+              <tr key={m}>
                 <td>
-                  {row.from}–{row.to}
+                  {m}
+                  {NB}m
                 </td>
-                {tables.map((t, k) => (
-                  <td key={lanes[k].id} className="r">
-                    <span className={lanes.length > 1 && t[i].speed === best ? 'race-best' : undefined}>
-                      {t[i].measured ? '' : '≈'}
-                      {formatNumber(t[i].speed, 2, 2)}
-                    </span>
-                    <small>{formatTime(t[i].cs)}</small>
-                  </td>
-                ))}
+                {lanes.map((l, k) => {
+                  const cs = times[k];
+                  const lap = l.race.laps.find((x) => x.to === m);
+                  return (
+                    <td key={l.id} className="r">
+                      {cs == null || !lap ? (
+                        '–'
+                      ) : (
+                        <>
+                          <span className={lanes.length > 1 && cs === best ? 'race-best' : undefined}>{formatTime(cs)}</span>
+                          {lap.from > 0 && (
+                            <small>
+                              {lap.to - lap.from}
+                              {NB}m en {formatTime(lap.cs)}
+                            </small>
+                          )}
+                          <small>
+                            {formatNumber(lap.speed, 2, 2)}
+                            {NB}m/s
+                          </small>
+                        </>
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}

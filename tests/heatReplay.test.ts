@@ -15,15 +15,15 @@ const ev = { distance: 100, stroke: 'FREE' as const, course: 'LCM' as const };
 
 describe('revoir une série', () => {
   it('range les nageurs par ligne, garde le temps d’un disqualifié et met les forfaits à part', () => {
-    const { races, out } = heatRaces(heat, ev, null);
+    const { races, out } = heatRaces(heat, ev);
     expect(races.map((r) => [r.row.lane, r.race.totalCs])).toEqual([[3, 7100], [4, 6900], [5, 7000]]);
     expect(out.map((r) => r.lane)).toEqual([6]);
   });
 
-  it('utilise le passage publié, estime seulement ce qui manque', () => {
-    const { races } = heatRaces(heat, ev, null);
-    expect(races[2].race.laps.map((l) => [l.cs, l.measured])).toEqual([[3300, true], [3700, true]]);
-    expect(races[1].race.laps.every((l) => l.measured)).toBe(false);
+  it('utilise le passage publié, n’invente pas celui qui manque', () => {
+    const { races } = heatRaces(heat, ev);
+    expect(races[2].race.laps.map((l) => l.cs)).toEqual([3300, 3700]);
+    expect(races[1].race.laps.map((l) => l.cs)).toEqual([6900]);
   });
 
   it('pas de reprise avant les résultats, ni pour un relais', () => {
