@@ -10754,6 +10754,119 @@ html.scroll-lock body {
 
 .race-head {
   position: relative;
+  z-index: 2;
+}
+
+.race-lane[data-medal] .race-diff[data-ahead='true'] {
+  color: #d2ffe7;
+}
+
+/* Habillage façon incrustation TV : plaque blanche du numéro de ligne sur le mur de départ, texte condensé,
+   place dans un cartouche, temps en grand, écart plus discret */
+.race-pool.plates .race-lane {
+  border-left: 28px solid transparent;
+  background-clip: padding-box;
+}
+
+.race-plate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -28px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  background: linear-gradient(90deg, #ffffff, #dfe6ef);
+  box-shadow: inset -1px 0 0 rgba(4, 28, 66, 0.25);
+  color: #10296b;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.race-lane + .race-lane .race-plate {
+  border-top: 1px solid rgba(4, 28, 66, 0.22);
+}
+
+.race-lane.me .race-plate {
+  background: linear-gradient(90deg, #ffdf6b, #ffd23f);
+}
+
+.race-lane.ghost .race-plate {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 13px;
+}
+
+.race-pool.compact .race-head {
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+
+.race-info {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.race-place:empty,
+.race-gap:empty {
+  display: none;
+}
+
+.race-lane[data-done='true'] .race-place {
+  min-width: 26px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #fff;
+  color: #10296b;
+  font-size: 0.88em;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: none;
+}
+
+.race-lane[data-done='true'] .race-time {
+  font-weight: 700;
+}
+
+.race-gap {
+  font-size: 0.86em;
+  opacity: 0.85;
+}
+
+/* Téléphone : l'écart avec le premier passe sous le temps, les noms s'affichent en entier */
+@media (max-width: 599px) {
+  .race-pool.compact .race-head {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .race-pool.compact .race-diff {
+    font-size: 13px;
+  }
+  .race-pool.compact .race-info {
+    gap: 4px;
+  }
+  .race-pool.compact .race-place {
+    letter-spacing: 0;
+  }
+  .race-pool.compact .race-gap {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0;
+    padding: 0 0 0 5px;
+    background: #28599f;
+    font-size: 13px;
+    opacity: 1;
+  }
+  .race-pool.compact[data-finish='far'] .race-gap {
+    right: 34px;
+    padding: 0 5px;
+    border-radius: 4px;
+  }
 }
 
 .race-lane[data-medal] .race-head {
@@ -10803,7 +10916,7 @@ html.scroll-lock body {
     max-width: 560px;
   }
   .page.wide .heat-replay .race-head {
-    font-size: 15px;
+    font-size: 19px;
   }
 }
 @media (min-width: 1240px) and (min-height: 860px) {

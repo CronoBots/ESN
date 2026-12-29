@@ -16,6 +16,8 @@ const defaultSpeed = (distance: number): Speed => (distance <= 100 ? '1' : dista
 export interface RaceLane {
   id: string;
   name: string;
+  /** Plaque côté départ : numéro de ligne, ou lettre(s) d'un temps à battre. */
+  plate?: string;
   race: Race;
   /** Pastille : photo du nageur, ou quelques lettres. */
   mark: ReactNode;
@@ -60,6 +62,7 @@ export function RacePool({
   const total = Math.max(...lanes.map((l) => l.race.totalCs));
   /** Dernier nageur arrivé (sans les temps à battre) : les médailles s'affichent. */
   const lastCs = Math.max(...lanes.filter((l) => !l.ghost).map((l) => l.race.totalCs));
+  const plates = lanes.some((l) => l.plate);
   const firstCs = Math.min(...lanes.filter((l) => !l.ghost).map((l) => l.race.totalCs));
 
   const paint = () => {
@@ -76,7 +79,7 @@ export function RacePool({
     const rankOf = (l: RaceLane, done: boolean) => {
       if (!ranks || l.unranked || l.ghost || t === 0) return '';
       const at = done ? { place: 1 + ranked.filter((x) => x.race.totalCs < l.race.totalCs).length, m: 0 } : placeAt(ranked.map((x) => x.race), ranked.indexOf(l), t);
-      return at ? `${at.place}${at.place === 1 ? 'er' : 'e'}${at.m ? ` au ${at.m}${NB}m` : ''} · ` : '';
+      return at ? `${at.place}${at.place === 1 ? 'er' : 'e'}${at.m ? ` · ${at.m}${NB}m` : ''}` : '';
     };
     lanes.forEach((l, i) => {
       const row = box.current?.children[i] as HTMLElement | undefined;
@@ -97,17 +100,21 @@ export function RacePool({
         diff.textContent = s.done ? formatDelta(gain) : '';
         diff.dataset.ahead = String(gain < 0);
       }
-      const info = row.querySelector<HTMLElement>('.race-info');
-      if (info) {
+      const place = row.querySelector<HTMLElement>('.race-place');
+      const info = row.querySelector<HTMLElement>('.race-time');
+      const late = row.querySelector<HTMLElement>('.race-gap');
+      if (info && place && late) {
         const gap = l.race.totalCs - firstCs;
-        const rank = rankOf(l, s.done);
+        place.textContent = rankOf(l, s.done);
+        late.textContent = s.done && !l.ghost && gap > 0 ? formatDelta(gap) : '';
+        row.dataset.done = String(s.done);
         info.textContent = s.done
-          ? `${rank}${formatTime(l.race.totalCs)}${!l.ghost && gap > 0 ? ` (${formatDelta(gap)})` : ''}`
+          ? formatTime(l.race.totalCs)
           : t === 0
             ? l.before && beforeLabel
               ? `${beforeLabel} ${formatTime(l.before.totalCs)}`
               : formatTime(l.race.totalCs)
-            : `${rank}${mps(s.speed)}`;
+            : mps(s.speed);
       }
     });
   };
@@ -157,13 +164,22 @@ export function RacePool({
           {NB}m
         </span>
       </div>
-      <div className={`race-pool${ranks ? ' compact' : ''}`} data-finish={(distance / poolOf(course)) % 2 === 1 ? 'far' : 'near'} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.name} ${formatTime(l.race.totalCs)}${l.medal ? ` (${l.medal.label})` : ''}`).join(', ')}`}>
+      <div className={`race-pool${ranks ? ' compact' : ''}${plates ? ' plates' : ''}`} data-finish={(distance / poolOf(course)) % 2 === 1 ? 'far' : 'near'} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.plate && !l.ghost ? `ligne ${l.plate}, ` : ''}${l.name} ${formatTime(l.race.totalCs)}${l.medal ? ` (${l.medal.label})` : ''}`).join(', ')}`}>
         {lanes.map((l) => (
           <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`} data-medal={l.medal?.place}>
+            {plates && (
+              <span className="race-plate" aria-hidden="true">
+                {l.plate}
+              </span>
+            )}
             <div className="race-head">
               <span className="race-name">{l.name}</span>
               {l.before && <span className="race-diff tnum" />}
-              <span className="race-info tnum" />
+              <span className="race-info tnum">
+                <span className="race-place" />
+                <span className="race-time" />
+                <span className="race-gap" />
+              </span>
             </div>
             <div className="race-track">
               {l.before && (

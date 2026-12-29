@@ -69,7 +69,8 @@ export function HeatReplay({
         return {
           medal: medal && { place: medal.place, label: `${['Or', 'Argent', 'Bronze'][medal.place - 1]}${medal.category ? ` · ${medal.category}` : ''}` },
           id: `${row.lane ?? 'x'}-${i}`,
-          name: `${row.lane != null ? `${row.lane} · ` : ''}${me ? swimmer.firstName : name}${row.status === 'DSQ' ? ' (disq.)' : ''}`,
+          plate: row.lane != null ? String(row.lane) : undefined,
+          name: `${me ? swimmer.firstName : name}${row.status === 'DSQ' ? ' (disq.)' : ''}`,
           race,
           me,
           before: compare && row.entryCs ? buildRace({ distance: swim.distance, timeCs: row.entryCs }, swim.course) ?? undefined : undefined,
@@ -85,7 +86,7 @@ export function HeatReplay({
       ...swimmers,
       ...ghosts.flatMap((g): RaceLane[] => {
         const race = ghostIds.includes(g.id) ? buildRace({ distance: swim.distance, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, swim.course) : null;
-        return race ? [{ id: g.id, name: g.label, race, ghost: true, mark: g.mark }] : [];
+        return race ? [{ id: g.id, name: g.label, race, ghost: true, mark: g.mark, plate: g.mark }] : [];
       }),
     ],
     [swimmers, ghosts, ghostIds, swim],
