@@ -306,9 +306,10 @@ p a:not([class]),
 
 /*
  * Pas de barre en haut de l'écran : les boutons (retour, ajouter…) et le titre défilent avec la page.
- * Barre d'état « black-translucent » (index.html) : l'heure et la batterie sont en blanc, sur une bande
- * fixe au bleu du club (--status-bar, voir « Zone de l'heure » plus bas), sur toutes les pages et toutes
- * les versions d'iOS.
+ * Barre d'état « default » (index.html) : heure et batterie en foncé, lisibles sur toutes les versions
+ * d'iOS ; iOS ne relit ce réglage qu'à l'installation sur l'écran d'accueil (toutes les familles l'ont).
+ * En haut d'un onglet, l'en-tête bleu du club passe sous l'heure ; une fois défilée, la zone de l'heure
+ * reprend la couleur du fond (voir « Zone de l'heure » plus bas).
  */
 .navbar {
   position: relative;
@@ -10110,10 +10111,11 @@ button.pcard-tag:focus-visible {
   display: none;
 }
 
-/* Zone de l'heure et de la batterie (application installée) : bande fixe au bleu du club, sous l'heure en
-   blanc (barre d'état « black-translucent ») ; le contenu passe dessous en défilant. Effacée tant que
-   l'en-tête du club est sous l'heure (même bleu, avec ses reflets : pas de raccord) ; html.past-head est
-   posé au défilement (App.tsx). Sous les fenêtres (assombrie par leur voile), au-dessus de la page. */
+/* Zone de l'heure et de la batterie (application installée) : bande fixe de la couleur du fond une fois la
+   page défilée et sur les fiches (le contenu passe dessous sans se voir sous l'heure) ; effacée tant que
+   l'en-tête du club est en haut, qui passe alors lui-même sous l'heure. html.past-head est posé au
+   défilement (App.tsx), avec la couleur de la barre d'état (theme-color). Sous les fenêtres (assombrie par
+   leur voile), au-dessus de la page. Ordinateur : bleue, sous la barre de titre (plus bas). */
 html.pwa body::before {
   content: '';
   position: fixed;
@@ -10122,7 +10124,7 @@ html.pwa body::before {
   right: 0;
   z-index: 50;
   height: var(--safe-top);
-  background: var(--status-bar);
+  background: var(--bg);
   pointer-events: none;
   transition: opacity 0.15s ease;
 }
@@ -10137,6 +10139,9 @@ html.pwa:not(.past-head):has(.page-head:not(.plain)) body::before {
    même bleu (theme-color) ; html.wco est posé par index.html. */
 html.wco {
   --safe-top: env(titlebar-area-height, 33px);
+}
+html.wco body::before {
+  background: var(--status-bar);
 }
 .titlebar {
   display: none;
@@ -10185,10 +10190,10 @@ html.wco .skip-link {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
-/* Barre latérale (ordinateur, tablette en paysage) : le haut, sous l'heure ou la barre de titre, du même bleu
-   que la bande : une seule barre bleue sur toute la largeur */
+/* Barre latérale : le haut, sous la barre de titre, du même bleu que la bande : une seule barre bleue sur
+   toute la largeur */
 @media (min-width: 900px) {
-  html.pwa .sidebar {
+  html.wco .sidebar {
     background: linear-gradient(var(--status-bar) 0 var(--safe-top), var(--card) 0);
   }
 }

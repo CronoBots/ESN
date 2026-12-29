@@ -9,6 +9,7 @@ import { Icon, type IconName } from './components/Icon';
 import { SidebarExtras } from './components/SidebarExtras';
 import { openGlobalSearch } from './components/GlobalSearch';
 import { smooth } from './lib/motion';
+import { syncThemeColor } from './lib/theme';
 import { PullToRefresh, resumeRefresh } from './components/Refresh';
 import { Today } from './screens/Today';
 import { SwimmerTab } from './screens/Home';
@@ -483,11 +484,12 @@ function ScrollTop() {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         setShow(window.scrollY > window.innerHeight * 0.8);
-        // Zone de l'heure (application installée) : bande bleue fixe dès que l'en-tête du club est passé
-        // dessous (avant, l'en-tête lui-même passe sous l'heure, sans raccord visible)
+        // Zone de l'heure (application installée) : l'en-tête du club passe sous l'heure tant qu'il est en haut ;
+        // une fois défilé, zone de la couleur du fond (bleue seulement sous la barre de titre de l'ordinateur)
         const head = document.querySelector('.page-head:not(.plain)');
         const strip = parseFloat(getComputedStyle(document.body, '::before').height) || 0;
         document.documentElement.classList.toggle('past-head', !head || head.getBoundingClientRect().bottom <= strip + 8);
+        syncThemeColor();
       });
     };
     onScroll();

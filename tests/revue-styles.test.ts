@@ -255,11 +255,16 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/<noscript>\s*<style>[^<]*#splash\s*\{\s*display:\s*none/);
   });
 
-  it('barre d’état « black-translucent » : heure en blanc sur une bande fixe au bleu du club, sur toutes les pages', () => {
-    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  it('barre d’état « default » : heure foncée, pas de bande bleue sous l’heure une fois la page défilée', () => {
+    expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
     expect(html).toMatch(/name="theme-color" content="#1f4fc4"/);
     const strip = css.slice(css.indexOf('html.pwa body::before {'));
-    expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: var\(--status-bar\);/);
+    expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: var\(--bg\);/);
+    expect(css).toMatch(/html\.pwa:not\(\.past-head\):has\(\.page-head:not\(\.plain\)\) body::before \{\s*opacity: 0;/);
+    // Barre d'état et barre du navigateur : couleur du fond une fois défilée (bleue sur ordinateur)
+    const theme = readFileSync('src/lib/theme.ts', 'utf8');
+    expect(theme).toMatch(/const blue = root\.classList\.contains\('wco'\) \|\| !root\.classList\.contains\('past-head'\);/);
+    expect(readFileSync('src/App.tsx', 'utf8')).toContain('syncThemeColor();');
   });
 
   it('ordinateur : barre de titre de la fenêtre au bleu du club, déplaçable, toujours reconnue comme installée', () => {
@@ -269,6 +274,7 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toContain("matchMedia('(display-mode: window-controls-overlay)')");
     expect(html).toMatch(/wco\.matches \|\| navigator\.standalone === true \? 'pwa' : 'web'/);
     expect(css).toMatch(/html\.wco \{\s*--safe-top: env\(titlebar-area-height, 33px\);/);
+    expect(css).toMatch(/html\.wco body::before \{\s*background: var\(--status-bar\);/);
     expect(css).toMatch(/html\.wco \.titlebar \{[^}]*app-region: drag;/);
     expect(css).toMatch(/html\.wco \.sheet,[^{]*\{[^}]*app-region: no-drag;/);
     for (const f of ['src/lib/push.ts', 'src/lib/usage.ts', 'src/screens/Install.tsx']) {

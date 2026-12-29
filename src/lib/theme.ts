@@ -12,7 +12,8 @@ export type Theme = 'light' | 'dark';
 const KEY = 'esn-theme';
 /** Couleur du fond de chaque thème : la même que --bg. */
 export const THEME_BG: Record<Theme, string> = { light: '#f4f4f5', dark: '#0a1020' };
-/** Barre d'état et barre du navigateur : le bleu de l'en-tête du club (--status-bar), heure en blanc. */
+/** Bleu de l'en-tête du club (--status-bar) : barre du navigateur et barre d'état tant que l'en-tête est en haut
+ * de l'écran, barre de titre de la fenêtre sur ordinateur. */
 export const THEME_BAR: Record<Theme, string> = { light: '#1f4fc4', dark: '#1a3170' };
 
 const listeners = new Set<() => void>();
@@ -36,12 +37,28 @@ export function resolveTheme(pref: ThemePref = themePref()): Theme {
   return darkQuery()?.matches ? 'dark' : 'light';
 }
 
+/**
+ * Couleur de la barre d'état et de la barre du navigateur (theme-color) : bleu du club tant que l'en-tête du
+ * club est en haut de l'écran, couleur du fond une fois la page défilée et sur les fiches (pas de bande bleue
+ * sous l'heure ; html.past-head, posé au défilement dans App.tsx). Barre de titre de la fenêtre sur
+ * ordinateur (html.wco) : toujours bleue.
+ */
+export function syncThemeColor(theme?: Theme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const t: Theme = theme ?? (root.dataset.theme === 'dark' ? 'dark' : 'light');
+  const blue = root.classList.contains('wco') || !root.classList.contains('past-head');
+  const color = (blue ? THEME_BAR : THEME_BG)[t];
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color);
+}
+
 /** Thème affiché : attribut data-theme de la page, barre du navigateur et barre d'état assorties. */
 export function applyTheme(theme: Theme = resolveTheme()) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (root.dataset.theme !== theme) root.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BAR[theme]);
+  syncThemeColor(theme);
 }
 
 type TransitionDoc = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> } };
