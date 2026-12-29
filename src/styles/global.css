@@ -7907,7 +7907,7 @@ button.pcard-tr:active {
   flex: 1;
   overflow-wrap: break-word;
 }
-.followed-meet-name > span {
+.followed-meet-name > span:not(.avatar) {
   color: var(--text-2);
   font-size: 12px;
   white-space: nowrap;
