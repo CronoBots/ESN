@@ -3411,34 +3411,72 @@ textarea.textinput {
 .onboard {
   min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--safe-top) + 32px) 24px calc(var(--safe-bottom) + 24px);
-  max-width: 520px;
-  margin: 0 auto;
+  padding-bottom: calc(var(--safe-bottom) + 24px);
   animation: page-in 0.5s var(--ease);
 }
 
-.onboard h1 {
-  margin: 24px 0 8px;
-  font-family: var(--font-display);
-  font-size: 38px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+.onboard-in {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 0 20px;
 }
 
-.onboard h1 span {
-  background: linear-gradient(90deg, var(--brand-green), var(--brand-blue));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.onboard .onboard-head {
+  margin: 0;
+  padding: calc(var(--safe-top) + 28px) 0 30px;
+}
+
+/* Logo du club en blanc et « COMPÉTITION », comme sur l'icône de l'application */
+.onboard-logo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.onboard-logo .brand-logo img {
+  filter: brightness(0) invert(1);
+}
+
+.onboard-logo > span:last-child {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.onboard h1 {
+  margin: 22px 0 8px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.08;
 }
 
 .onboard .lead {
   margin: 0;
-  color: var(--text-2);
-  font-size: 18px;
+  color: var(--head-ink-2);
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.onboard-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 999px;
+  background: var(--head-btn);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.onboard-tag svg {
+  width: 16px;
+  height: 16px;
 }
 
 .features {
@@ -3498,6 +3536,10 @@ textarea.textinput {
   color: #0d6b2a;
   font-size: 13px;
   font-weight: 700;
+}
+
+[data-theme='dark'] .free-tag {
+  color: var(--success);
 }
 
 /* Démonstration (nageurs fictifs) : bandeau en haut des écrans, carte de l'accueil, « Votre club aussi ? » */
@@ -3618,7 +3660,7 @@ textarea.textinput {
   margin-top: 4px;
   padding: 18px;
   border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--success-soft), var(--accent-soft));
+  background: var(--accent-soft);
 }
 
 .club-pitch h2 {

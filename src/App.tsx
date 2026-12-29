@@ -384,6 +384,7 @@ export function App() {
     return (
       <>
         <Onboarding />
+        <ScrollTop />
         <UiHost />
       </>
     );

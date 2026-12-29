@@ -37,57 +37,63 @@ export function Onboarding() {
   useEffect(retry, []);
   return (
     <main className="onboard">
-      <BrandLogo height={110} />
-      <h1>
-        Chaque centième
-        <br />
-        <span>compte.</span>
-      </h1>
-      <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
-      <div style={{ marginTop: 14 }}>
-        <span className="free-tag">✓ Gratuit · sans pub · sans compte</span>
-      </div>
-      <div className="onboard-actions">
-        {needKey && !loading ? (
-          <ClubKeyPrompt renew={renew} onOpen={() => navigate('/', { replace: true })} />
-        ) : (
-        <>
-        <div className="onboard-join" role="status">
-          <span className="join-icon" aria-hidden="true">
-            <Icon name={loading ? 'users' : 'info'} />
-          </span>
-          <div>
-            <b>{loading ? 'Chargement des nageurs de l’ESN…' : 'Connexion internet nécessaire'}</b>
-            <span>
-              {loading
-                ? 'Quelques secondes, la première fois seulement.'
-                : 'Les nageurs du club se chargent dès que le téléphone est connecté à internet, la première fois seulement.'}
+      {/* Même bande que les onglets (bleu du bassin, reflets, ligne d'eau) ; logo blanc de l'icône de l'application */}
+      <header className="page-head onboard-head">
+        <div className="onboard-in">
+            <div className="onboard-logo">
+              <BrandLogo height={66} variant="mark" />
+              <span aria-hidden="true">Compétition</span>
+            </div>
+            <h1>Chaque centième compte.</h1>
+            <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
+            <span className="onboard-tag">
+              <Icon name="check" /> Gratuit · sans pub · sans compte
             </span>
           </div>
-        </div>
-        {!loading && (
-          <button className="btn block" onClick={retry}>
-            <Icon name="download" /> Réessayer
-          </button>
-        )}
-        </>
-        )}
-        {!loading && <DemoInvite />}
-      </div>
-      <div className="features">
-        {FEATURES.map((f) => (
-          <div className="feature" key={f.title}>
-            <span className="fi">
-              <Icon name={f.icon} />
+        </header>
+        <div className="onboard-in">
+        <div className="onboard-actions">
+          {needKey && !loading ? (
+            <ClubKeyPrompt renew={renew} onOpen={() => navigate('/', { replace: true })} />
+          ) : (
+          <>
+          <div className="onboard-join" role="status">
+            <span className="join-icon" aria-hidden="true">
+              <Icon name={loading ? 'users' : 'info'} />
             </span>
             <div>
-              <b>{f.title}</b>
-              <span>{f.text}</span>
+              <b>{loading ? 'Chargement des nageurs de l’ESN…' : 'Connexion internet nécessaire'}</b>
+              <span>
+                {loading
+                  ? 'Quelques secondes, la première fois seulement.'
+                  : 'Les nageurs du club se chargent dès que le téléphone est connecté à internet, la première fois seulement.'}
+              </span>
             </div>
           </div>
-        ))}
+          {!loading && (
+            <button className="btn block" onClick={retry}>
+              <Icon name="download" /> Réessayer
+            </button>
+          )}
+          </>
+          )}
+          {!loading && <DemoInvite />}
+        </div>
+        <div className="features">
+          {FEATURES.map((f) => (
+            <div className="feature" key={f.title}>
+              <span className="fi">
+                <Icon name={f.icon} />
+              </span>
+              <div>
+                <b>{f.title}</b>
+                <span>{f.text}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <ClubPitch />
       </div>
-      <ClubPitch />
     </main>
   );
 }
