@@ -57,6 +57,8 @@ describe('compatibilité des navigateurs', () => {
     const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
     expect(manifest.orientation).toBeUndefined();
     expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
+    // Téléphones Android déjà installés : l'icône n'est relue que si son adresse change (augmenter « ?v= » à chaque nouveau dessin)
+    expect(manifest.icons.every((i: { src: string }) => /\?v=\d+$/.test(i.src))).toBe(true);
   });
 
   it('identité propre à l’application, pas celle de tout le site (autres applications sur cronobots.github.io)', () => {
