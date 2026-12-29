@@ -5,25 +5,28 @@ import { navigate } from '../router';
 import { countsForRecords } from '../lib/stats';
 import { courseLabel, STROKE_BY_ID } from '../lib/events';
 import { formatTime } from '../lib/time';
-import { relayTeams, type RelayCandidate, type RelayGender, type RelayKind } from '../lib/relays';
+import { RELAY_CATEGORIES, relayAgeOk, relayTeams, type RelayCandidate, type RelayCategory, type RelayGender, type RelayKind } from '../lib/relays';
 import type { Stroke, Swimmer } from '../store/types';
 import { DeskColumns, useWide } from '../components/Desk';
+import { useClubCalendar } from '../components/ClubCalendar';
+import { clubEventOf } from '../lib/clubCalendar';
+import { Icon } from '../components/Icon';
 
 /*
  * Relais d'une compétition, pour l'entraîneur : les meilleures équipes de l'ESN (A, puis B) d'après les
  * records personnels en 50 m dans le bassin de la compétition, en nage libre ou en 4 nages, filles,
- * garçons ou mixte, par tranche d'âge. Les nageurs engagés à la compétition, ou tous les nageurs actifs.
+ * garçons ou mixte, par catégorie d'âge du règlement. Les nageurs engagés à la compétition, ou tous les nageurs actifs.
  */
-
-const AGES = [0, 10, 12, 14, 16] as const;
 
 export function Relays({ id }: { id: string }) {
   const data = useData();
   const meet = data.meets.find((m) => m.id === id);
   const wide = useWide();
+  const cal = useClubCalendar();
+  const noRelays = !!(meet && clubEventOf(cal, meet)?.noRelays);
   const [kind, setKind] = useState<RelayKind>('FREE');
   const [gender, setGender] = useState<RelayGender>('F');
-  const [maxAge, setMaxAge] = useState<number>(0);
+  const [category, setCategory] = useState<RelayCategory>('open');
   const engagedIds = useMemo(() => new Set(data.swims.filter((s) => s.meetId === id).map((s) => s.swimmerId)), [data.swims, id]);
   const [scope, setScope] = useState<'meet' | 'all'>(() => (engagedIds.size >= 4 ? 'meet' : 'all'));
   const year = Number((meet?.startDate ?? '').slice(0, 4)) || new Date().getFullYear();
@@ -42,9 +45,9 @@ export function Relays({ id }: { id: string }) {
     return data.swimmers
       .filter((w) => w.member && !w.former && (w.gender === 'F' || w.gender === 'M'))
       .filter((w) => (scope === 'meet' ? engagedIds.has(w.id) : true))
-      .filter((w) => !maxAge || (w.birthYear != null && year - w.birthYear <= maxAge))
+      .filter((w) => relayAgeOk(w.birthYear != null ? year - w.birthYear : undefined, category))
       .map((w): RelayCandidate => ({ id: w.id, gender: w.gender as 'F' | 'M', best: best.get(w.id) ?? {} }));
-  }, [meet, data.swims, data.swimmers, include, scope, engagedIds, maxAge, year]);
+  }, [meet, data.swims, data.swimmers, include, scope, engagedIds, category, year]);
   const teams = useMemo(() => relayTeams(candidates, kind, gender), [candidates, kind, gender]);
   const byId = useMemo(() => new Map<string, Swimmer>(data.swimmers.map((w) => [w.id, w])), [data.swimmers]);
 
@@ -63,6 +66,12 @@ export function Relays({ id }: { id: string }) {
     <>
       <NavBar title="Relais" subtitle={meet.name} back={`/meet/${meet.id}/bassin`} large={false} wide={wide} />
       <div className={`page relays${wide ? ' wide' : ''}`}>
+        {noRelays && (
+          <div className="callout" style={{ marginBottom: 14 }}>
+            <Icon name="info" />
+            <div>Pas de relais au programme de cette compétition : ces équipes sont données à titre indicatif.</div>
+          </div>
+        )}
         <Segmented
           value={kind}
           onChange={setKind}
@@ -86,9 +95,9 @@ export function Relays({ id }: { id: string }) {
           ))}
         </div>
         <div className="chips" role="group" aria-label="Âge" style={{ marginTop: 8 }}>
-          {AGES.map((a) => (
-            <button key={a} className={`chip${maxAge === a ? ' active' : ''}`} aria-pressed={maxAge === a} onClick={() => setMaxAge(a)}>
-              {a ? `${a} ans et moins` : 'Toutes catégories'}
+          {RELAY_CATEGORIES.map((c) => (
+            <button key={c.id} className={`chip${category === c.id ? ' active' : ''}`} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
+              {c.label}
             </button>
           ))}
         </div>
@@ -144,7 +153,9 @@ export function Relays({ id }: { id: string }) {
 
         <div className="section-foot" style={{ marginTop: 16 }}>
           Somme des records perso en 50 m (bassin de {courseLabel(meet.course)}) : une estimation, les départs lancés du relais font souvent
-          mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}
+          mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}{' '}
+          Un nageur peut nager dans une catégorie plus âgée, sauf les 8-9-10 ans, qui restent entre eux (règlement FFBN). L’organisateur peut fixer
+          d’autres catégories.
         </div>
       </div>
     </>

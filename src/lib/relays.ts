@@ -29,6 +29,27 @@ export interface Relay {
   totalCs: number;
 }
 
+/**
+ * Catégories des relais (âge dans l'année civile). Règlement sportif de la FFBN, art. 1.3 : un nageur peut toujours
+ * être inscrit dans une catégorie supérieure, sauf les 8-9-10 ans, qui restent entre eux. 11-12, 11-14 et 11-16 ans :
+ * catégories des championnats de Belgique de relais 2026 (U13, U15, U17).
+ */
+export const RELAY_CATEGORIES = [
+  { id: 'open', label: 'Open (11 ans et +)', min: 11, max: Infinity },
+  { id: 'u11', label: '10 ans et moins', min: 0, max: 10 },
+  { id: 'u13', label: '11-12 ans', min: 11, max: 12 },
+  { id: 'u15', label: '11-14 ans', min: 11, max: 14 },
+  { id: 'u17', label: '11-16 ans', min: 11, max: 16 },
+] as const;
+export type RelayCategory = (typeof RELAY_CATEGORIES)[number]['id'];
+
+/** Un nageur de cet âge peut-il nager ce relais ? Âge inconnu : seulement en Open. */
+export function relayAgeOk(age: number | undefined, category: RelayCategory): boolean {
+  if (age == null) return category === 'open';
+  const c = RELAY_CATEGORIES.find((x) => x.id === category)!;
+  return age >= c.min && age <= c.max;
+}
+
 export const MEDLEY_ORDER: Stroke[] = ['BACK', 'BREAST', 'FLY', 'FREE'];
 /** Candidats gardés par nage pour la répartition (les plus rapides) : assez pour trouver la meilleure. */
 const TOP = 8;

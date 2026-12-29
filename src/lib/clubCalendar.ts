@@ -26,6 +26,8 @@ export interface ClubEvent {
   absenceBy?: string;
   /** Invitation officielle de l'organisateur (programme, règlement), en https. */
   infoUrl?: string;
+  /** Programme officiel sans aucun relais (signalé sur la page Relais). */
+  noRelays?: boolean;
 }
 
 /** Séance d'entraînement exceptionnelle (vacances, piscine fermée) : jour, heure, groupes. */
@@ -270,7 +272,7 @@ function parseWeekly(raw: unknown): WeeklySchedule | undefined {
 
 /** Champs facultatifs d'une compétition : gardés seulement s'ils sont bien formés. */
 function cleanEvent(e: ClubEvent): ClubEvent {
-  const { venue, practical, absenceBy, infoUrl, ...rest } = e;
+  const { venue, practical, absenceBy, infoUrl, noRelays, ...rest } = e;
   const lines = Array.isArray(practical) ? practical.filter(isText) : [];
   return {
     ...rest,
@@ -278,6 +280,7 @@ function cleanEvent(e: ClubEvent): ClubEvent {
     ...(lines.length ? { practical: lines } : {}),
     ...(isDeadline(absenceBy) ? { absenceBy } : {}),
     ...(typeof infoUrl === 'string' && /^https:\/\//.test(infoUrl) ? { infoUrl } : {}),
+    ...(noRelays === true ? { noRelays } : {}),
   };
 }
 

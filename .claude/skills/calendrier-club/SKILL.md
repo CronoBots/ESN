@@ -36,6 +36,7 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
       "live": "https://resultats.glprod.be/CB-bastogne26/ (facultatif : livetiming hors live.swimrankings.net)",
       "venue": "Piscine, adresse (facultatif : itinéraire)",
       "practical": ["Horaires des échauffements et des sessions", "Catégories, finales…"],
+      "noRelays": "true (facultatif : le programme officiel ne contient aucun relais, signalé sur la page Relais)",
       "absenceBy": "2026-12-09T08:00 (facultatif : heure limite de la convocation pour signaler une absence)",
       "infoUrl": "https://… (facultatif : invitation officielle de l'organisateur)"
     }

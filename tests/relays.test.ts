@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestRelay, relayTeams, type RelayCandidate } from '../src/lib/relays';
+import { bestRelay, relayAgeOk, relayTeams, type RelayCandidate } from '../src/lib/relays';
 
 // Nageurs fictifs, records perso en 50 m (centièmes)
 const c = (id: string, gender: 'F' | 'M', best: RelayCandidate['best']): RelayCandidate => ({ id, gender, best });
@@ -12,6 +12,22 @@ const girls = [
   c('emma', 'F', { FREE: 3600 }),
 ];
 const boys = [c('hugo', 'M', { FREE: 3000, BACK: 3400, BREAST: 4000, FLY: 3300 }), c('noah', 'M', { FREE: 3050, BREAST: 3800 })];
+
+describe('catégories d’âge des relais (règlement FFBN)', () => {
+  it('les 8-9-10 ans restent entre eux', () => {
+    for (const cat of ['open', 'u13', 'u15', 'u17'] as const) expect(relayAgeOk(10, cat)).toBe(false);
+    expect(relayAgeOk(10, 'u11')).toBe(true);
+    expect(relayAgeOk(11, 'u11')).toBe(false);
+  });
+  it('à partir de 11 ans : catégorie supérieure permise, jamais inférieure', () => {
+    for (const cat of ['open', 'u13', 'u15', 'u17'] as const) expect(relayAgeOk(12, cat)).toBe(true);
+    expect(relayAgeOk(13, 'u13')).toBe(false);
+    expect(relayAgeOk(17, 'u17')).toBe(false);
+    expect(relayAgeOk(17, 'open')).toBe(true);
+    expect(relayAgeOk(undefined, 'open')).toBe(true);
+    expect(relayAgeOk(undefined, 'u15')).toBe(false);
+  });
+});
 
 describe('composition des relais', () => {
   it('nage libre : les 4 plus rapides, du plus rapide au moins rapide', () => {
