@@ -10019,13 +10019,17 @@ button.pcard-tag:focus-visible {
     linear-gradient(165deg, #1f4fc4 0%, #1a42a8 58%, #14348a 100%);
 }
 
-/* Reflets de l'eau, très discrets (les mêmes que la carte du nageur, immobiles) */
+/* Reflets de l'eau, très discrets (les mêmes que la carte du nageur, immobiles) ; --waves : aussi sous la
+   barre de titre de la fenêtre sur ordinateur */
+:root {
+  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
+}
 .page-head:not(.plain)::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E");
+  background: var(--waves);
   pointer-events: none;
 }
 
@@ -10139,9 +10143,17 @@ html.pwa:not(.past-head):has(.page-head:not(.plain)) body::before {
    même bleu (theme-color) ; html.wco est posé par index.html. */
 html.wco {
   --safe-top: env(titlebar-area-height, 33px);
+  /* Début de la bande du club (à droite de la barre latérale) : les vagues de toute la barre de titre se
+     suivent sans raccord, de la barre latérale à la bande */
+  --waves-x: 0px;
+}
+@media (min-width: 900px) {
+  html.wco {
+    --waves-x: calc(264px + var(--safe-left));
+  }
 }
 html.wco body::before {
-  background: var(--status-bar);
+  background: var(--waves) var(--waves-x) 0 / 160px 34px repeat-x, var(--status-bar);
 }
 .titlebar {
   display: none;
@@ -10173,13 +10185,13 @@ html.wco .titlebar img {
   height: 18px;
   border-radius: 4px;
 }
-/* Bande du club sous la barre de titre : bord du haut d'un seul bleu (celui de la barre latérale et des
-   boutons de la fenêtre, theme-color), dégradé vers le bas seulement, sans reflet sous les boutons */
+/* Bande du club sous la barre de titre : bleu uni sur la hauteur de la barre de titre (celui du haut de la
+   barre latérale), dégradé vers le bas ensuite, sans reflet sous les boutons de la fenêtre */
 html.wco .page-head:not(.plain) {
-  background: linear-gradient(180deg, var(--status-bar) 0%, #1a42a8 60%, #14348a 100%);
+  background: linear-gradient(180deg, var(--status-bar) var(--safe-top), #1a42a8 60%, #14348a 100%);
 }
 html.wco[data-theme='dark'] .page-head:not(.plain) {
-  background: linear-gradient(180deg, var(--status-bar) 0%, #14275a 60%, #0f1e47 100%);
+  background: linear-gradient(180deg, var(--status-bar) var(--safe-top), #14275a 60%, #0f1e47 100%);
 }
 /* Fenêtres, menus et messages par-dessus la barre de titre : cliquables, pas de déplacement de la fenêtre */
 html.wco .sheet-backdrop,
@@ -10190,11 +10202,17 @@ html.wco .skip-link {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
-/* Barre latérale : le haut, sous la barre de titre, du même bleu que la bande : une seule barre bleue sur
-   toute la largeur */
+/* Barre latérale : le haut, sous la barre de titre, du même bleu et avec les mêmes vagues que la bande : une
+   seule barre sur toute la largeur */
 @media (min-width: 900px) {
   html.wco .sidebar {
-    background: linear-gradient(var(--status-bar) 0 var(--safe-top), var(--card) 0);
+    /* Trait de séparation à droite : seulement sous la barre de titre */
+    border-right: 0;
+    background:
+      var(--waves) var(--waves-x) 0 / 160px 34px repeat-x,
+      linear-gradient(var(--status-bar), var(--status-bar)) 0 0 / 100% var(--safe-top) no-repeat,
+      linear-gradient(var(--separator), var(--separator)) 100% var(--safe-top) / 1px 100% no-repeat,
+      var(--card);
   }
 }
 
