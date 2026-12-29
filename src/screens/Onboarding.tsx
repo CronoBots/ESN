@@ -9,11 +9,11 @@ import { useData } from '../store/store';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'download', title: 'Résultats officiels automatiques', text: 'Suivez votre enfant : ses résultats de compétition arrivent tout seuls.' },
-  { icon: 'chart', title: 'Progression compétition après compétition', text: 'Points, records battus et courbes nage par nage, saison par saison.' },
+  { icon: 'chart', title: 'Progression course après course', text: 'Points, records battus et courbes nage par nage, saison par saison.' },
   { icon: 'trophy', title: 'Records et classements', text: 'Meilleurs temps à vie ou de la saison, en 25\u00a0m et en 50\u00a0m.' },
   { icon: 'calendar', title: 'Programme des compétitions', text: 'Épreuves, séries, lignes, rappels dans le calendrier.' },
   { icon: 'stopwatch', title: 'Séries et classements', text: 'Toutes les séries d’une épreuve, heure estimée et classement final.' },
-  { icon: 'bell', title: 'Notifications pendant les compétitions', text: 'Le résultat de votre enfant sur votre téléphone, sans ouvrir l’application.' },
+  { icon: 'bell', title: 'Notifications en compétition', text: 'Le résultat de votre enfant sur votre téléphone, sans ouvrir l’application.' },
   { icon: 'pool', title: 'Bord de bassin', text: 'Ordre de passage du club, chambre d’appel et heure estimée de chaque course.' },
 ];
 
@@ -40,18 +40,18 @@ export function Onboarding() {
       {/* Même bande que les onglets (bleu du bassin, reflets, ligne d'eau) ; logo blanc de l'icône de l'application */}
       <header className="page-head onboard-head">
         <div className="onboard-in">
-            <div className="onboard-logo">
-              <BrandLogo height={66} variant="mark" />
-              <span aria-hidden="true">Compétition</span>
-            </div>
-            <h1>Chaque centième compte.</h1>
-            <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
-            <span className="onboard-tag">
-              <Icon name="check" /> Gratuit · sans pub · sans compte
-            </span>
+          <div className="onboard-logo">
+            <BrandLogo height={66} variant="mark" />
+            <span aria-hidden="true">Compétition</span>
           </div>
-        </header>
-        <div className="onboard-in">
+          <h1>Chaque centième compte.</h1>
+          <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
+          <span className="onboard-tag">
+            <Icon name="check" /> Gratuit · sans pub · sans compte
+          </span>
+        </div>
+      </header>
+      <div className="onboard-in">
         <div className="onboard-actions">
           {needKey && !loading ? (
             <ClubKeyPrompt renew={renew} onOpen={() => navigate('/', { replace: true })} />
@@ -79,7 +79,8 @@ export function Onboarding() {
           )}
           {!loading && <DemoInvite />}
         </div>
-        <div className="features">
+        <h2 className="section-title">Dans l’application</h2>
+        <div className="card features">
           {FEATURES.map((f) => (
             <div className="feature" key={f.title}>
               <span className="fi">

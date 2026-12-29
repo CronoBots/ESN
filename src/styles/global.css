@@ -3415,15 +3415,21 @@ textarea.textinput {
   animation: page-in 0.5s var(--ease);
 }
 
+/* Page courte : pas de bouton « Remonter », il recouvrait les boutons du bas */
+.onboard ~ .scroll-top {
+  display: none;
+}
+
 .onboard-in {
   max-width: 520px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
 }
 
 .onboard .onboard-head {
   margin: 0;
   padding: calc(var(--safe-top) + 28px) 0 30px;
+  text-align: center;
 }
 
 /* Logo du club en blanc et « COMPÉTITION », comme sur l'icône de l'application */
@@ -3448,9 +3454,10 @@ textarea.textinput {
 }
 
 .onboard h1 {
-  margin: 22px 0 8px;
+  margin: 20px 0 8px;
   font-family: var(--font-display);
   font-size: 34px;
+  text-wrap: balance;
   font-weight: 700;
   line-height: 1.08;
 }
@@ -3460,14 +3467,15 @@ textarea.textinput {
   color: var(--head-ink-2);
   font-size: 17px;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .onboard-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 14px;
-  padding: 6px 12px 6px 9px;
+  margin-top: 16px;
+  padding: 6px 14px 6px 11px;
   border-radius: 999px;
   background: var(--head-btn);
   font-size: 14px;
@@ -3479,17 +3487,32 @@ textarea.textinput {
   height: 16px;
 }
 
+/* Mêmes marges (16 px) et même colonne d'icônes (44 px) dans toutes les cartes de l'écran */
+.onboard .section-title {
+  margin: 28px 0 10px;
+  padding: 0 4px;
+}
+
 .features {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin: 32px 0;
+  margin: 0;
+  padding: 0;
 }
 
 .feature {
+  position: relative;
   display: flex;
   gap: 14px;
-  align-items: flex-start;
+  align-items: center;
+  padding: 14px 16px;
+}
+
+.feature + .feature::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 74px;
+  border-top: 1px solid var(--separator);
 }
 
 .feature .fi {
@@ -3514,16 +3537,58 @@ textarea.textinput {
   font-size: 16px;
 }
 
-.feature span {
+.feature div > span {
+  display: block;
+  margin-top: 2px;
   color: var(--text-2);
   font-size: 14px;
+  line-height: 1.4;
 }
 
 .onboard-actions {
-  margin-top: 22px;
+  margin-top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.onboard .club-key-help {
+  padding: 0 8px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.onboard .onboard-join,
+.onboard .demo-card,
+.onboard .club-pitch {
+  margin: 0;
+  padding: 16px;
+}
+
+.onboard .onboard-join .join-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.onboard .onboard-join .join-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.onboard .demo-card {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.onboard .club-pitch {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.onboard .demo-card span,
+.onboard .club-pitch p {
+  text-wrap: balance;
 }
 
 .free-tag {
