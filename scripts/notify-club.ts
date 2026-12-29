@@ -114,7 +114,7 @@ interface Message {
 }
 
 /** Envoi de chaque message (une seule fois) aux téléphones abonnés à son type et qui suivent un nageur de ses groupes. */
-async function send(messages: Message[], groupOf: Map<string, string>, ttl: number, device?: string): Promise<{ sent: number; subs: number }> {
+async function send(messages: Message[], groupOf: Map<string, string>, ttl: number, device?: string): Promise<{ sent: number; subs: number; claimed: number }> {
   const reaches = (s: Pick<Sub, 'swimmers'>, groups: string[]) => !groups.length || s.swimmers.some((k) => groups.includes(groupOf.get(k) ?? ''));
   const all = await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN });
   // Essai : le seul appareil dont l'abonnement a cette empreinte
@@ -122,10 +122,12 @@ async function send(messages: Message[], groupOf: Map<string, string>, ttl: numb
   if (device !== undefined && subs.length !== 1) throw new Error('appareil d’essai introuvable');
   webpush.setVapidDetails('https://cronobots.github.io/ESN/', VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY ?? '');
   let sent = 0;
+  let claimed = 0;
   const dropped = new Set<string>();
   for (const n of messages) {
     // Une seule fois par message, même si le robot repasse ou si le fichier est republié
     if (!(await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(n.key).digest('hex') }))) continue;
+    claimed++;
     const tag = `club-${createHash('sha1').update(n.key).digest('hex').slice(0, 12)}`;
     for (const s of subs) {
       if (dropped.has(s.endpoint) || !(s.kinds ?? []).includes(n.kind) || !reaches(s, n.groups)) continue;
@@ -146,7 +148,7 @@ async function send(messages: Message[], groupOf: Map<string, string>, ttl: numb
       }
     }
   }
-  return { sent, subs: subs.filter((s) => messages.some((n) => (s.kinds ?? []).includes(n.kind))).length };
+  return { sent, claimed, subs: subs.filter((s) => messages.some((n) => (s.kinds ?? []).includes(n.kind))).length };
 }
 
 function dryRun(messages: Message[]) {
@@ -195,8 +197,10 @@ async function message() {
   const toSend = (key: string): Message[] => [{ key, title: m!.title, body: m!.body, groups: [], kind: 'club', url: './#/' }];
   if (DRY) return console.log(`[essai] message ${m.id} : ${messagePhase(m.sendAt, Date.now())}`);
   if (m.test) {
-    const { sent } = await send(toSend(`message|${m.id}|essai`), new Map(), 6 * 3600, m.test);
-    console.log(`Message du club : essai, ${sent} envoi(s) (0 : déjà fait).`);
+    const { sent, claimed } = await send(toSend(`message|${m.id}|essai`), new Map(), 6 * 3600, m.test);
+    // « ::notice » : résultat lisible sur la page du passage (nombre seulement)
+    if (claimed && !sent) throw new Error('essai refusé par le service de notifications du téléphone');
+    if (claimed) console.log(`::notice::Essai accepté par le service de notifications (${sent} appareil).`);
   }
   if (messagePhase(m.sendAt, Date.now()) === 'wait') {
     await sleep(Math.max(0, Date.parse(m.sendAt) - Date.now()) + 1000);
@@ -207,7 +211,7 @@ async function message() {
   const phase = messagePhase(m.sendAt, Date.now());
   if (phase !== 'send') return console.log(`Message du club : pas d’envoi à tous maintenant (${phase}).`);
   const { sent, subs } = await send(toSend(`message|${m.id}`), new Map(), 12 * 3600);
-  console.log(`Message du club : ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s) (0 : déjà fait).`);
+  console.log(`::notice::Message du club : ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s) (0 : déjà fait).`);
 }
 
 const MODE = process.argv[2] === 'entrainements' ? 'trainings' : process.argv[2] === 'message' ? 'message' : 'news';
