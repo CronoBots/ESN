@@ -352,8 +352,8 @@ export function InstallBanner() {
     <div className="install-banner">
       <img src="./icons/icon-192.png" alt="" />
       <div className="grow">
-        <div style={{ fontWeight: 600, fontSize: 15 }}>Installer ESN Compétition</div>
-        <div className="muted small">Sur l’écran d’accueil, en 3 gestes</div>
+        <div style={{ fontWeight: 600, fontSize: 15 }}>Installer l’appli</div>
+        <div className="muted small">En 3 gestes, gratuit</div>
       </div>
       <button className="btn small" onClick={promptInstall}>
         Installer

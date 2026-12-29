@@ -8952,62 +8952,164 @@ button.agenda-item:active {
   transform: rotate(90deg);
 }
 
-/* Accueil : la nouvelle organisation en un coup d'œil (jusqu'à fin février 2027) */
-.new-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 18px;
-  padding: 16px;
-  border: 1px solid var(--separator);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  background: var(--card);
-  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+/* Accueil : « Quoi de neuf ? », les nouveautés de la dernière mise à jour */
+.whats-new {
+  margin: 18px 0;
+  padding: 0;
+  overflow: hidden;
 }
 
-.new-layout-head {
+/* En-tête : le bleu du bassin, ses reflets et la ligne d'eau, comme en haut des onglets */
+.whats-new-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 8px 20px 16px;
+  background: var(--waves), linear-gradient(160deg, #2a56c6, #16306f);
+  color: #fff;
+}
+
+.whats-new-head::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 6px;
+  background: var(--rope);
+}
+
+.whats-new-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.whats-new-head p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  opacity: 0.88;
+}
+
+.whats-new-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+}
+
+.whats-new-close svg {
+  width: 22px;
+  height: 22px;
+}
+
+.whats-new-list {
+  padding: 4px 0;
+}
+
+.whats-new-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px 10px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.whats-new-row + .whats-new-row {
+  border-top: 1px solid var(--separator);
+}
+
+button.whats-new-row:active,
+.whats-new-all:active {
+  background: var(--fill);
+}
+
+.whats-new-row .grow {
+  min-width: 0;
+}
+
+.whats-new-row b {
+  display: block;
   font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
-.new-layout-head svg {
-  width: 20px;
-  height: 20px;
-  color: var(--accent);
-}
-
-.new-layout ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.whats-new-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
   font-size: 14px;
   line-height: 1.35;
 }
 
-.new-layout li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.new-layout li svg {
+.whats-new-icon {
+  display: inline-flex;
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
-.new-layout p {
-  margin: 0;
+.whats-new-icon svg {
+  width: 21px;
+  height: 21px;
 }
 
-.new-layout .btn {
-  align-self: flex-start;
+.whats-new-all {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-top: 1px solid var(--separator);
+  background: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.whats-new-release h3 {
+  margin: 18px 4px 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.whats-new-release:first-child h3 {
+  margin-top: 4px;
+}
+
+.whats-new-line {
+  margin-top: 26px;
+}
+
+@media (hover: hover) {
+  button.whats-new-row:hover,
+  .whats-new-all:hover {
+    background: var(--fill);
+  }
+
+  .whats-new-close:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
 }
 
 /* Ordinateur : rangées deux par deux ; la dernière, seule sur sa ligne, prend toute la largeur */

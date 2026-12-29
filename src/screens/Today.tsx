@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { actions, useData } from '../store/store';
 import { hasClubMembers, mySwimmers, swimsOf, usePbFlags } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section } from '../components/ui';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { navigate } from '../router';
 import { HeadActions, openClubSection } from '../components/HeadActions';
 import { LiveBanner } from '../components/LiveBanner';
 import { ClubReminders } from '../components/ClubNews';
+import { WhatsNewCard, WhatsNewRow } from '../components/WhatsNew';
 import { NextMeetCard } from '../components/NextMeet';
 import { AgendaDays } from '../components/Agenda';
 import { ClubEventCard, useClubCalendar } from '../components/ClubCalendar';
@@ -155,8 +156,8 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
     <div className="home-cols">
       <div className="col">
         <LiveBanner />
-        <NewLayoutCard today={today} />
         <ClubReminders swimmers={swimmers} />
+        <WhatsNewCard />
         <InstallBanner />
         {/* La carte ouvre la compétition ; la liste complète est dans l'Agenda (lien de « Cette semaine ») */}
         {next && (
@@ -198,59 +199,9 @@ function MySwimmersToday({ swimmers }: { swimmers: Swimmer[] }) {
             ))}
           </div>
         </Section>
+        <WhatsNewRow />
       </div>
     </div>
-  );
-}
-
-/** Jusqu'à fin février 2027 : la nouvelle organisation en un coup d'œil, pour les familles habituées à l'ancienne. */
-const NEW_LAYOUT_KEY = 'esn-vu-nouveaux-onglets';
-const NEW_LAYOUT_TABS: { icon: IconName; label: string; text: string }[] = [
-  { icon: 'home', label: 'Accueil', text: 'aujourd’hui et cette semaine' },
-  { icon: 'calendar', label: 'Agenda', text: 'entraînements et compétitions à venir' },
-  { icon: 'trophy', label: 'Résultats', text: 'temps, records et classements' },
-  { icon: 'person', label: 'Nageur', text: 'la fiche complète de votre nageur' },
-  { icon: 'users', label: 'Club', text: 'infos, horaires, équipement, contact' },
-];
-
-function NewLayoutCard({ today }: { today: string }) {
-  const [seen, setSeen] = useState(() => {
-    try {
-      return localStorage.getItem(NEW_LAYOUT_KEY) === '1';
-    } catch {
-      return true;
-    }
-  });
-  if (seen || today > '2027-02-28') return null;
-  const close = () => {
-    setSeen(true);
-    try {
-      localStorage.setItem(NEW_LAYOUT_KEY, '1');
-    } catch {
-      /* stockage indisponible : la carte reviendra à la prochaine ouverture */
-    }
-  };
-  return (
-    <section className="card new-layout" aria-label="Nouvelle organisation de l’application">
-      <div className="new-layout-head">
-        <Icon name="sparkles" />
-        <b>L’application est réorganisée</b>
-      </div>
-      <ul>
-        {NEW_LAYOUT_TABS.map((t) => (
-          <li key={t.label}>
-            <Icon name={t.icon} />
-            <span>
-              <b>{t.label}</b> : {t.text}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="small muted">Réglages (nageurs suivis, notifications) : l’engrenage en haut à droite.</p>
-      <button className="btn small" onClick={close}>
-        Compris
-      </button>
-    </section>
   );
 }
 
