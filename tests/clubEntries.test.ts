@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announcedTotals, entriesReport, entryTime, mergeEntries, parseClubEntries } from '../src/lib/clubEntries';
+import { sessionsNote } from '../src/lib/sessions';
+import { buildMeetCalendar } from '../src/lib/ics';
 import { entryTargets } from '../src/lib/entryTargets';
 import { parseQualifying } from '../src/lib/qualifying';
 import { decryptEntries, encryptEntries } from '../src/lib/roster';
@@ -84,7 +86,9 @@ describe('inscriptions du club : lecture du fichier', () => {
     const r = entriesReport(meet, meet.athletes[0]);
     expect(r.source).toBe('club');
     expect(r.meet).toMatchObject({ name: meet.name, city: 'Testville', course: 'SCM' });
-    expect(r.swims[0]).toMatchObject({ eventNo: 2, round: 'TIM', status: 'OK', entryCs: 4317, date: '2026-12-12', startTime: '09:00', records: { club: 4015 } });
+    expect(r.swims[0]).toMatchObject({ eventNo: 2, round: 'TIM', status: 'OK', entryCs: 4317, date: '2026-12-12', sessionStart: '09:00', records: { club: 4015 } });
+    // Début de session : jamais présenté comme l'heure de passage
+    expect(r.swims.every((s) => !('startTime' in s))).toBe(true);
     expect(r.swims[0]).not.toHaveProperty('timeCs');
     expect(r.swims[0]).not.toHaveProperty('heat');
     // Programme tiré de la liste de départ de l'organisateur : série et couloir (couloir 0 compris)
@@ -205,6 +209,28 @@ describe('programme du club, puis résultats de l’organisateur', () => {
     vi.stubGlobal('indexedDB', undefined);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('le début de session n’est pas une heure de passage : effacé là où il l’était, puis la vraie heure est gardée', async () => {
+    vi.resetModules();
+    const store = await import('../src/store/store');
+    const meet = parseClubEntries(TEXT);
+    const sw = store.actions.addSwimmer({ firstName: 'Lina', lastName: 'Dupont', gender: 'F', birthYear: 2015, relation: 'followed' });
+    const report = entriesReport(meet, meet.athletes[0]);
+    // Ancienne version de l'application : le début de session enregistré comme heure de la course
+    store.actions.importClubResults(sw.id, [{ ...report, swims: report.swims.map((s, i) => ({ ...s, sessionStart: undefined, startTime: meet.athletes[0].entries[i].startTime })) }]);
+    const times = () => store.getState().swims.map((s) => [s.eventNo, s.startTime, s.sessionStart]).sort((a, b) => Number(a[0]) - Number(b[0]));
+    expect(times()).toEqual([[2, '09:00', undefined], [10, '13:00', undefined], [11, '13:00', undefined]]);
+    store.actions.importClubResults(sw.id, [report]);
+    expect(times()).toEqual([[2, undefined, '09:00'], [10, undefined, '13:00'], [11, undefined, '13:00']]);
+    expect(sessionsNote(store.getState().swims, false)).toBe('Sessions\u00a0: dès\u00a009:00, dès\u00a013:00. Heure de chaque course avec les listes de départ.');
+    // Pas de rappel 30 min avant une heure inconnue
+    expect(buildMeetCalendar(store.getState().meets[0], store.getState().swims, store.getState().swimmers)).not.toContain('VALARM');
+    // Liste de départ : la vraie heure, gardée si le fichier du club est relu
+    store.actions.importClubResults(sw.id, [{ ...report, swims: [{ ...report.swims[0], startTime: '09:00', heat: 1, lane: 4 }] }]);
+    store.actions.importClubResults(sw.id, [report]);
+    expect(times()[0]).toEqual([2, '09:00', '09:00']);
+    expect(sessionsNote([store.getState().swims.find((s) => s.eventNo === 2)!], false)).toBeNull();
+  });
 
   it('le résultat publié sous un autre nom de compétition (même ville, mêmes dates) remplit le programme, sans doublon', async () => {
     vi.resetModules();

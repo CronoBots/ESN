@@ -3920,6 +3920,18 @@ textarea.textinput {
   min-width: 6.4em;
 }
 
+/* Début des sessions, tant que l'heure de chaque course n'est pas connue */
+.next-meet-sessions {
+  display: block;
+  padding: 0 16px 14px;
+}
+
+.session-note {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--separator);
+}
+
 .agenda-name {
   min-width: 0;
   padding: 8px 0;

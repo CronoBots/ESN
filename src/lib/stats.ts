@@ -16,6 +16,8 @@ export function chronoCompare(a: Swim, b: Swim): number {
   const ra = ROUND_ORDER[a.round] ?? 1;
   const rb = ROUND_ORDER[b.round] ?? 1;
   if (ra !== rb) return ra - rb;
+  // Sans heure de passage : ordre des épreuves au programme de la compétition
+  if (a.meetId && a.meetId === b.meetId && a.eventNo != null && b.eventNo != null && a.eventNo !== b.eventNo) return a.eventNo - b.eventNo;
   return a.createdAt - b.createdAt;
 }
 

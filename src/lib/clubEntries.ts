@@ -17,7 +17,7 @@ export interface ClubEntry {
   stroke: Stroke;
   /** Catégorie de l'épreuve (« Canetons »…). */
   category?: string;
-  /** Jour (AAAA-MM-JJ) et heure de début de la session (HH:MM). */
+  /** Jour (AAAA-MM-JJ) et heure de début de la session (HH:MM) ; heure de passage si la série est connue. */
   date?: string;
   startTime?: string;
   /** Temps d'engagement (absent : sans temps). */
@@ -241,7 +241,9 @@ export function entriesReport(meet: ClubEntriesMeet, a: ClubEntriesAthlete) {
       status: 'OK' as const,
       entryCs: e.entryCs,
       date: e.date ?? meet.startDate,
-      startTime: e.startTime,
+      // Heure du fichier du club = début de la session, la même pour toutes les épreuves : heure de passage
+      // seulement avec la série (liste de départ de l'organisateur)
+      ...(e.startTime ? (e.heat ? { startTime: e.startTime } : { sessionStart: e.startTime }) : {}),
       ...(e.heat ? { heat: e.heat } : {}),
       ...(e.lane != null ? { lane: e.lane } : {}),
       ...(e.records ? { records: e.records } : {}),

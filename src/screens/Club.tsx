@@ -92,13 +92,17 @@ async function runClubRankings(): Promise<number> {
  * deviennent son programme, dès la publication, avant les listes de départ de l'organisateur. Un engagement
  * retiré du fichier republié disparaît. Une fois par version publiée.
  */
+/** Version de la lecture des inscriptions : augmentée, le fichier déjà lu l'est une nouvelle fois (2 : heure de session à part). */
+const ENTRIES_PARSER = 2;
 async function runClubEntries(): Promise<number> {
   const club = getState().settings.club;
   if (!club || club.expired) return 0;
   const res = await fetch(ENTRIES_URL, { cache: 'no-cache' }).catch(() => null);
   if (!res?.ok) return 0;
   const enc: unknown = await res.json().catch(() => null);
-  if (!isEncryptedRoster(enc, 'esn-entries') || enc.iv === club.entriesVersion) return 0;
+  if (!isEncryptedRoster(enc, 'esn-entries')) return 0;
+  const version = `${enc.iv}#${ENTRIES_PARSER}`;
+  if (version === club.entriesVersion) return 0;
   const file = await decryptEntries(enc, club.code).catch(() => null);
   if (!file) return 0;
   const today = todayISO();
@@ -124,7 +128,7 @@ async function runClubEntries(): Promise<number> {
     }
   });
   const now = getState().settings.club;
-  if (now) actions.updateSettings({ club: { ...now, entriesVersion: enc.iv } });
+  if (now) actions.updateSettings({ club: { ...now, entriesVersion: version } });
   return added;
 }
 export const applyClubEntries = oneAtATime(runClubEntries);

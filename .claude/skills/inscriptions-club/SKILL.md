@@ -14,6 +14,7 @@ L'application en fait le **programme** de chaque nageur dès la publication (fic
 avant les listes de départ de l'organisateur (qui ajoutent ensuite série, couloir et heure, et déclenchent la
 notification « au programme »), et affiche les **temps à viser**
 (limite d'un championnat encore à atteindre, record du club de son âge) quand ils sont à portée (10 %).
+L'heure du fichier est le début de la session, jamais l'heure d'une course (`sessionStart`, pas `startTime`).
 
 ## Règles
 

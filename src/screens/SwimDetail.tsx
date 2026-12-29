@@ -103,7 +103,7 @@ export function SwimDetail({ id }: { id: string }) {
                     <div className="rt pending">À nager</div>
                     <div className="rt-when">
                       {capitalize(formatLongDay(swim.date))}
-                      {swim.startTime ? ` · ${swim.startTime}` : ''}
+                      {swim.startTime ? ` · ${swim.startTime}` : swim.sessionStart ? ` · session dès ${swim.sessionStart}` : ''}
                     </div>
                   </>
                 ) : (

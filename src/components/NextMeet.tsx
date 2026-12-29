@@ -5,6 +5,7 @@ import { pointsFor } from '../lib/stats';
 import { formatRange, formatShortWeekday, meetBadge, todayISO } from '../lib/dates';
 import { courseLabel, eventLabel, ROUND_LABEL, STATUS_SHORT, STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatTime } from '../lib/time';
+import { sessionsNote } from '../lib/sessions';
 import { navigate } from '../router';
 import { Avatar, PbDelta, PlaceLabel } from './ui';
 
@@ -15,7 +16,7 @@ import { Avatar, PbDelta, PlaceLabel } from './ui';
 export function EntryRows({ swims, swimmer, multiDay }: { swims: Swim[]; swimmer: Swimmer; multiDay: boolean }) {
   const pbFlags = usePbFlags();
   return (
-    <span className={`agenda${multiDay ? ' multi' : ''}`}>
+    <span className={`agenda${multiDay && swims.some((s) => s.startTime) ? ' multi' : ''}`}>
       {swims.map((s) => {
         const swum = s.timeCs != null || s.status !== 'OK';
         const pb = pbFlags.get(s.id);
@@ -80,6 +81,7 @@ export function NextMeetCard({ meet, entries, badges }: { meet: Meet; entries: {
   const today = todayISO();
   const multiDay = !!meet.endDate && meet.endDate !== meet.startDate;
   const many = entries.length > 1;
+  const sessions = sessionsNote(entries.flatMap((e) => e.swims), multiDay);
   return (
     <button className="card next-meet" onClick={() => navigate(`/meet/${meet.id}`)}>
       <span className="next-meet-head">
@@ -103,6 +105,7 @@ export function NextMeetCard({ meet, entries, badges }: { meet: Meet; entries: {
           {swims.length > 0 && <EntryRows swims={swims} swimmer={swimmer} multiDay={multiDay} />}
         </Fragment>
       ))}
+      {sessions && <span className="muted small next-meet-sessions">{sessions}</span>}
     </button>
   );
 }

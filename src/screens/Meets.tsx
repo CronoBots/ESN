@@ -3,6 +3,7 @@ import { useData } from '../store/store';
 import { fullName, mySwimmers, sortSwimmers, swimsOf, usePbFlags, useSelectedSwimmer } from '../store/hooks';
 import { PbDelta, PlaceLabel, Avatar, Empty, NavBar, Row, Section, Segmented, StrokeTag } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { sessionsNote } from '../lib/sessions';
 import { CLUB } from '../club';
 import { navigate } from '../router';
 import { addDays, todayISO, ongoingBadge, formatDate, formatRange, swimDate, swimLongDay, swimDayKey, relativeDay, seasonOf, seasonLabel } from '../lib/dates';
@@ -591,6 +592,7 @@ export function MeetDetail({ id }: { id: string }) {
             {[...days.entries()].map(([day, ds]) => (
               <div key={day}>
                 <div className="group-head">{swimLongDay(ds[0])}</div>
+                {sessionsNote(ds, false) && <p className="muted small session-note">{sessionsNote(ds, false)}</p>}
                 {ds.map((s) => {
                   const pb = pbFlags.get(s.id);
                   const prev = bestOf(swimmer.id, s);

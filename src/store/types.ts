@@ -85,6 +85,8 @@ export interface Swim {
   dayRange?: DayRange;
   /** HH:MM (heure de passage prévue) */
   startTime?: string;
+  /** HH:MM : début de la session (programme du club), quand l'heure de passage n'est pas encore connue. */
+  sessionStart?: string;
   distance: number;
   stroke: Stroke;
   course: Course;

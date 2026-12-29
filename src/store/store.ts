@@ -398,7 +398,7 @@ export interface ImportReport {
   source?: Swim['source'];
   /** Compétition existante choisie par l'utilisateur. */
   meetId?: string;
-  swims: (ReportSwim & { date?: string; startTime?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords; otherClub?: string; ageGroup?: string })[];
+  swims: (ReportSwim & { date?: string; startTime?: string; sessionStart?: string; points?: number; heat?: number; lane?: number; notes?: string; records?: EntryRecords; otherClub?: string; ageGroup?: string })[];
 }
 
 /* ------------------------------------------------------------------------ */
@@ -945,7 +945,10 @@ export const actions = {
                 (x.eventNo == null || rs.eventNo == null || x.eventNo === rs.eventNo),
             );
             if (same) {
+              // Début de session enregistré par une ancienne version comme heure de passage : effacé (une fois)
+              const wrongTime = rs.sessionStart != null && same.sessionStart == null && same.heat == null && same.startTime === rs.sessionStart;
               const changed =
+                (rs.sessionStart != null && rs.sessionStart !== same.sessionStart) ||
                 (rs.date != null && rs.date !== same.date) ||
                 (rs.heat != null && rs.heat !== same.heat) ||
                 (rs.lane != null && rs.lane !== same.lane) ||
@@ -958,7 +961,8 @@ export const actions = {
                   date: rs.date ?? same.date,
                   heat: rs.heat ?? same.heat,
                   lane: rs.lane ?? same.lane,
-                  startTime: rs.startTime ?? same.startTime,
+                  startTime: rs.startTime ?? (wrongTime ? undefined : same.startTime),
+                  sessionStart: rs.sessionStart ?? same.sessionStart,
                   entryCs: rs.entryCs ?? same.entryCs,
                   eventNo: same.eventNo ?? rs.eventNo,
                   records: rs.records ?? same.records,
@@ -1092,6 +1096,7 @@ export const actions = {
             context: 'competition',
             date,
             startTime: rs.startTime,
+            ...(rs.sessionStart ? { sessionStart: rs.sessionStart } : {}),
             distance: rs.distance,
             stroke: rs.stroke,
             course: rs.course,
