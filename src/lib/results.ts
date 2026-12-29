@@ -24,6 +24,7 @@ export interface ReportSwim {
   status: 'OK' | 'DSQ' | 'DNS' | 'DNF';
   place?: number;
   splits?: number[];
+  splitEvery?: 25 | 50;
 }
 
 /** Même nageur : nom et prénom (dans un sens ou dans l'autre) et année de naissance si connue. */

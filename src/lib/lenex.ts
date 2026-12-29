@@ -87,6 +87,8 @@ export interface LenexSwim {
   points?: number;
   place?: number;
   splits?: number[];
+  /** Écart entre deux passages : 25 m si le fichier en donne aux 25 m. */
+  splitEvery?: 25 | 50;
   entryCs?: number;
   heat?: number;
   lane?: number;
@@ -287,9 +289,9 @@ export function parseLenex(xml: string): LenexMeet | null {
         if (status === 'OK' && time == null) continue;
         const splits = kids(first(r, 'SPLITS'), 'SPLIT')
           .map((sp) => ({ at: +sp.attrs.distance, cs: lenexTime(sp.attrs.swimtime) }))
-          .filter((sp) => sp.cs != null && sp.at < ev.distance && sp.at % (ev.distance === 50 ? 25 : 50) === 0)
+          .filter((sp) => sp.cs != null && sp.at > 0 && sp.at < ev.distance && sp.at % 25 === 0)
           .sort((x, y) => x.at - y.at);
-        const step = ev.distance === 50 ? 25 : 50;
+        const step = splits.some((sp) => sp.at % 50 === 25) ? 25 : 50;
         const splitArr: number[] = [];
         for (const sp of splits) splitArr[sp.at / step - 1] = sp.cs!;
         const entry = lenexTime(r.attrs.entrytime);
@@ -306,6 +308,7 @@ export function parseLenex(xml: string): LenexMeet | null {
           points: r.attrs.points && +r.attrs.points > 0 ? +r.attrs.points : undefined,
           place: ev.swimOff ? undefined : places.get(r.attrs.resultid)?.place,
           splits: splitArr.length ? splitArr : undefined,
+          ...(splitArr.length && step === 25 ? { splitEvery: 25 as const } : {}),
           entryCs: entry ?? undefined,
           heat: r.attrs.heatid ? heats.get(r.attrs.heatid) : undefined,
           lane: r.attrs.lane ? +r.attrs.lane : undefined,

@@ -92,6 +92,11 @@ describe('LENEX', () => {
     expect(lenexTime('NT')).toBeNull();
   });
 
+  it('garde les passages aux 25 m si le fichier en donne', async () => {
+    const xml = await unzipFirst(zip('results.lef', LEF.replace('<SPLIT distance="50" swimtime="00:00:40.11" />', '<SPLIT distance="25" swimtime="00:00:18.90" /><SPLIT distance="50" swimtime="00:00:40.11" />')));
+    expect(parseLenex(xml)!.athletes[0].swims[1]).toMatchObject({ splits: [1890, 4011], splitEvery: 25 });
+  });
+
   it('lit la compétition, les épreuves, places, passages et disqualifications', async () => {
     const xml = await unzipFirst(zip('results.lef', LEF));
     const r = parseLenex(xml)!;

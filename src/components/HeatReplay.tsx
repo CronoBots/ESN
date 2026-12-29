@@ -4,7 +4,7 @@ import { useData } from '../store/store';
 import { smooth } from '../lib/motion';
 import { heatRaces } from '../lib/heatReplay';
 import type { SheetHeat } from '../lib/heatSheet';
-import { clubPacing, scaleRace } from '../lib/raceSim';
+import { clubPacing, hasMarks, scaleRace } from '../lib/raceSim';
 import { rowIsSwimmer } from '../lib/sheetRecords';
 import { Avatar } from './ui';
 import { RacePool, type RaceLane } from './RacePool';
@@ -27,7 +27,19 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
   /** Temps d'engagement de chacun, en transparent dans sa ligne. */
   const [compare, setCompare] = useState(true);
   const hasEntries = heat.rows.some((r) => r.entryCs);
-  const { races, out } = useMemo(() => heatRaces(heat, swim, pacing), [heat, swim, pacing]);
+  // Passages de la fiche du nageur, si la feuille de la série ne les donne pas (même course, même temps)
+  const full = useMemo(
+    () => ({
+      ...heat,
+      rows: heat.rows.map((r) =>
+        !r.splits?.some((x) => x != null) && swim.splits?.length && r.timeCs === swim.timeCs && rowIsSwimmer(r, swimmer)
+          ? { ...r, splits: swim.splits, splitStep: swim.splitEvery ?? (swim.distance === 50 ? 25 : 50) }
+          : r,
+      ),
+    }),
+    [heat, swim, swimmer],
+  );
+  const { races, out } = useMemo(() => heatRaces(full, swim, pacing), [full, swim, pacing]);
   const lanes = useMemo<RaceLane[]>(
     () =>
       races.map(({ row, race }, i) => {
@@ -50,7 +62,7 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
     box.current?.scrollIntoView({ behavior: smooth(), block: 'center' });
   }, []);
   const estimated = races.some((r) => r.race.laps.some((l) => !l.measured));
-  const measured = races.some((r) => r.race.laps.length > 1 && r.race.laps.every((l) => l.measured));
+  const measured = races.some((r) => hasMarks(r.race));
   return (
     <div ref={box} className="heat-replay">
       <RacePool lanes={lanes} distance={swim.distance} course={swim.course} ranks beforeLabel="engagé">

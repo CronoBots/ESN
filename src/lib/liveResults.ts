@@ -704,7 +704,7 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
         timeCs: s.status === 'OK' ? s.timeCs : undefined,
         ...(s.status !== 'OK' && s.timeCs != null ? { swumCs: s.timeCs } : {}),
         ...(s.status === 'DSQ' && s.comment ? { reason: s.comment } : {}),
-        ...(s.splits?.length ? { splits: s.splits, splitStep: s.distance === 50 ? 25 : 50 } : {}),
+        ...(s.splits?.length ? { splits: s.splits, splitStep: s.splitEvery ?? (s.distance === 50 ? 25 : 50) } : {}),
         points: s.points,
         group: s.ageGroup,
         groupMin: s.ageMin,

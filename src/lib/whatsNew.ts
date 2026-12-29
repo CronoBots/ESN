@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
       {
         icon: 'stopwatch',
         title: 'Revoir la course',
-        text: 'Ouvrez un résultat : sa série se rejoue dans le bassin.',
+        text: 'Ouvrez un résultat : sa série se rejoue dans le bassin, avec les temps de passage officiels publiés.',
         to: '/resultats?vue=mine',
       },
       {

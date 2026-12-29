@@ -45,23 +45,37 @@ export const poolOf = (course: Course): 25 | 50 => (course === 'SCM' ? 25 : 50);
 /** Tronçon affiché : une longueur, ou 25 m sur un 50 m en grand bassin (une seule longueur sinon). */
 export const lapStep = (distance: number, course: Course): 25 | 50 => (distance <= 50 ? 25 : poolOf(course));
 
-/** Passages relevés, vérifiés (complets, croissants, vitesses plausibles) ; `null` si incohérents ou absents. */
+/**
+ * Passages relevés, vérifiés : croissants et à une vitesse plausible jusqu'à l'arrivée. Un passage faux (erreur de
+ * chronométrage) est écarté seul, les autres sont gardés ; s'il est impossible de dire lequel est faux, aucun des
+ * deux n'est retenu. `null` s'il n'en reste aucun.
+ */
 export function measuredMarks(swim: Pick<Swim, 'splits' | 'splitEvery' | 'distance' | 'timeCs'>): { m: number; cs: number }[] | null {
   if (!swim.splits?.length || !swim.timeCs) return null;
   const step = swim.splitEvery ?? (swim.distance === 50 ? 25 : 50);
-  const marks = swim.splits.map((cs, i) => ({ m: (i + 1) * step, cs })).filter((x) => x.m < swim.distance);
-  if (!marks.length || swim.splits.length * step > swim.distance) return null;
-  let prev = { m: 0, cs: 0 };
-  for (const x of [...marks, { m: swim.distance, cs: swim.timeCs }]) {
-    // Passage manquant (tableau troué) : on garde les autres
-    if (x.cs == null || !Number.isFinite(x.cs)) continue;
-    const speed = ((x.m - prev.m) * 100) / (x.cs - prev.cs);
-    if (x.cs <= prev.cs || speed > 2.6 || speed < 0.25) return null;
-    prev = x;
-  }
-  const ok = marks.filter((x) => Number.isFinite(x.cs));
+  if (swim.splits.length * step > swim.distance) return null;
+  // Tableau troué (passage manquant) : on garde les autres
+  const marks = Array.from(swim.splits, (cs, i) => ({ m: (i + 1) * step, cs })).filter((x) => x.m < swim.distance && Number.isFinite(x.cs));
+  const all = [{ m: 0, cs: 0 }, ...marks, { m: swim.distance, cs: swim.timeCs }];
+  const follows = (a: { m: number; cs: number }, b: { m: number; cs: number }) => {
+    const speed = ((b.m - a.m) * 100) / (b.cs - a.cs);
+    return b.cs > a.cs && speed <= 2.6 && speed >= 0.25;
+  };
+  // Plus longue suite cohérente du départ à l'arrivée : longueur depuis le départ, puis jusqu'à l'arrivée
+  const last = all.length - 1;
+  const from = all.map(() => -Infinity);
+  const to = all.map(() => -Infinity);
+  from[0] = 0;
+  for (let k = 1; k <= last; k++) for (let i = 0; i < k; i++) if (follows(all[i], all[k])) from[k] = Math.max(from[k], from[i] + 1);
+  to[last] = 0;
+  for (let k = last - 1; k >= 0; k--) for (let i = k + 1; i <= last; i++) if (follows(all[k], all[i])) to[k] = Math.max(to[k], to[i] + 1);
+  const best = all.map((_, k) => from[k] > 0 && to[k] > 0 && from[k] + to[k] === from[last]);
+  const ok = all.filter((_, k) => best[k] && !all.some((_, i) => i !== k && best[i] && from[i] === from[k]));
   return ok.length ? ok : null;
 }
+
+/** Au moins un passage officiel entre le départ et l'arrivée. */
+export const hasMarks = (race: Race): boolean => race.points.some((p) => p.measured && p.m > 0 && p.m < race.distance);
 
 const MIN_RACES = 5;
 
@@ -101,22 +115,24 @@ export function buildRace(swim: Pick<Swim, 'distance' | 'stroke' | 'timeCs' | 's
   if (!total || total <= 0) return null;
   const { distance, stroke } = swim;
   const real = measuredMarks(swim);
-  const known: RacePoint[] = [
-    { m: 0, cs: 0, measured: true },
-    ...(real ? real.map((x) => ({ ...x, measured: true })) : (pacing?.marks ?? []).map((x) => ({ m: x.m, cs: x.part * total, measured: false }))),
-    { m: distance, cs: total, measured: true },
-  ];
-  // Entre deux repères connus : réparti selon l'allure type
+  const known: RacePoint[] = [{ m: 0, cs: 0, measured: true }, ...(real ?? []).map((x) => ({ ...x, measured: true })), { m: distance, cs: total, measured: true }];
+  // Entre deux temps connus : réparti selon l'allure du club sur l'épreuve, sinon selon l'allure type
   const cum = [0];
   for (const w of typicalWeights(distance, stroke)) cum.push(cum[cum.length - 1] + w);
-  const weight = (m: number) => cum[Math.min(cum.length - 1, Math.round(m / 25))];
+  const typical = (m: number) => cum[Math.min(cum.length - 1, Math.round(m / 25))];
+  const marks = [{ m: 0, part: 0 }, ...(pacing?.marks ?? []), { m: distance, part: 1 }];
+  const share = (m: number) => {
+    const k = Math.max(1, marks.findIndex((x) => x.m >= m));
+    const a = marks[k - 1];
+    const b = marks[k];
+    return a.part + ((b.part - a.part) * (typical(m) - typical(a.m))) / (typical(b.m) - typical(a.m));
+  };
   const points: RacePoint[] = [known[0]];
   for (let k = 1; k < known.length; k++) {
     const a = known[k - 1];
     const b = known[k];
     for (let m = a.m + 25; m < b.m; m += 25) {
-      const part = (weight(m) - weight(a.m)) / (weight(b.m) - weight(a.m));
-      points.push({ m, cs: a.cs + (b.cs - a.cs) * part, measured: false });
+      points.push({ m, cs: a.cs + ((b.cs - a.cs) * (share(m) - share(a.m))) / (share(b.m) - share(a.m)), measured: false });
     }
     points.push(b);
   }
@@ -175,9 +191,19 @@ export function raceAt(race: Race, cs: number): RaceState {
   return { m, x: dir === 1 ? along : 1 - along, dir, speed: lap.speed, done };
 }
 
-/** Longueurs regroupées pour le tableau (au plus 16 lignes sur les longues distances). */
-export function groupLaps(race: Race): RaceLap[] {
-  const step = [race.laps[0].to, 50, 100].find((s) => s >= race.laps[0].to && race.distance / s <= 16) ?? 100;
+/**
+ * Pas du tableau : 50 m dès qu'un nageur a des passages officiels tous les 50 m en bassin de 25 m, pour montrer ces
+ * temps tels quels plutôt que des longueurs estimées ; sinon la longueur.
+ */
+export function tableStep(races: Race[]): number {
+  const lap = races[0].laps[0].to;
+  const official = races.some(hasMarks) && !races.some((r) => r.laps.some((l) => l.measured));
+  return official ? Math.max(lap, 50) : lap;
+}
+
+/** Longueurs regroupées pour le tableau, par `min` mètres au moins (au plus 16 lignes sur les longues distances). */
+export function groupLaps(race: Race, min = race.laps[0].to): RaceLap[] {
+  const step = [min, 50, 100].find((s) => s >= min && race.distance / s <= 16) ?? 100;
   const out: RaceLap[] = [];
   for (const l of race.laps) {
     const last = out[out.length - 1];

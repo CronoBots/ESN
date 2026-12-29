@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRace, clubPacing, groupLaps, measuredMarks, raceAt, scaleRace } from '../src/lib/raceSim';
+import { buildRace, clubPacing, groupLaps, hasMarks, measuredMarks, raceAt, scaleRace, tableStep } from '../src/lib/raceSim';
 import type { Swim } from '../src/store/types';
 
 const swim = (p: Partial<Swim>): Swim =>
@@ -42,6 +42,33 @@ describe('course simulée', () => {
     expect(measuredMarks(swim({ splits: [500], splitEvery: 50 }))).toBeNull();
     expect(measuredMarks(swim({ splits: [3800, 8000], splitEvery: 50 }))).toEqual([{ m: 50, cs: 3800 }]);
     expect(buildRace(swim({ timeCs: null }), 'SCM')).toBeNull();
+  });
+
+  it('un passage faux est écarté seul : les passages officiels justes restent', () => {
+    const s = (splits: number[]) => swim({ distance: 400, timeCs: 36000, splits, splitEvery: 50 });
+    // 150 m relevé avant le 100 m : seul le 150 m est faux
+    expect(measuredMarks(s([4200, 8700, 5000, 18000, 22500, 27000, 31600]))!.map((x) => x.m)).toEqual([50, 100, 200, 250, 300, 350]);
+    // Passage manquant : les autres gardés
+    expect(measuredMarks(s([4200, 8700, undefined as unknown as number, 18000]))!.map((x) => x.m)).toEqual([50, 100, 200]);
+    // Deux passages qui se contredisent sans qu'on sache lequel est faux : aucun des deux
+    expect(measuredMarks(swim({ distance: 200, timeCs: 16000, splits: [8000, 7900], splitEvery: 50 }))).toBeNull();
+  });
+
+  it('bassin de 25 m : le tableau montre les passages officiels des 50 m tels quels', () => {
+    const r = buildRace(swim({ splits: [3700] }), 'SCM')!;
+    expect(hasMarks(r)).toBe(true);
+    expect(groupLaps(r, tableStep([r])).map((l) => [l.to, l.cs, l.measured])).toEqual([[50, 3700, true], [100, 4300, true]]);
+    const none = buildRace(swim({}), 'SCM')!;
+    expect(tableStep([none])).toBe(25);
+    expect(tableStep([none, r])).toBe(50);
+    const fine = buildRace(swim({ splits: [1700, 3700, 5800], splitEvery: 25 }), 'SCM')!;
+    expect(tableStep([fine])).toBe(25);
+  });
+
+  it('fin de course sans passage : répartie selon l’allure du club, sans toucher aux passages officiels', () => {
+    const pacing = { races: 9, marks: [{ m: 50, part: 0.2 }, { m: 100, part: 0.45 }, { m: 150, part: 0.75 }] };
+    const r = buildRace(swim({ distance: 200, timeCs: 16000, splits: [3800, 8200] }), 'LCM', pacing)!;
+    expect(r.laps.map((l) => [Math.round(l.cs), l.measured])).toEqual([[3800, true], [4400, true], [4255, false], [3545, false]]);
   });
 
   it('allure du club : moyenne d’au moins 5 courses avec passages', () => {

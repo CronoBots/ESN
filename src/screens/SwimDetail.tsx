@@ -7,6 +7,7 @@ import { SwimBadges } from '../components/SwimRow';
 import { eventLabel, ROUND_LABEL, STATUS_LABEL, courseLabel } from '../lib/events';
 import { formatLongDay, swimDate } from '../lib/dates';
 import { formatDelta, formatTime, pacePer100, speed } from '../lib/time';
+import { measuredMarks } from '../lib/raceSim';
 import { personalBests, pointsFor, swimKey } from '../lib/stats';
 import { HeatPanel } from '../components/HeatPanel';
 import { navigate } from '../router';
@@ -42,22 +43,12 @@ export function SwimDetail({ id }: { id: string }) {
 
   // Analyse des passages : temps par tronçon
   const laps: { from: number; to: number; cs: number }[] = [];
-  if (swim.splits?.length && t) {
-    // Passages tous les 25 m ou 50 m, comme relevés (sinon 25 m sur un 50 m, 50 m au-delà)
-    const step = swim.splitEvery ?? (swim.distance === 50 ? 25 : 50);
-    const marks = swim.splits.map((_, i) => (i + 1) * step);
-    // Un passage au-delà de la distance : relevé incohérent, pas de tableau
-    if (marks[marks.length - 1] < swim.distance) {
-      let prevCs = 0;
-      let prevM = 0;
-      swim.splits.forEach((cs, i) => {
-        if (cs > prevCs) {
-          laps.push({ from: prevM, to: marks[i], cs: cs - prevCs });
-          prevCs = cs;
-          prevM = marks[i];
-        }
-      });
-      laps.push({ from: prevM, to: swim.distance, cs: t - prevCs });
+  const marks = measuredMarks(swim);
+  if (marks && t) {
+    let prev = { m: 0, cs: 0 };
+    for (const x of [...marks, { m: swim.distance, cs: t }]) {
+      laps.push({ from: prev.m, to: x.m, cs: x.cs - prev.cs });
+      prev = x;
     }
   }
   const fastestLap = laps.length ? Math.min(...laps.map((l) => l.cs / (l.to - l.from))) : 0;

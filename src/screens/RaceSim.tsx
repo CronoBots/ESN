@@ -11,7 +11,7 @@ import { chronoCompare, countsForRecords } from '../lib/stats';
 import { gridLabel, levelStatus } from '../lib/levels';
 import { clubRecordLines } from '../lib/clubRecordLines';
 import { RacePool, type RaceLane as Lane } from '../components/RacePool';
-import { buildRace, clubPacing, groupLaps, measuredMarks, scaleRace } from '../lib/raceSim';
+import { buildRace, clubPacing, groupLaps, hasMarks, measuredMarks, scaleRace, tableStep } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
 import { formatNumber, formatTime } from '../lib/time';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
@@ -168,7 +168,9 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
 
   const refSwim = reference && swimOf(reference.id);
   const real = lanes.filter((l) => !l.ghost);
-  const estimated = lanes.some((l) => l.race.laps.some((x) => !x.measured));
+  const official = real.some((l) => hasMarks(l.race));
+  const step = real.length ? tableStep(real.map((l) => l.race)) : 0;
+  const estimated = real.some((l) => groupLaps(l.race, step).some((x) => !x.measured));
 
   return (
     <>
@@ -312,10 +314,11 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
         </Section>
 
         {real.length > 0 && (
-          <Section title="Vitesse par longueur">
+          <Section title={official ? 'Vitesse et temps de passage' : 'Vitesse par longueur'}>
             <LapTable lanes={real} />
             <div className="section-foot">
               En m/s, avec le temps du tronçon. En gras : le plus rapide.
+              {official && ' Les temps de passage officiels sont repris tels quels.'}
               {estimated &&
                 ` ≈ : passage non relevé, vitesse estimée ${
                   pacing ? `d’après l’allure moyenne de ${pacing.races} courses du club sur cette épreuve` : 'd’après une allure type (départ plus rapide, puis léger ralentissement)'
@@ -329,7 +332,8 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
 }
 
 function LapTable({ lanes }: { lanes: Lane[] }) {
-  const tables = lanes.map((l) => groupLaps(l.race));
+  const step = tableStep(lanes.map((l) => l.race));
+  const tables = lanes.map((l) => groupLaps(l.race, step));
   return (
     <div className="card race-table-card">
       <table className="table race-table">

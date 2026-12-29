@@ -39,6 +39,14 @@ function emptyData(): AppData {
 const DEMO_CLUB = 'Club de démonstration';
 
 /** Valide et complète des données (sauvegarde ou stockage local). */
+type Splits = Pick<Swim, 'splits' | 'splitEvery'>;
+const splitCount = (x: Splits) => x.splits?.filter((cs) => cs != null).length ?? 0;
+/** Passages les plus complets de deux relevés de la même course (à égalité `b`, ou `a` si `preferA`), avec leur écart. */
+const bestSplits = (a: Splits, b: Splits, preferA = false): Splits => {
+  const best = splitCount(a) > splitCount(b) || (preferA && splitCount(a)) ? a : b;
+  return { splits: best.splits, splitEvery: best.splitEvery };
+};
+
 /**
  * Même course enregistrée deux fois (finale lue en direct sous un autre numéro d'épreuve que dans le fichier
  * définitif) : même nageur, même compétition, même épreuve, même tour, même jour, même temps. La plus
@@ -997,7 +1005,7 @@ export const actions = {
                 (rs.place != null && rs.place !== prev.place) ||
                 (!!rs.ageGroup && rs.ageGroup !== prev.ageGroup) ||
                 (!!rs.round && rs.round !== prev.round) ||
-                (!!rs.splits?.length && !prev.splits?.length);
+                splitCount(rs) > splitCount(prev);
               if (fixed) {
                 const corrected: Swim = {
                   ...prev,
@@ -1007,7 +1015,8 @@ export const actions = {
                   place: rs.status === 'OK' ? rs.place ?? prev.place : rs.place,
                   ageGroup: rs.status === 'OK' ? rs.ageGroup ?? prev.ageGroup : undefined,
                   round: rs.round ?? prev.round,
-                  splits: rs.splits?.length ? rs.splits : prev.splits,
+                  // Les passages les plus complets ; ceux du fichier officiel si le temps a été corrigé
+                  ...bestSplits(rs, prev, prev.timeCs !== rs.timeCs),
                   notes: rs.notes ?? prev.notes,
                   updatedAt: now,
                 };
@@ -1028,7 +1037,7 @@ export const actions = {
             const more =
               (rs.place != null && base.place == null) ||
               (!!rs.ageGroup && !base.ageGroup && (base.place == null || base.place === rs.place)) ||
-              (!!rs.splits?.length && !base.splits?.length) ||
+              splitCount(rs) > splitCount(base) ||
               (!!rs.notes && rs.notes !== base.notes) ||
               round !== base.round ||
               (rs.eventNo != null && base.eventNo == null) ||
@@ -1041,7 +1050,7 @@ export const actions = {
                 place: base.place ?? rs.place,
                 // Catégorie de la place gardée (celle du fichier seulement si c'est la même place)
                 ageGroup: base.ageGroup ?? (base.place == null || base.place === rs.place ? rs.ageGroup : undefined),
-                splits: base.splits?.length ? base.splits : rs.splits,
+                ...bestSplits(rs, base),
                 round,
                 eventNo: base.eventNo ?? rs.eventNo,
                 heat: base.heat ?? rs.heat,
@@ -1073,6 +1082,7 @@ export const actions = {
               place: rs.place,
               ...(rs.ageGroup ? { ageGroup: rs.ageGroup } : {}),
               splits: rs.splits,
+              ...(rs.splitEvery ? { splitEvery: rs.splitEvery } : {}),
               round: rs.round,
               eventNo: planned.eventNo ?? rs.eventNo,
               entryCs: planned.entryCs ?? rs.entryCs,
@@ -1114,6 +1124,7 @@ export const actions = {
             place: rs.place,
             ...(rs.ageGroup ? { ageGroup: rs.ageGroup } : {}),
             splits: rs.splits,
+            ...(rs.splitEvery ? { splitEvery: rs.splitEvery } : {}),
             timing: 'electronic',
             source: r.source ?? 'live',
             createdAt: now + seq++,
