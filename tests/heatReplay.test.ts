@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, heatMedals, heatRaces } from '../src/lib/heatReplay';
+import { canReplay, heatMedals, heatRaces, shortName } from '../src/lib/heatReplay';
 import type { SheetHeat } from '../src/lib/heatSheet';
 
 const heat: SheetHeat = {
@@ -55,4 +55,11 @@ describe('médailles d’une série', () => {
     expect(medal(row('DUPONT Lina', '10'))).toBeUndefined();
     expect(medal(row('DUPONT Lina', '14', undefined, 'DSQ'))).toBeUndefined();
   });
+});
+
+it('prénom abrégé, nom de famille entier', () => {
+  expect(shortName('Clémentine DUPONT')).toBe('C. DUPONT');
+  expect(shortName('Anne-Lise DE VRIES')).toBe('A.-L. DE VRIES');
+  expect(shortName('Joud EL MARTIN')).toBe('J. EL MARTIN');
+  expect(shortName('DUPONT Lina')).toBe('DUPONT Lina');
 });

@@ -9,6 +9,8 @@ export interface Ghost {
   label: string;
   /** Nom court du bouton : « Club 12 ans ». */
   short: string;
+  /** Détenteur du record du club : son nom dans le couloir, la catégorie (« 11 ans ») en petit à côté. */
+  holder?: { name: string; tag: string };
   /** Nom complet dans la liste, avec la catégorie du record. */
   title: string;
   /** Lettre(s) dans la pastille. */
@@ -40,6 +42,7 @@ export function raceGhosts(
       label: r.absolute ? `Club tous âges${r.age ? ` (${r.age} ans)` : ''}` : `Club ${r.label}`,
       short: r.absolute ? 'Club tous âges' : `Club ${r.label.replace(/^(filles|garçons) /, '')}`,
       title: `Record du club, ${r.label}`,
+      holder: r.who ? { name: r.who, tag: r.absolute ? `Tous âges${r.age ? ` · ${r.age} ans` : ''}` : r.label.replace(/^(filles|garçons) /, '') } : undefined,
       mark: 'ESN',
       detail: [r.who, r.age ? `à ${r.age} ans` : null, r.year, r.pool ? `en bassin de ${r.pool}` : null].filter(Boolean).join(', '),
       cs: r.timeCs,

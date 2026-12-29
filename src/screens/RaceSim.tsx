@@ -103,12 +103,12 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
       const s = swimOf(sw.id);
       const race = s && buildRace(s, course);
       const old = race && previous ? previousOf(s) : undefined;
-      if (race) out.push({ before: (old && buildRace(old, course)) || undefined, id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
+      if (race) out.push({ before: (old && buildRace(old, course)) || undefined, id: sw.id, name: sw.firstName, born: sw.birthYear, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
     });
     for (const g of ghosts) {
       if (!ghostIds.includes(g.id)) continue;
       const race = buildRace({ distance, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, course);
-      if (race) out.push({ id: g.id, name: g.label, race, ghost: true, mark: g.mark });
+      if (race) out.push({ id: g.id, name: g.holder?.name ?? g.label, born: g.holder?.tag, race, ghost: true, mark: g.mark });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps

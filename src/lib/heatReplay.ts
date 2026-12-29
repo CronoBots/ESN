@@ -22,6 +22,14 @@ export function heatRaces(heat: SheetHeat, ev: Event): { races: { row: SheetRow;
   return { races, out };
 }
 
+/** « Clémentine LEBLANC » → « C. LEBLANC », « Anne-Lise DUPONT » → « A.-L. DUPONT » ; nom sans prénom reconnu : inchangé. */
+export function shortName(name: string): string {
+  const m = /^(\p{Lu}\p{Ll}\S*(?:\s+\p{Lu}\p{Ll}\S*)*)\s+(\p{Lu}[\p{Lu}'’-].*)$/u.exec(name);
+  if (!m) return name;
+  const first = m[1].split(/\s+/)[0].split('-').filter(Boolean).map((p) => `${p[0].toUpperCase()}.`).join('-');
+  return `${first} ${m[2]}`;
+}
+
 export interface HeatMedal {
   place: 1 | 2 | 3;
   /** Catégorie où la médaille est gagnée, telle que publiée. */

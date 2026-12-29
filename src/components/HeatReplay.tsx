@@ -4,7 +4,7 @@ import { useData } from '../store/store';
 import { gridCovers } from '../lib/levels';
 import { raceGhosts } from '../lib/raceGhosts';
 import { smooth } from '../lib/motion';
-import { heatRaces, type HeatMedal } from '../lib/heatReplay';
+import { heatRaces, shortName, type HeatMedal } from '../lib/heatReplay';
 import type { SheetHeat, SheetRow } from '../lib/heatSheet';
 import { buildRace, hasMarks } from '../lib/raceSim';
 import { rowIsSwimmer } from '../lib/sheetRecords';
@@ -12,7 +12,7 @@ import { Avatar } from './ui';
 import { Icon } from './Icon';
 import { ghostOption, RaceOptions } from './RaceOptions';
 import { RacePool, type RaceLane } from './RacePool';
-import { displayName, statusLabel } from './HeatPanel';
+import { displayName, fullYear, statusLabel } from './HeatPanel';
 
 /** « Emma DUPONT » → « ED ». */
 const initials = (name: string) =>
@@ -70,6 +70,8 @@ export function HeatReplay({
           medal: medal && { place: medal.place, label: `${['Or', 'Argent', 'Bronze'][medal.place - 1]}${medal.category ? ` · ${medal.category}` : ''}` },
           id: `${row.lane ?? 'x'}-${i}`,
           plate: row.lane != null ? String(row.lane) : undefined,
+          short: !me && name.length > 13 ? `${shortName(name)}${row.status === 'DSQ' ? ' (disq.)' : ''}` : undefined,
+          born: fullYear(row.yy) ?? (me ? swimmer.birthYear : undefined),
           name: `${me ? swimmer.firstName : name}${row.status === 'DSQ' ? ' (disq.)' : ''}`,
           race,
           me,
@@ -86,7 +88,7 @@ export function HeatReplay({
       ...swimmers,
       ...ghosts.flatMap((g): RaceLane[] => {
         const race = ghostIds.includes(g.id) ? buildRace({ distance: swim.distance, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, swim.course) : null;
-        return race ? [{ id: g.id, name: g.label, race, ghost: true, mark: g.mark, plate: g.mark }] : [];
+        return race ? [{ id: g.id, name: g.holder?.name ?? g.label, born: g.holder?.tag, race, ghost: true, mark: g.mark, plate: g.mark }] : [];
       }),
     ],
     [swimmers, ghosts, ghostIds, swim],

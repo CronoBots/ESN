@@ -15,6 +15,7 @@ describe('temps à battre dans le bassin', () => {
     expect(levelInfo?.age).toBe(12);
     expect(ghosts.map((g) => g.id)).toEqual(expect.arrayContaining(['Mistral', 'Trident']));
     expect(ghosts.find((g) => g.id === 'club-age')?.cs).toBe(7000);
+    expect(ghosts.find((g) => g.id === 'club-age')?.holder).toEqual({ name: 'Mia Fictif', tag: '12 ans' });
     expect(ghosts.find((g) => g.id === 'Mistral')?.short).toBe('Mistral 12 ans');
   });
 

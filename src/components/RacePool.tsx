@@ -16,6 +16,10 @@ const defaultSpeed = (distance: number): Speed => (distance <= 100 ? '1' : dista
 export interface RaceLane {
   id: string;
   name: string;
+  /** Nom à prénom abrégé, affiché sur téléphone si le nom est long. */
+  short?: string;
+  /** Année de naissance, à droite du nom. */
+  born?: string | number;
   /** Plaque côté départ : numéro de ligne, ou lettre(s) d'un temps à battre. */
   plate?: string;
   race: Race;
@@ -164,7 +168,7 @@ export function RacePool({
           {NB}m
         </span>
       </div>
-      <div className={`race-pool${ranks ? ' compact' : ''}${plates ? ' plates' : ''}`} data-finish={(distance / poolOf(course)) % 2 === 1 ? 'far' : 'near'} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.plate && !l.ghost ? `ligne ${l.plate}, ` : ''}${l.name} ${formatTime(l.race.totalCs)}${l.medal ? ` (${l.medal.label})` : ''}`).join(', ')}`}>
+      <div className={`race-pool${ranks ? ' compact' : ''}${plates ? ' plates' : ''}`} data-finish={(distance / poolOf(course)) % 2 === 1 ? 'far' : 'near'} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.plate && !l.ghost ? `ligne ${l.plate}, ` : ''}${l.name}${l.born ? `, ${l.born}` : ''} ${formatTime(l.race.totalCs)}${l.medal ? ` (${l.medal.label})` : ''}`).join(', ')}`}>
         {lanes.map((l) => (
           <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`} data-medal={l.medal?.place}>
             {plates && (
@@ -173,7 +177,12 @@ export function RacePool({
               </span>
             )}
             <div className="race-head">
-              <span className="race-name">{l.name}</span>
+              <span className="race-who-name">
+                <span className={`race-name${l.short && l.short !== l.name ? ' has-short' : ''}`} data-short={l.short}>
+                  <span>{l.name}</span>
+                </span>
+                {l.born && <span className="race-born tnum">{l.born}</span>}
+              </span>
               {l.before && <span className="race-diff tnum" />}
               <span className="race-info tnum">
                 <span className="race-place" />
