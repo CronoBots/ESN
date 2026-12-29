@@ -16,7 +16,8 @@ import { byPointer, useWide } from '../components/Desk';
 interface Row {
   distance: number;
   stroke: Stroke;
-  bestCs: number;
+  /** Meilleur temps de l'année ; absent : épreuve pas encore nagée, temps à viser seulement. */
+  bestCs?: number;
   status: LevelStatus;
 }
 
@@ -37,24 +38,24 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
       </span>
     );
   }
-  if (status.next?.level === level) {
+  if (status.next?.level === level && l.gapCs != null) {
     return (
-      <span className={`lv-cell next lvl-${level.toLowerCase()}`} aria-label={`${level} : encore ${gapLabel(l.gapCs!)} à gagner (${formatTime(l.cs)})`}>
-        <b>−{gapLabel(l.gapCs!).replace(' s', '')}</b>
+      <span className={`lv-cell next lvl-${level.toLowerCase()}`} aria-label={`${level} : encore ${gapLabel(l.gapCs)} à gagner (${formatTime(l.cs)})`}>
+        <b>−{gapLabel(l.gapCs).replace(' s', '')}</b>
         <small>{formatTime(l.cs)}</small>
       </span>
     );
   }
   return (
-    <span className="lv-cell later" aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
+    <span className={`lv-cell later${status.levels[0].gapCs == null && !status.reached ? ' aim' : ''}`} aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
       {formatTime(l.cs)}
     </span>
   );
 }
 
 /**
- * Niveaux FFBN d'un nageur sur toutes ses épreuves : une ligne par épreuve
- * nagée, une colonne par niveau (Mistral, Trident, Requin).
+ * Niveaux FFBN d'un nageur : une ligne par épreuve de la grille à son âge (nagée ou non : les temps à viser sont
+ * toujours affichés), une colonne par niveau (Mistral, Trident, Requin).
  */
 export function LevelsScreen() {
   const data = useData();
@@ -71,14 +72,15 @@ export function LevelsScreen() {
       for (const st of STROKES)
         for (const d of distancesFor(st.id, c.id)) {
           const best = bests.get(fullEventKey(c.id, d, st.id));
-          if (!best?.timeCs) continue;
-          const status = levelStatus(swimmer, c.id, d, st.id, year, best.timeCs);
-          if (status) out[c.id].push({ distance: d, stroke: st.id, bestCs: best.timeCs, status });
+          const status = levelStatus(swimmer, c.id, d, st.id, year, best?.timeCs);
+          if (status) out[c.id].push({ distance: d, stroke: st.id, bestCs: best?.timeCs ?? undefined, status });
         }
     return out;
   }, [mine, swimmer, year]);
 
-  const [course, setCourse] = useState<Course>(() => (rowsBy.SCM.length >= rowsBy.LCM.length ? 'SCM' : 'LCM'));
+  /** Épreuves nagées cette année dans un bassin. */
+  const swum = (c: Course) => rowsBy[c].filter((r) => r.bestCs != null).length;
+  const [course, setCourse] = useState<Course>(() => (swum('SCM') >= swum('LCM') ? 'SCM' : 'LCM'));
   const wide = useWide();
   if (!swimmer) return <Empty level={2} icon="person" title="Aucun nageur suivi" />;
 
@@ -106,7 +108,7 @@ export function LevelsScreen() {
         )}
         {rows.length === 0 ? (
           <div className="card" style={{ marginTop: 14 }}>
-            <Empty level={2} icon="trophy" title="Pas encore d’épreuve" text={`Aucune épreuve avec un temps de référence en bassin de ${c === 'SCM' ? '25' : '50'} m.`} />
+            <Empty level={2} icon="trophy" title="Pas de temps de référence" text={`La grille de la fédération n’a pas de temps à cet âge en bassin de ${c === 'SCM' ? '25' : '50'} m.`} />
           </div>
         ) : (
           <Section>
@@ -123,7 +125,7 @@ export function LevelsScreen() {
                 <button key={`${r.distance}-${r.stroke}`} className="lv-row" onClick={() => navigate(`/event/${swimmer.id}/${c}/${r.distance}/${r.stroke}`)}>
                   <span className="lv-event">
                     <span className="lv-name">{eventLabel(r.distance, r.stroke)}</span>
-                    <span className="lv-best">record {formatTime(r.bestCs)}</span>
+                    <span className="lv-best">{r.bestCs != null ? `record ${formatTime(r.bestCs)}` : `pas encore nagé en ${year}`}</span>
                   </span>
                   {columns.map((l) => (
                     <LevelCell key={l} status={r.status} level={l} />
@@ -160,7 +162,7 @@ export function LevelsScreen() {
         value={course}
         onChange={setCourse}
         ariaLabel="Bassin"
-        options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label} · ${rowsBy[c.id].length}` }))}
+        options={COURSES.map((c) => ({ id: c.id, label: `Bassin ${c.label} · ${swum(c.id)}` }))}
       />
     </div>
   );
@@ -176,7 +178,7 @@ export function LevelsScreen() {
         <span>
           <b>−2.35</b> à gagner pour le prochain niveau
         </span>
-        <span className="muted">2:33.66 temps à viser ensuite</span>
+        <span className="muted">2:33.66 temps à viser</span>
       </div>
       <div className="section-foot">
         Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au record de chaque
@@ -206,7 +208,7 @@ export function LevelsScreen() {
               {COURSES.map((c) => (
                 <div key={c.id} className="desk-col">
                   <h2 className="section-title lv-pool-title">
-                    Bassin {c.label} · {rowsBy[c.id].length} épreuve{rowsBy[c.id].length > 1 ? 's' : ''}
+                    Bassin {c.label} · {swum(c.id)} épreuve{swum(c.id) > 1 ? 's' : ''} nagée{swum(c.id) > 1 ? 's' : ''}
                   </h2>
                   {poolTable(c.id)}
                 </div>

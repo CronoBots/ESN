@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { agendaItems } from '../src/lib/agenda';
-import { absenceOpen, clubReminders, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weekdaysLabel, weeklyByGroup, weeklyDaySessions, weeklySessions } from '../src/lib/clubCalendar';
+import { absenceOpen, clubReminders, clubRemindersFor, currentNotices, dueTrainingReminders, eventAsMeet, freshClubNews, groupsLabel, groupsShort, isClubCompetitionDay, isNewInfo, nextWeeklyBreak, parseClubCalendar, publishedMeet, sessionStart, shownWeekly, upcomingClubEvents, upcomingStages, weekdaysLabel, weeklyByGroup, weeklyDaySessions, weeklySessions } from '../src/lib/clubCalendar';
 import { buildMeetCalendar } from '../src/lib/ics';
 import type { Meet } from '../src/store/types';
 
@@ -159,6 +159,26 @@ describe('calendrier du club', () => {
     expect(kinds({ member: true, former: true, group: 'A' })).toEqual([]);
     // Délai d'absence dépassé : plus de rappel
     expect(clubReminders(c, { member: true, group: 'B' }, { date: '2027-01-21', time: '09:00' }).map((r) => r.kind)).toEqual(['practical', 'new', 'new']);
+  });
+
+  it('rappels de plusieurs nageurs : ordre chronologique, nouveautés ensuite, séance finie retirée', () => {
+    const c = parseClubCalendar({
+      season: '2026-2027',
+      events: [{ start: '2027-01-23', city: 'Seraing', name: 'Janus', groups: [], absenceBy: '2027-01-20T18:00' }],
+      notices: [
+        { title: 'Ancienne', text: 'x', date: '2027-01-08' },
+        { title: 'Récente', text: 'x', date: '2027-01-14' },
+        { title: 'Fêtes', text: 'x', until: '2027-01-31', date: '2026-12-01', sessions: [{ date: '2027-01-15', time: '18 h – 20 h', groups: ['C'] }, { date: '2027-01-16', time: '18 h – 20 h', groups: ['A', 'C'] }] },
+      ],
+    })!;
+    const kids = [{ firstName: 'Ana', member: true, group: 'A' }, { firstName: 'Bo', member: true, group: 'C' }];
+    const lines = (time: string) =>
+      clubRemindersFor(c, kids, { date: '2027-01-15', time }).map(
+        ({ reminder: r, who }) => `${r.kind === 'session' ? r.session.date : r.kind === 'new' ? r.notice!.title : r.kind} ${who.map((k) => k.firstName).join('+')}`,
+      );
+    expect(lines('10:00')).toEqual(['2027-01-15 Bo', '2027-01-16 Ana', 'absence Ana+Bo', 'Récente Ana+Bo', 'Ancienne Ana+Bo']);
+    expect(lines('19:59')[0]).toBe('2027-01-15 Bo');
+    expect(lines('20:00')[0]).toBe('2027-01-16 Ana+Bo');
   });
 
   it('notifications : seulement les infos et stages datés d’il y a 3 jours au plus', () => {

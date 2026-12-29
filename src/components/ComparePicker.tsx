@@ -16,7 +16,7 @@ export interface CompareCandidate {
 export const MAX_COMPARE = 2;
 
 /** Ajoute un nageur à la comparaison ; au-delà du maximum, le plus ancien choix laisse sa place. */
-export const addCompare = (ids: string[], id: string) => [...ids.filter((x) => x !== id), id].slice(-MAX_COMPARE);
+export const addCompare = (ids: string[], id: string, max = MAX_COMPARE) => [...ids.filter((x) => x !== id), id].slice(-max);
 
 const bornLabel = (gender: Swimmer['gender'], year: number) => (gender === 'F' ? `Filles nées en ${year}` : `Garçons nés en ${year}`);
 
@@ -56,6 +56,7 @@ function ComparePicker({
   eventName,
   candidates,
   initial,
+  max = MAX_COMPARE,
   onDone,
   close,
 }: {
@@ -63,13 +64,15 @@ function ComparePicker({
   eventName: string;
   candidates: CompareCandidate[];
   initial: string[];
+  /** Nombre de nageurs à choisir au plus. */
+  max?: number;
   onDone: (ids: string[]) => void;
   close: () => void;
 }) {
   const [sel, setSel] = useState<string[]>(initial);
   const [q, setQ] = useState('');
   const sections = useMemo(() => compareSections(candidates, main, q), [candidates, main, q]);
-  const toggle = (id: string) => setSel((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : addCompare(ids, id)));
+  const toggle = (id: string) => setSel((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : addCompare(ids, id, max)));
 
   return (
     <SheetLayout
@@ -83,7 +86,7 @@ function ComparePicker({
       <SearchField value={q} onChange={setQ} label="Nom ou prénom du nageur" sticky />
       {!q && (
         <p className="sheet-hint">
-          Choisissez jusqu’à {MAX_COMPARE} nageurs à comparer avec {main.firstName} sur le {eventName}. À côté de chaque nom : son meilleur
+          Choisissez jusqu’à {max} nageurs à comparer avec {main.firstName} sur le {eventName}. À côté de chaque nom : son meilleur
           temps.
         </p>
       )}

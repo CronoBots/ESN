@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { smooth } from '../lib/motion';
 import {
-  clubReminders,
+  clubRemindersFor,
+  reminderKey,
   currentNotices,
   isNewInfo,
   isoWeekday,
@@ -427,7 +428,10 @@ function openClubNews() {
   setTimeout(() => document.getElementById('club-news')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 350);
 }
 
-function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; today: string }) {
+const andNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
+
+function ReminderRow({ r, cal, today, who }: { r: ClubReminder; cal: ClubCalendar; today: string; who?: string }) {
+  const forWho = who ? `${who} · ` : '';
   switch (r.kind) {
     case 'session':
       return (
@@ -435,7 +439,7 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
           icon="pool"
           iconBg="var(--brand-green)"
           title={`Entraînement ${relativeDay(r.session.date, today) === 'demain' ? 'demain' : relativeDay(r.session.date, today) === "aujourd'hui" ? 'aujourd’hui' : formatLongDay(r.session.date)}${r.session.time ? ` · ${r.session.time.replace(/ – /g, '\u00a0–\u00a0')}` : ''}`}
-          sub={`${r.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
+          sub={`${forWho}${r.title}${r.more > 0 ? ` · ${r.more} autre${r.more > 1 ? 's' : ''} séance${r.more > 1 ? 's' : ''} cette semaine` : ''}`}
           chevron
           onClick={() => navigate('/agenda')}
         />
@@ -446,7 +450,7 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
           icon="bell"
           iconBg="#ff9f0a"
           title={`Absence à signaler avant ${deadlineLabel(r.event.absenceBy!)}`}
-          sub={`${r.event.name} · par courriel au secrétariat du club`}
+          sub={`${forWho}${r.event.name} · par courriel au secrétariat du club`}
           chevron
           onClick={() => openClubEvent(r.event, cal)}
         />
@@ -478,40 +482,22 @@ function ReminderRow({ r, cal, today }: { r: ClubReminder; cal: ClubCalendar; to
   }
 }
 
-/** Un rappel ne s'affiche qu'une fois, même s'il concerne plusieurs nageurs suivis (frères et sœurs du même groupe). */
-function reminderKey(r: ClubReminder): string {
-  switch (r.kind) {
-    case 'session':
-      return `s-${r.session.date}-${r.session.time ?? ''}-${r.title}`;
-    case 'absence':
-    case 'practical':
-      return `${r.kind}-${r.event.start}-${r.event.name}`;
-    case 'new':
-      return `n-${r.notice?.title ?? r.stage?.name}`;
-  }
-}
-
 /**
  * Accueil (et fiche d'un nageur) : ce que le club rappelle pour les nageurs suivis (séance exceptionnelle de leur
  * groupe, absence à signaler, infos pratiques de la prochaine compétition, nouveautés), chaque rappel une seule
- * fois. Rien quand il n'y a rien à rappeler.
+ * fois, dans l'ordre chronologique. Rien quand il n'y a rien à rappeler.
  */
 export function ClubReminders({ swimmers }: { swimmers: Swimmer[] }) {
   const cal = useClubCalendar();
   const now = nowClock();
-  const seen = new Set<string>();
-  const list = swimmers.flatMap((sw) => clubReminders(cal, sw, now)).filter((r) => {
-    const k = reminderKey(r);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  const list = clubRemindersFor(cal, swimmers, now);
   if (!cal || !list.length) return null;
   return (
     <Section title="À ne pas manquer" id="club-reminders">
       <div className="list">
-        {list.slice(0, 5).map((r) => (
-          <ReminderRow key={reminderKey(r)} r={r} cal={cal} today={now.date} />
+        {list.slice(0, 5).map(({ reminder: r, who }) => (
+          // Frères et sœurs de groupes différents : le prénom de celui que la ligne concerne
+          <ReminderRow key={reminderKey(r)} r={r} cal={cal} today={now.date} who={who.length < swimmers.length ? andNames(who.map((sw) => sw.firstName)) : undefined} />
         ))}
       </div>
     </Section>

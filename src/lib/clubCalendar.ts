@@ -363,7 +363,7 @@ export function clubReminders(
   let sessionNotice: ClubNotice | undefined;
   if (sw.group) {
     for (const n of notices) {
-      const mine = (n.sessions ?? []).filter((x) => x.groups.includes(sw.group!) && daysBetween(today, x.date) < 7);
+      const mine = (n.sessions ?? []).filter((x) => x.groups.includes(sw.group!) && daysBetween(today, x.date) < 7 && !sessionOver(x, now));
       if (mine.length) {
         out.push({ kind: 'session', title: n.title, session: mine[0], more: mine.length - 1 });
         sessionNotice = n;
@@ -372,7 +372,7 @@ export function clubReminders(
     }
     // Sinon, sa prochaine séance habituelle si elle a lieu aujourd'hui ou demain
     if (!sessionNotice) {
-      const next = weeklyDaySessions(cal, today, addDays(today, 1)).find((x) => x.groups.includes(sw.group!));
+      const next = weeklyDaySessions(cal, today, addDays(today, 1)).find((x) => x.groups.includes(sw.group!) && !sessionOver(x, now));
       if (next) out.push({ kind: 'session', title: next.place ?? cal.weekly!.title, session: next, more: 0 });
     }
   }
@@ -384,6 +384,66 @@ export function clubReminders(
   for (const n of notices) if (n !== sessionNotice && isNewInfo(n.date, today) && forGroup(n.groups, sw.group)) out.push({ kind: 'new', notice: n });
   for (const st of upcomingStages(cal, today)) if (isNewInfo(st.date, today) && forGroup(st.groups, sw.group)) out.push({ kind: 'new', stage: st });
   return out.slice(0, 4);
+}
+
+/** Séance du jour déjà finie (heure de fin écrite : « 18 h – 20 h ») : on passe à la suivante. */
+function sessionOver(s: ClubSession, now: { date: string; time: string }): boolean {
+  if (s.date !== now.date) return s.date < now.date;
+  const hours = s.time?.match(/\d{1,2}\s*h(?:\s*\d{2})?/gi) ?? [];
+  const end = hours.length > 1 ? sessionStart(hours[hours.length - 1]) : null;
+  const [h, m] = now.time.split(':').map(Number);
+  return end != null && h * 60 + m >= end;
+}
+
+/** Moment d'un rappel, à comparer : séance (jour et heure), limite d'absence, début de la compétition ; nouveautés sans moment. */
+function reminderMoment(r: ClubReminder): string {
+  switch (r.kind) {
+    case 'session':
+      return `${r.session.date}T${String(sessionStart(r.session.time) ?? 0).padStart(4, '0')}`;
+    case 'absence': {
+      const [d, t] = r.event.absenceBy!.split('T');
+      return `${d}T${String(t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 24 * 60 - 1).padStart(4, '0')}`;
+    }
+    case 'practical':
+      return `${r.event.start}T0000`;
+    case 'new':
+      return '9999';
+  }
+}
+
+/** Un rappel ne s'affiche qu'une fois, même s'il concerne plusieurs nageurs suivis (frères et sœurs du même groupe). */
+export function reminderKey(r: ClubReminder): string {
+  switch (r.kind) {
+    case 'session':
+      return `s-${r.session.date}-${r.session.time ?? ''}-${r.title}`;
+    case 'absence':
+    case 'practical':
+      return `${r.kind}-${r.event.start}-${r.event.name}`;
+    case 'new':
+      return `n-${r.notice?.title ?? r.stage?.name}`;
+  }
+}
+
+/**
+ * Rappels de tous les nageurs suivis, dans l'ordre chronologique (ce qui arrive le plus tôt d'abord), puis les
+ * nouveautés, la plus récente en tête. `who` : les nageurs concernés.
+ */
+export function clubRemindersFor<S extends { member?: boolean; former?: boolean; group?: string }>(
+  cal: ClubCalendar | null,
+  swimmers: S[],
+  now: { date: string; time: string },
+): { reminder: ClubReminder; who: S[] }[] {
+  const out = new Map<string, { reminder: ClubReminder; who: S[] }>();
+  for (const sw of swimmers)
+    for (const r of clubReminders(cal, sw, now)) {
+      const known = out.get(reminderKey(r));
+      if (known) known.who.push(sw);
+      else out.set(reminderKey(r), { reminder: r, who: [sw] });
+    }
+  const published = (r: ClubReminder) => (r.kind === 'new' ? (r.notice?.date ?? r.stage?.date ?? '') : '');
+  return [...out.values()].sort(
+    (a, b) => reminderMoment(a.reminder).localeCompare(reminderMoment(b.reminder)) || published(b.reminder).localeCompare(published(a.reminder)),
+  );
 }
 
 /**

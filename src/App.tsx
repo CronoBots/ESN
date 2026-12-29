@@ -40,6 +40,7 @@ const ClubRecords = lazy(() => import('./screens/ClubRecords').then((m) => ({ de
 const ClubWeekendScreen = lazy(() => import('./screens/ClubWeekend').then((m) => ({ default: m.ClubWeekendScreen })));
 const EventDetail = lazy(() => import('./screens/EventDetail').then((m) => ({ default: m.EventDetail })));
 const Progression = lazy(() => import('./screens/Progression').then((m) => ({ default: m.Progression })));
+const RaceSim = lazy(() => import('./screens/RaceSim').then((m) => ({ default: m.RaceSim })));
 const SwimDetail = lazy(() => import('./screens/SwimDetail').then((m) => ({ default: m.SwimDetail })));
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
 const About = lazy(() => import('./screens/Settings').then((m) => ({ default: m.About })));
@@ -158,6 +159,8 @@ function Screen({ path, query }: { path: string[]; query: URLSearchParams }) {
       return <ChampionshipsScreen />;
     case 'event':
       return <EventDetail key={path.join('/')} swimmerId={b} course={c as Course} distance={Number(d)} stroke={e as Stroke} />;
+    case 'course':
+      return <RaceSim key={query.toString()} query={query} />;
     case 'swim':
       return <SwimDetail id={b} key={b} />;
     case 'swimmer':

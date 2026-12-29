@@ -1,21 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
-import { fullName, hasClubMembers, sortSwimmers, swimsOf, usePbFlags } from '../store/hooks';
-import { ageAt, bandForAge, clubRecords, recordComplete, recordKey, type ClubRecord } from '../lib/clubRecords';
-import { holderSwimmer, officialBest } from '../lib/officialRecords';
-
-/** Ligne « Record du club » d'une épreuve : temps relevé ou record de la liste officielle du club. */
-interface ClubRecordLine {
-  key: string;
-  timeCs: number;
-  who: string;
-  year?: string;
-  /** Bassin du record de la liste quand ce n'est pas celui de la page. */
-  pool?: string;
-  own: boolean;
-  /** Ligne correspondante dans les records du club (bonne liste, catégorie et épreuve). */
-  to: string;
-}
+import { fullName, sortSwimmers, swimsOf, usePbFlags } from '../store/hooks';
+import { recordComplete } from '../lib/clubRecords';
+import { clubRecordLines } from '../lib/clubRecordLines';
 import { Avatar, Empty, NavBar, Section, Segmented, StrokeTag } from '../components/ui';
 import { useWide, byPointer } from '../components/Desk';
 import { Icon } from '../components/Icon';
@@ -33,7 +20,6 @@ import { LevelLadder, levelYear } from '../components/Levels';
 import { levelStatus } from '../lib/levels';
 import { QualifyingSection } from '../components/Qualifying';
 import { NationalRankSection } from '../components/NationalRanks';
-import { listName } from '../lib/text';
 
 const COMPARE_COLORS = ['var(--chart-line)', 'var(--chart-2)', 'var(--chart-3)'];
 
@@ -66,39 +52,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
   // Calculés avant le retour « Nageur introuvable » : les hooks restent les mêmes à chaque rendu,
   // même quand la fiche disparaît (doublon réuni par la liste du club, autre onglet).
   const clubRecs = useMemo(() => {
-    if (!swimmer?.member || !hasClubMembers(data.swimmers)) return [];
-    const band = bandForAge(ageAt({ date: `${new Date().getFullYear()}-01-01` }, swimmer));
-    const k = recordKey(distance, stroke);
-    // Record de la liste officielle du club s'il est plus rapide que les temps relevés (tous bassins, comme la liste)
-    const pick = (bandId: string, rec: ClubRecord | undefined): ClubRecordLine | undefined => {
-      const off = officialBest(data.officialRecords, swimmer.gender, bandId, distance, stroke);
-      if (off && (!rec || off.timeCs < rec.swim.timeCs))
-        return {
-          key: `liste-${bandId}`,
-          timeCs: off.timeCs,
-          who: holderSwimmer(off, data.swimmers) ? fullName(holderSwimmer(off, data.swimmers)!) : listName(off.holder),
-          year: off.date?.slice(0, 4),
-          pool: off.course && off.course !== course ? courseLabel(off.course) : undefined,
-          own: holderSwimmer(off, data.swimmers)?.id === swimmer.id,
-          to: `/club-records?vue=liste&sexe=${swimmer.gender}&cat=${off.section}&epreuve=${distance}-${stroke}`,
-        };
-      return rec
-        ? {
-            key: rec.swim.id,
-            timeCs: rec.swim.timeCs,
-            who: fullName(rec.swimmer),
-            year: rec.swim.date.slice(0, 4),
-            own: rec.swimmer.id === swimmer.id,
-            to: `/club-records?vue=${course}&sexe=${swimmer.gender}&age=${bandId}&epreuve=${distance}-${stroke}`,
-          }
-        : undefined;
-    };
-    const out: (ClubRecordLine & { label: string })[] = [];
-    const atAge = band ? pick(band.id, clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender, band }).get(k)) : undefined;
-    if (band && atAge) out.push({ label: `à ${band.label}`, ...atAge });
-    const all = pick('all', clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender }).get(k));
-    if (all && all.key !== atAge?.key) out.push({ label: 'tous âges', ...all });
-    return out;
+    return swimmer ? clubRecordLines(data, swimmer, course, distance, stroke) : [];
   }, [data.swims, data.swimmers, data.officialRecords, swimmer, course, distance, stroke]);
 
   if (!swimmer) {
@@ -177,6 +131,8 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
           )}
         </div>
 
+        {/* Épreuve pas encore nagée : les temps à viser quand même */}
+        {valid.length === 0 && levels && <LevelLadder status={levels} course={course} />}
         {valid.length === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
             <Empty
@@ -283,6 +239,13 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                   </div>
                 </div>
               )}
+
+              <button
+                className="btn secondary block race-open"
+                onClick={() => navigate(`/course?nageurs=${[swimmer.id, ...compareIds].join(',')}&epreuve=${distance}-${stroke}&bassin=${course}`)}
+              >
+                <Icon name="pool" /> Simuler la course
+              </button>
 
               <div style={{ marginTop: 14 }}>
                 <ProgressChart

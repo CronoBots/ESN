@@ -90,6 +90,8 @@ const PATHS = {
       <circle cx="12" cy="10" r="2.3" fill="currentColor" />
     </>
   ),
+  play: <path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12-7.4a1 1 0 0 0 0-1.72l-12-7.4A1 1 0 0 0 7 4.6z" fill="currentColor" />,
+  pause: <path d="M7.5 4.5h3v15h-3zM13.5 4.5h3v15h-3z" fill="currentColor" />,
   pool: (
     <>
       <path d="M2.5 16c1.6 0 1.6-1.2 3.2-1.2S7.3 16 8.9 16s1.6-1.2 3.1-1.2S13.6 16 15.2 16s1.6-1.2 3.1-1.2S20 16 21.5 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

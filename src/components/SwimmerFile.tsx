@@ -407,6 +407,14 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
             chevron
             onClick={openFor('/progress')}
           />
+          <Row
+            icon="pool"
+            iconBg="#2374d8"
+            title="Course simulée"
+            sub="Dans le même bassin que d’autres nageurs, un record ou un niveau"
+            chevron
+            onClick={() => navigate(`/course?nageurs=${id}`)}
+          />
           {swimmer.swimrankingsId && <Row title="Profil sur swimrankings.net" href={swimrankingsUrl(swimmer.swimrankingsId)} external />}
           <div className="field">
             <span className="label grow">{swimmer.gender === 'F' ? 'Suivre cette nageuse' : 'Suivre ce nageur'}</span>

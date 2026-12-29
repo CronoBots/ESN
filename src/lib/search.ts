@@ -12,7 +12,7 @@ export interface SearchPage {
   title: string;
   sub: string;
   to: string;
-  icon: 'home' | 'calendar' | 'trophy' | 'person' | 'users' | 'gear' | 'ranking' | 'target' | 'medal' | 'chart' | 'info';
+  icon: 'home' | 'calendar' | 'trophy' | 'person' | 'users' | 'gear' | 'ranking' | 'target' | 'medal' | 'chart' | 'info' | 'pool';
   words?: string;
 }
 
@@ -27,6 +27,7 @@ export const PAGES: SearchPage[] = [
   { title: 'Classements du club', sub: 'Les meilleurs de l’ESN par épreuve', to: '/rankings', icon: 'ranking', words: 'rang top' },
   { title: 'Championnats', sub: 'Temps limites et qualifications', to: '/championships', icon: 'target', words: 'belgique ffbn limites minima qualification' },
   { title: 'Niveaux FFBN', sub: 'Mistral, Trident, Requin', to: '/levels', icon: 'target', words: 'mistral trident requin objectifs' },
+  { title: 'Course simulée', sub: 'Plusieurs nageurs dans le même bassin', to: '/course', icon: 'pool', words: 'simulation simuler comparer vitesse longueur duel bassin piscine record' },
   { title: 'Progression', sub: 'Saison par saison', to: '/progress', icon: 'chart', words: 'courbes evolution saison' },
   { title: 'Réglages', sub: 'Nageurs suivis, notifications, thème', to: '/settings', icon: 'gear', words: 'notifications theme fonce sombre partager invitation qr exporter' },
   { title: 'À propos', sub: 'Version, données et confidentialité', to: '/about', icon: 'info', words: 'version aide confidentialite' },
