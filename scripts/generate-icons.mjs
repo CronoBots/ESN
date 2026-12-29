@@ -3,6 +3,7 @@
 // Playwright est préinstallé globalement dans certains environnements : NODE_PATH=$(npm root -g) npm run icons
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { ICONS, iconFont, iconSvg } from './icon-svg.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -73,40 +74,14 @@ save(brand, 'esn-mark.png', (await compose(MARK, '', 360, false)).url);
 save(brand, 'esn-competition-dark.png', (await compose(MARK_DARK, '#4CAF6A', 720)).url);
 save(brand, 'esn-mark-dark.png', (await compose(MARK_DARK, '', 360, false)).url);
 
-// Icônes : logo sur fond blanc, liseré d'eau aux couleurs du club en bas
-const LOCKUP = await compose(MARK, '#015B1C', 1200);
-const SMALL = await compose(MARK, '', 1200, false);
-const icon = ({ logo, rounded, width, lift = 14 }) => {
-  const h = (width * logo.height) / logo.width;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-    <defs>
-      <linearGradient id="w" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#015B1C"/><stop offset="1" stop-color="#002CA4"/>
-      </linearGradient>
-      <clipPath id="c"><rect width="512" height="512" ${rounded ? 'rx="114"' : ''}/></clipPath>
-    </defs>
-    <g clip-path="url(#c)">
-      <rect width="512" height="512" fill="#ffffff"/>
-      <path d="M0 452 q64 -20 128 0 t128 0 t128 0 t128 0 V512 H0z" fill="url(#w)"/>
-      <image href="${logo.url}" x="${(512 - width) / 2}" y="${(512 - h) / 2 - lift}" width="${width}" height="${h}"/>
-    </g>
-  </svg>`;
-};
-
+// Icônes de l'application (dessin : icon-svg.mjs)
 const icons = folder('icons');
-async function render(svg, size, file) {
+for (const [file, size, kind, rounded] of ICONS) {
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(
-    `<html><body style="margin:0;background:transparent">${svg.replace(/width="512" height="512">/, `width="${size}" height="${size}">`)}</body></html>`,
-  );
+  await page.setContent(`<html><style>${iconFont()}body{margin:0;background:transparent}</style><body>${iconSvg(kind, size, rounded)}</body></html>`);
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(100);
-  const buf = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
-  writeFileSync(new URL(file, icons), buf);
+  writeFileSync(new URL(file, icons), await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } }));
 }
-await render(icon({ logo: LOCKUP, rounded: true, width: 420 }), 192, 'icon-192.png');
-await render(icon({ logo: LOCKUP, rounded: true, width: 420 }), 512, 'icon-512.png');
-await render(icon({ logo: LOCKUP, rounded: false, width: 330 }), 512, 'maskable-512.png');
-await render(icon({ logo: LOCKUP, rounded: false, width: 420 }), 180, 'apple-touch-icon.png');
-await render(icon({ logo: SMALL, rounded: true, width: 460, lift: 18 }), 64, 'favicon-64.png');
 await browser.close();
 console.log('Logo et icônes générés.');
