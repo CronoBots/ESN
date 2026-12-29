@@ -9263,7 +9263,16 @@ html.vt .page > :nth-child(-n + 6) {
   pointer-events: none;
 }
 
-/* Ligne d'eau du club : flotteurs blancs et verts au bord du couloir */
+/* Ligne d'eau aux couleurs des vrais couloirs : flotteurs rouges près des deux murs, puis blancs et bleus
+   (un flotteur = 11,5 px : 5 rouges à chaque bout, puis 3 blancs, 3 bleus) */
+:root {
+  --rope:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)),
+    repeating-linear-gradient(90deg, transparent 0 10px, rgba(12, 34, 100, 0.55) 10px 11.5px),
+    linear-gradient(#e0263c, #e0263c) left / 57.5px 100% no-repeat,
+    linear-gradient(#e0263c, #e0263c) right / 57.5px 100% no-repeat,
+    repeating-linear-gradient(90deg, #f4f7ff 0 34.5px, #2f6df6 34.5px 69px) 57.5px 0;
+}
 .pcard-head::after {
   content: '';
   position: absolute;
@@ -9271,10 +9280,7 @@ html.vt .page > :nth-child(-n + 6) {
   right: 0;
   bottom: 0;
   height: 6px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)),
-    repeating-linear-gradient(90deg, transparent 0 10px, rgba(12, 34, 100, 0.6) 10px 11.5px),
-    repeating-linear-gradient(90deg, #f4f7ff 0 57.5px, #2fb35a 57.5px 115px);
+  background: var(--rope);
   pointer-events: none;
 }
 
@@ -10012,7 +10018,7 @@ button.pcard-tag:focus-visible {
 
 /* =========================================================================
    En-tête de page aux couleurs du club : bande bleue ESN sous le grand titre, terminée par la ligne
-   d'eau (flotteurs blancs et verts, comme sur la carte du nageur). Titre et boutons en blanc
+   d'eau (flotteurs rouges aux bouts, puis blancs et bleus, comme sur la carte du nageur). Titre et boutons en blanc
    (contraste 7:1 et plus). Dans l'application installée, la bande passe aussi sous l'heure et la batterie.
    ========================================================================= */
 .page-head:not(.plain) {
@@ -10052,10 +10058,7 @@ button.pcard-tag:focus-visible {
   right: 0;
   bottom: 0;
   height: 6px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)),
-    repeating-linear-gradient(90deg, transparent 0 10px, rgba(12, 34, 100, 0.6) 10px 11.5px),
-    repeating-linear-gradient(90deg, #f4f7ff 0 57.5px, #2fb35a 57.5px 115px);
+  background: var(--rope);
   pointer-events: none;
 }
 
