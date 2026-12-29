@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Segmented } from './ui';
 import { Icon } from './Icon';
 import { courseLabel } from '../lib/events';
-import { placeAt, raceAt, type Race } from '../lib/raceSim';
+import { placeAt, poolOf, raceAt, type Race } from '../lib/raceSim';
 import { formatDelta, formatNumber, formatTime } from '../lib/time';
 import type { Course } from '../store/types';
 
@@ -28,6 +28,8 @@ export interface RaceLane {
   me?: boolean;
   /** Disqualifié : sa course se rejoue, sans place. */
   unranked?: boolean;
+  /** Médaille officielle : couloir à sa couleur une fois la course finie. */
+  medal?: { place: 1 | 2 | 3; label: string };
 }
 
 /** Le bassin : un couloir par nageur, chronomètre et commandes. Les positions sont écrites directement à chaque image. */
@@ -56,6 +58,8 @@ export function RacePool({
   const bar = useRef<HTMLInputElement>(null);
   const now = useRef(0);
   const total = Math.max(...lanes.map((l) => l.race.totalCs));
+  /** Dernier nageur arrivé (sans les temps à battre) : les médailles s'affichent. */
+  const lastCs = Math.max(...lanes.filter((l) => !l.ghost).map((l) => l.race.totalCs));
   const firstCs = Math.min(...lanes.filter((l) => !l.ghost).map((l) => l.race.totalCs));
 
   const paint = () => {
@@ -65,6 +69,7 @@ export function RacePool({
       bar.current.value = String(t);
       bar.current.setAttribute('aria-valuetext', formatTime(Math.floor(t)));
     }
+    if (box.current) box.current.dataset.finished = String(t > 0 && t >= lastCs);
     const states = lanes.map((l) => raceAt(l.race, t));
     const ranked = lanes.filter((l) => !l.unranked && !l.ghost);
     // Place à l'arrivée (temps officiels) ; en cours de course, celle du dernier passage publié pour tous
@@ -152,9 +157,9 @@ export function RacePool({
           {NB}m
         </span>
       </div>
-      <div className={`race-pool${ranks ? ' compact' : ''}`} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.name} ${formatTime(l.race.totalCs)}`).join(', ')}`}>
+      <div className={`race-pool${ranks ? ' compact' : ''}`} data-finish={(distance / poolOf(course)) % 2 === 1 ? 'far' : 'near'} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.name} ${formatTime(l.race.totalCs)}${l.medal ? ` (${l.medal.label})` : ''}`).join(', ')}`}>
         {lanes.map((l) => (
-          <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`}>
+          <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`} data-medal={l.medal?.place}>
             <div className="race-head">
               <span className="race-name">{l.name}</span>
               {l.before && <span className="race-diff tnum" />}
@@ -171,6 +176,7 @@ export function RacePool({
                   {typeof l.mark === 'string' ? <span className="race-mark">{l.mark}</span> : l.mark}
                 </span>
               </div>
+              {l.medal && <span className="race-medal">{l.medal.label}</span>}
             </div>
           </div>
         ))}

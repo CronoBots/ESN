@@ -4,8 +4,8 @@ import { useData } from '../store/store';
 import { gridCovers } from '../lib/levels';
 import { raceGhosts } from '../lib/raceGhosts';
 import { smooth } from '../lib/motion';
-import { heatRaces } from '../lib/heatReplay';
-import type { SheetHeat } from '../lib/heatSheet';
+import { heatRaces, type HeatMedal } from '../lib/heatReplay';
+import type { SheetHeat, SheetRow } from '../lib/heatSheet';
 import { buildRace, hasMarks } from '../lib/raceSim';
 import { rowIsSwimmer } from '../lib/sheetRecords';
 import { Avatar } from './ui';
@@ -24,7 +24,18 @@ const initials = (name: string) =>
     .join('');
 
 /** Revoir une série : tous ses nageurs dans le bassin, chacun à sa ligne, d'après les temps officiels. */
-export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swim; swimmer: Swimmer }) {
+export function HeatReplay({
+  heat,
+  swim,
+  swimmer,
+  medalOf,
+}: {
+  heat: SheetHeat;
+  swim: Swim;
+  swimmer: Swimmer;
+  /** Médaille officielle de chacun dans sa catégorie (absente : série qualificative, classement non publié). */
+  medalOf?: (row: SheetRow) => HeatMedal | undefined;
+}) {
   const box = useRef<HTMLDivElement>(null);
   /** Temps d'engagement de chacun, en transparent dans sa ligne. */
   const [compare, setCompare] = useState(true);
@@ -54,7 +65,9 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
       races.map(({ row, race }, i) => {
         const me = rowIsSwimmer(row, swimmer);
         const name = displayName(row.name);
+        const medal = medalOf?.(row);
         return {
+          medal: medal && { place: medal.place, label: `${['Or', 'Argent', 'Bronze'][medal.place - 1]}${medal.category ? ` · ${medal.category}` : ''}` },
           id: `${row.lane ?? 'x'}-${i}`,
           name: `${row.lane != null ? `${row.lane} · ` : ''}${me ? swimmer.firstName : name}${row.status === 'DSQ' ? ' (disq.)' : ''}`,
           race,
@@ -65,7 +78,7 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
           mark: me ? <Avatar swimmer={swimmer} size={20} /> : initials(name),
         };
       }),
-    [races, swim, swimmer, compare],
+    [races, swim, swimmer, compare, medalOf],
   );
   const lanes = useMemo<RaceLane[]>(
     () => [
@@ -99,6 +112,7 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
         {hasEntries && compare && 'Point transparent\u00a0: le temps d’engagement de chacun, enregistré avant la course. À l’arrivée, l’écart avec ce temps s’affiche à côté du nom (en vert\u00a0: plus rapide). '}
         {shown.length > 0 && 'Couloirs en transparent : les temps à battre choisis, hors classement de la série. '}
         {shown.filter((g) => g.id.startsWith('club')).map((g) => `${g.title}\u00a0: ${g.detail}. `)}
+        {swimmers.some((l) => l.medal) && 'Après l’arrivée, lueur or, argent ou bronze\u00a0: les médailles du classement officiel, chacun dans sa catégorie. Une série qui mélange les catégories peut donc avoir plusieurs médailles d’or. '}
         {!levelInfo && !gridCovers(year) && 'Mistral, Trident et Requin : la grille FFBN de l’application commence en 2026, elle ne s’applique pas à cette course. '}
         {measured
           ? 'Course rejouée avec les temps officiels\u00a0: arrivées et passages publiés. Entre deux, chacun avance à sa vitesse moyenne\u00a0; la place en cours de course est celle du dernier passage officiel, si tous l’ont.'

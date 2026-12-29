@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, heatRaces } from '../src/lib/heatReplay';
+import { canReplay, heatMedals, heatRaces } from '../src/lib/heatReplay';
 import type { SheetHeat } from '../src/lib/heatSheet';
 
 const heat: SheetHeat = {
@@ -30,5 +30,29 @@ describe('revoir une série', () => {
     expect(canReplay(heat, false)).toBe(true);
     expect(canReplay(heat, true)).toBe(false);
     expect(canReplay({ heat: 1, rows: [{ lane: 1, status: 'OK', name: 'A', entryCs: 5000 }, { lane: 2, status: 'OK', name: 'B', entryCs: 5000 }] }, false)).toBe(false);
+  });
+});
+
+describe('médailles d’une série', () => {
+  const row = (name: string, yy: string, place?: number, status: 'OK' | 'DSQ' = 'OK') => ({ name, yy, place, status, timeCs: 7000 });
+  it('catégories mélangées : plusieurs médailles d’or, chacun dans la sienne', () => {
+    const medal = heatMedals([
+      { category: 'Benjamines', rows: [row('DUPONT Lina', '14', 1), row('MARTIN Zoé', '14', 4)] },
+      { category: 'Minimes', rows: [row('DURAND Mia', '12', 1), row('PETIT Eva', '12', 3)] },
+    ]);
+    expect(medal(row('DUPONT, Lina', '14'))).toEqual({ place: 1, category: 'Benjamines' });
+    expect(medal(row('DURAND, Mia', '12'))).toEqual({ place: 1, category: 'Minimes' });
+    expect(medal(row('PETIT, Eva', '12'))?.place).toBe(3);
+    expect(medal(row('MARTIN, Zoé', '14'))).toBeUndefined();
+  });
+
+  it('classé aussi tous âges : la catégorie compte ; homonyme d’une autre année ou disqualifié : rien', () => {
+    const medal = heatMedals([
+      { category: 'Tous âges', rows: [row('DUPONT Lina', '14', 3)] },
+      { category: 'Benjamines', rows: [row('DUPONT Lina', '14', 2)] },
+    ]);
+    expect(medal(row('DUPONT Lina', '14'))).toEqual({ place: 2, category: 'Benjamines' });
+    expect(medal(row('DUPONT Lina', '10'))).toBeUndefined();
+    expect(medal(row('DUPONT Lina', '14', undefined, 'DSQ'))).toBeUndefined();
   });
 });

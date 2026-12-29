@@ -15,6 +15,7 @@ describe('temps à battre dans le bassin', () => {
     expect(levelInfo?.age).toBe(12);
     expect(ghosts.map((g) => g.id)).toEqual(expect.arrayContaining(['Mistral', 'Trident']));
     expect(ghosts.find((g) => g.id === 'club-age')?.cs).toBe(7000);
+    expect(ghosts.find((g) => g.id === 'Mistral')?.short).toBe('Mistral 12 ans');
   });
 
   it('course de 2025 : record de son âge d’alors, pas de niveau hors de la grille', () => {
@@ -22,5 +23,6 @@ describe('temps à battre dans le bassin', () => {
     expect(levelInfo).toBeNull();
     expect(ghosts.find((g) => g.id === 'club-age')?.cs).toBe(8000);
     expect(ghosts.find((g) => g.id === 'club-all')?.cs).toBe(7000);
+    expect(ghosts.find((g) => g.id === 'club-all')?.short).toBe('Club tous âges');
   });
 });

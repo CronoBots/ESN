@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
       {
         icon: 'stopwatch',
         title: 'Revoir la course',
-        text: 'Ouvrez un résultat : sa série se rejoue dans le bassin, avec les temps de passage officiels publiés. Ajoutez le record du club, Mistral, Trident ou Requin.',
+        text: 'Ouvrez un résultat : sa série se rejoue dans le bassin, avec les temps de passage officiels publiés. Ajoutez le record du club, Mistral, Trident ou Requin ; à l’arrivée, les médaillés s’illuminent en or, argent ou bronze.',
         to: '/resultats?vue=mine',
       },
       {

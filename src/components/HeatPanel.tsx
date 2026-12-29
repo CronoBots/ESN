@@ -9,7 +9,7 @@ import { useData } from '../store/store';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { placeLabel } from '../lib/text';
-import { canReplay } from '../lib/heatReplay';
+import { canReplay, heatMedals } from '../lib/heatReplay';
 import { HeatReplay } from './HeatReplay';
 import { entryNote } from '../lib/entryTargets';
 
@@ -239,6 +239,12 @@ export function HeatPanel({
     [heats, swimmer, swim.heat],
   );
 
+  // Médailles : épreuve décidée (finale ou classement direct) et classement publié lu entièrement
+  const medalOf = useMemo(
+    () => (sheet && !sheet.unreadable && (swim.round === 'TIM' || swim.round === 'FINAL') ? heatMedals(sheet.results) : undefined),
+    [sheet, swim.round],
+  );
+
   const groups = computed ? byAge : (sheet?.results ?? []);
   const mineGroup = groups.find((g) => g.rows.some((r) => isSwimmer(r, swimmer)));
   // Par catégorie : celle du nageur d'abord
@@ -362,7 +368,7 @@ export function HeatPanel({
                   <Icon name={replay === h.heat ? 'close' : 'play'} /> {replay === h.heat ? 'Fermer le bassin' : 'Revoir la course'}
                 </button>
               )}
-              {!stage && replayed === h && <HeatReplay heat={h} swim={swim} swimmer={swimmer} />}
+              {!stage && replayed === h && <HeatReplay heat={h} swim={swim} swimmer={swimmer} medalOf={medalOf} />}
               <div className="list">
                 {h.rows.map((r, i) => (
                   <RankRow key={i} row={r} distance={sheet.header.distance} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />
@@ -463,7 +469,7 @@ export function HeatPanel({
       summary,
       pool: stage && replayed && (
         <Section title={`${unit} ${replayed.heat}${replayed.total ? ` sur ${replayed.total}` : ''} dans le bassin`} action={<button className="link-btn" onClick={() => setReplay(null)}>Fermer</button>}>
-          <HeatReplay key={replayed.heat} heat={replayed} swim={swim} swimmer={swimmer} />
+          <HeatReplay key={replayed.heat} heat={replayed} swim={swim} swimmer={swimmer} medalOf={medalOf} />
         </Section>
       ),
       heats: heatList,
