@@ -727,6 +727,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                 <RankRow
                   key={i}
                   row={row}
+                  distance={sheet.header.distance}
                   mine={false}
                   lead={(computed ? row.overall : row.place) ?? '–'}
                   sub={[
@@ -777,6 +778,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                 <RankRow
                   key={i}
                   row={r}
+                  distance={sheet.header.distance}
                   mine={mine(r)}
                   lead={r.overall ?? '–'}
                   sub={computed ? rowSub(r) : overallSub(r, medals, groups.length > 1)}
@@ -797,7 +799,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
               </div>
               <div className="list">
                 {g.rows.map((r, i) => (
-                  <RankRow key={i} row={r} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals && !computed} recordCs={recordOf(r)} onOpen={mine(r) ? opener(r) : undefined} />
+                  <RankRow key={i} row={r} distance={sheet.header.distance} mine={mine(r)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals && !computed} recordCs={recordOf(r)} onOpen={mine(r) ? opener(r) : undefined} />
                 ))}
               </div>
             </div>
@@ -832,6 +834,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
               <RankRow
                 key={i}
                 row={row}
+                distance={sheet.header.distance}
                 mine={false}
                 lead={row.lane ?? '–'}
                 sub={[`Série ${heat.heat}${heat.total ? ` sur ${heat.total}` : ''}`, row.lane != null ? `ligne ${row.lane}` : null, heat.start ? `≈ ${heat.start}` : null].filter(Boolean).join(' · ')}
@@ -850,7 +853,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
           </div>
           <div className="list">
             {h.rows.map((r, i) => (
-              <RankRow key={i} row={r} mine={mine(r)} lead={r.lane ?? '–'} sub={rowSub(r)} onOpen={mine(r) ? opener(r) : undefined} />
+              <RankRow key={i} row={r} distance={sheet.header.distance} mine={mine(r)} lead={r.lane ?? '–'} sub={rowSub(r)} onOpen={mine(r) ? opener(r) : undefined} />
             ))}
           </div>
         </div>

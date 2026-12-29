@@ -154,6 +154,10 @@ describe('liste résultats à colonnes anglaises', () => {
     expect(leo).toMatchObject({ splits: [8000, 16500, 25000], splitStep: 100 });
     expect(splitLine(hugo)).toBe('50\u00a0m 34.63\u00a0· 100\u00a0m 1:12.96\u00a0· 200\u00a0m 2:32.71\u00a0· 300\u00a0m 3:56.00');
     expect(splitLine(leo)).toBe('par 100\u00a0m : 1:20.00\u00a0· 1:25.00\u00a0· 1:25.00\u00a0· 1:25.00');
+    // Fin de course sans passages (200 m) : temps cumulés, l'arrivée n'est pas donnée pour un 50 m
+    const lea = { status: 'OK' as const, name: 'X', timeCs: 16871, splits: [3830, 8243], splitStep: 50 };
+    expect(splitLine(lea, 200)).toBe('50\u00a0m 38.30\u00a0· 100\u00a0m 1:22.43');
+    expect(splitLine({ ...lea, timeCs: 12600 }, 150)).toMatch(/^par 50/);
   });
 
   it('passages cumulés, ou qui ne collent pas au temps final', () => {

@@ -74,6 +74,7 @@ export function overallSub(r: OverallRow, medals: boolean, multi: boolean): Reac
  */
 export function RankRow({
   row,
+  distance,
   mine,
   lead,
   sub,
@@ -83,6 +84,8 @@ export function RankRow({
   onOpen,
 }: {
   row: SheetRow;
+  /** Distance de l'épreuve, pour savoir si tous les passages sont là. */
+  distance: number | undefined;
   mine: boolean;
   lead: string | number;
   sub?: ReactNode;
@@ -98,7 +101,7 @@ export function RankRow({
   const pb = isSheetPb(row, recordCs);
   const at = rank ?? row.place;
   const podium = medals && row.status === 'OK' && at != null && at <= 3 ? at : 0;
-  const laps = splitLine(row);
+  const laps = splitLine(row, distance);
   const second = [
     pb ? (
       <span key="g" className="rank-gain">
@@ -330,7 +333,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
               {replay === h.heat && canReplay(h, relay) && <HeatReplay heat={h} swim={swim} swimmer={swimmer} />}
               <div className="list">
                 {h.rows.map((r, i) => (
-                  <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />
+                  <RankRow key={i} row={r} distance={sheet.header.distance} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />
                 ))}
               </div>
             </div>
@@ -380,6 +383,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                   <RankRow
                     key={i}
                     row={r}
+                    distance={sheet.header.distance}
                     mine={isSwimmer(r, swimmer)}
                     lead={r.overall ?? '–'}
                     sub={computed ? rowSub(r) : overallSub(r, medals, groups.length > 1)}
@@ -399,7 +403,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 </div>
                 <div className="list">
                   {g.rows.map((r, i) => (
-                    <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals && !computed} recordCs={recordOf(r)} />
+                    <RankRow key={i} row={r} distance={sheet.header.distance} mine={isSwimmer(r, swimmer)} lead={r.place ?? '–'} sub={rowSub(r)} medals={medals && !computed} recordCs={recordOf(r)} />
                   ))}
                 </div>
               </div>

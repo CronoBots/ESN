@@ -75,7 +75,7 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
         )}
       </RacePool>
       <div className="section-foot">
-        {out.length > 0 && `${out.map((r) => `${displayName(r.name)}\u00a0: ${statusLabel(r).toLowerCase()}`).join(', ')}. `}
+        {out.length > 0 && `${out.map((r) => `${displayName(r.name)}\u00a0: ${statusLabel(r).toLowerCase().replace('.', '')}`).join(', ')}. `}
         {hasEntries && compare && 'Point transparent\u00a0: le temps d’engagement de chacun, enregistré avant la course. À côté du nom, l’écart avec ce temps (en vert\u00a0: plus rapide). '}
         Course rejouée d’après les temps officiels d’arrivée
         {measured ? ' et les temps de passage publiés' : ''}.

@@ -231,13 +231,15 @@ export function splitsOf(tokens: number[], total: number | undefined, distance: 
 
 /**
  * Passages, comme sur la feuille officielle : temps de chaque tour (« par 50 m : 36.53 · 41.51 ») ; s'il en
- * manque, temps cumulés avec leur distance (« 100 m 1:12.30 · 200 m 2:30.44 »).
+ * manque (d'après la `distance`), temps cumulés avec leur distance (« 100 m 1:12.30 · 200 m 2:30.44 »).
  */
-export function splitLine(row: SheetRow): string | null {
+export function splitLine(row: SheetRow, distance?: number): string | null {
   const step = row.splitStep;
   if (!row.splits?.length || !step) return null;
   const all = [...row.splits, row.timeCs ?? row.swumCs];
-  if (all.every((x) => x != null)) return `par ${step} m : ${all.map((x, i) => formatTime(x! - (i ? all[i - 1]! : 0))).join(' · ')}`;
+  // Derniers passages absents : le temps final couvre plus d'un tronçon, il ne se lit pas « par 50 m »
+  const whole = !distance || all.length * step >= distance;
+  if (whole && Array.from(all).every((x) => x != null)) return `par ${step} m : ${all.map((x, i) => formatTime(x! - (i ? all[i - 1]! : 0))).join(' · ')}`;
   return row.splits
     .map((x, i) => (x != null ? `${(i + 1) * step} m ${formatTime(x)}` : null))
     .filter(Boolean)
