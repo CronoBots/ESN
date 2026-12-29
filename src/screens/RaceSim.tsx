@@ -10,6 +10,7 @@ import { COURSES, STROKES, courseLabel, distancesFor, eventLabel, isValidEvent }
 import { chronoCompare, countsForRecords } from '../lib/stats';
 import { gridLabel } from '../lib/levels';
 import { raceGhosts } from '../lib/raceGhosts';
+import { ghostOption, RaceOptions } from '../components/RaceOptions';
 import { RacePool, type RaceLane as Lane } from '../components/RacePool';
 import { buildRace, hasMarks, measuredMarks, passages } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
@@ -139,6 +140,10 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     );
 
   const refSwim = reference && swimOf(reference.id);
+  const before = swimmers.flatMap((sw) => {
+    const s = swimOf(sw.id);
+    return (s && previousOf(s)) || [];
+  });
   const real = lanes.filter((l) => !l.ghost);
   const official = real.some((l) => hasMarks(l.race));
 
@@ -168,21 +173,19 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
 
         {lanes.length > 0 ? (
           <RacePool key={`${course}-${distance}-${stroke}`} lanes={lanes} distance={distance} course={course} beforeLabel="avant">
-            <div className="chips wrap race-quick" role="group" aria-label="Dans le bassin">
-              <button className="chip" onClick={pick}>
-                <Icon name="plus" /> Nageur
-              </button>
-              {swimmers.some((sw) => swimOf(sw.id) && previousOf(swimOf(sw.id)!)) && (
-                <button className={`chip${previous ? ' active' : ''}`} aria-pressed={previous} onClick={() => setPrevious((p) => !p)}>
-                  Temps précédent
+            <RaceOptions
+              action={
+                <button className="race-opts-add" onClick={pick}>
+                  <Icon name="plus" /> Nageur
                 </button>
-              )}
-              {ghosts.map((g) => (
-                <button key={g.id} className={`chip${ghostIds.includes(g.id) ? ' active' : ''}`} aria-pressed={ghostIds.includes(g.id)} onClick={() => toggleGhost(g.id)}>
-                  {g.label}
-                </button>
-              ))}
-            </div>
+              }
+              options={[
+                ...(before.length
+                  ? [{ id: 'entry', label: 'Précédent', mark: <Icon name="stopwatch" />, cs: before.length === 1 ? before[0].timeCs : undefined, hint: 'De chacun', title: 'Temps précédent, dans la ligne du nageur', on: previous, onToggle: () => setPrevious((p) => !p) }]
+                  : []),
+                ...ghosts.map((g) => ghostOption(g, refSwim?.timeCs, ghostIds.includes(g.id), () => toggleGhost(g.id))),
+              ]}
+            />
           </RacePool>
         ) : (
           <div className="card" style={{ marginTop: 16 }}>

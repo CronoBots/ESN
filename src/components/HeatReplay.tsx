@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Swim, Swimmer } from '../store/types';
 import { useData } from '../store/store';
-import { formatDelta, formatTime } from '../lib/time';
 import { gridCovers } from '../lib/levels';
 import { raceGhosts } from '../lib/raceGhosts';
 import { smooth } from '../lib/motion';
@@ -10,6 +9,8 @@ import type { SheetHeat } from '../lib/heatSheet';
 import { buildRace, hasMarks } from '../lib/raceSim';
 import { rowIsSwimmer } from '../lib/sheetRecords';
 import { Avatar } from './ui';
+import { Icon } from './Icon';
+import { ghostOption, RaceOptions } from './RaceOptions';
 import { RacePool, type RaceLane } from './RacePool';
 import { displayName, statusLabel } from './HeatPanel';
 
@@ -33,6 +34,7 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
   const year = Number(swim.date.slice(0, 4));
   const { ghosts, levelInfo } = useMemo(() => raceGhosts(data, swimmer, swim, year), [data, swimmer, swim, year]);
   const shown = ghosts.filter((g) => ghostIds.includes(g.id));
+  const ownCs = swim.status === 'OK' ? (swim.timeCs ?? undefined) : undefined;
   const hasEntries = heat.rows.some((r) => r.entryCs);
   // Passages de la fiche du nageur, si la feuille de la série ne les donne pas (même course, même temps)
   const full = useMemo(
@@ -83,48 +85,20 @@ export function HeatReplay({ heat, swim, swimmer }: { heat: SheetHeat; swim: Swi
   return (
     <div ref={box} className="heat-replay">
       <RacePool lanes={lanes} distance={swim.distance} course={swim.course} ranks beforeLabel="engagé">
-        {(hasEntries || ghosts.length > 0) && (
-          <div className="chips wrap race-quick" role="group" aria-label="Dans le bassin">
-            {hasEntries && (
-              <button className={`chip${compare ? ' active' : ''}`} aria-pressed={compare} onClick={() => setCompare((c) => !c)}>
-                Temps d’engagement
-              </button>
-            )}
-            {ghosts.map((g) => {
-              const on = ghostIds.includes(g.id);
-              return (
-                <button key={g.id} className={`chip${on ? ' active' : ''}`} aria-pressed={on} onClick={() => setGhostIds((l) => (on ? l.filter((x) => x !== g.id) : [...l, g.id]))}>
-                  {g.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {shown.length > 0 && (
-          <ul className="race-targets">
-            {shown.map((g) => (
-              <li key={g.id}>
-                <span>
-                  <b>{g.title}</b>
-                  <small>{g.detail}</small>
-                </span>
-                <span className="tnum">
-                  <b>{formatTime(g.cs)}</b>
-                  {swim.timeCs != null && swim.status === 'OK' && (
-                    <small>
-                      {swimmer.firstName} : {formatDelta(swim.timeCs - g.cs)}
-                    </small>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <RaceOptions
+          options={[
+            ...(hasEntries
+              ? [{ id: 'entry', label: 'Engagement', mark: <Icon name="stopwatch" />, cs: swim.entryCs, ownCs, hint: 'De chacun', title: 'Temps d’engagement de chacun, dans sa ligne', on: compare, onToggle: () => setCompare((c) => !c) }]
+              : []),
+            ...ghosts.map((g) => ghostOption(g, ownCs, ghostIds.includes(g.id), () => setGhostIds((l) => (l.includes(g.id) ? l.filter((x) => x !== g.id) : [...l, g.id])))),
+          ]}
+        />
       </RacePool>
       <div className="section-foot">
         {out.length > 0 && `${out.map((r) => `${displayName(r.name)}\u00a0: ${statusLabel(r).toLowerCase().replace('.', '')}`).join(', ')}. `}
         {hasEntries && compare && 'Point transparent\u00a0: le temps d’engagement de chacun, enregistré avant la course. À l’arrivée, l’écart avec ce temps s’affiche à côté du nom (en vert\u00a0: plus rapide). '}
         {shown.length > 0 && 'Couloirs en transparent : les temps à battre choisis, hors classement de la série. '}
+        {shown.filter((g) => g.id.startsWith('club')).map((g) => `${g.title}\u00a0: ${g.detail}. `)}
         {!levelInfo && !gridCovers(year) && 'Mistral, Trident et Requin : la grille FFBN de l’application commence en 2026, elle ne s’applique pas à cette course. '}
         {measured
           ? 'Course rejouée avec les temps officiels\u00a0: arrivées et passages publiés. Entre deux, chacun avance à sa vitesse moyenne\u00a0; la place en cours de course est celle du dernier passage officiel, si tous l’ont.'

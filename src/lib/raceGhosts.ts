@@ -7,6 +7,8 @@ export interface Ghost {
   id: string;
   /** « Requin », « Club filles 12 ans ». */
   label: string;
+  /** Nom court du bouton : « Record 12 ans ». */
+  short: string;
   /** Nom complet dans la liste, avec la catégorie du record. */
   title: string;
   /** Lettre(s) dans la pastille. */
@@ -28,12 +30,13 @@ export function raceGhosts(
   const status = levelStatus(swimmer, course, distance, stroke, year);
   if (status) {
     const who = gridLabel(status.gender, status.age);
-    for (const l of status.levels) ghosts.push({ id: l.level, label: l.level, title: `${l.level}, ${who.replace(' de ', ' ')}`, mark: l.level[0], detail: `niveau FFBN, ${who}`, cs: l.cs });
+    for (const l of status.levels) ghosts.push({ id: l.level, label: l.level, short: l.level, title: `${l.level}, ${who.replace(' de ', ' ')}`, mark: l.level[0], detail: `niveau FFBN, ${who}`, cs: l.cs });
   }
   for (const r of clubRecordLines(data, swimmer, course, distance, stroke, year)) {
     ghosts.push({
       id: r.absolute ? 'club-all' : 'club-age',
       label: r.absolute ? `Club absolu${r.age ? ` (${r.age} ans)` : ''}` : `Club ${r.label}`,
+      short: r.absolute ? 'Record absolu' : `Record ${r.label.replace(/^(filles|garçons) /, '')}`,
       title: r.absolute ? 'Record absolu du club' : `Record du club, ${r.label}`,
       mark: 'ESN',
       detail: [r.absolute ? r.label : null, r.who, r.age ? `à ${r.age} ans` : null, r.year, r.pool ? `en bassin de ${r.pool}` : null].filter(Boolean).join(', '),
