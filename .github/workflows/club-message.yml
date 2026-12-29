@@ -5,7 +5,7 @@ name: Message du club
 # seul appareil d'essai. Le jour dit : envoi à tous, une seule fois (plusieurs passages, GitHub pouvant avoir du retard ;
 # le premier attend l'heure prévue). Ligne retirée de la base : rien ne part.
 # Refaire un essai : changer « id » (et le texte) dans la base, puis republier ce fichier. Texte court : un iPhone
-# n'affiche que quelques lignes d'une notification repliée (3 essais le 29/12/2026).
+# n'affiche que quelques lignes d'une notification repliée (4 essais le 29/12/2026).
 on:
   push:
     branches: [main]
