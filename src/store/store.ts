@@ -17,10 +17,10 @@ const DATA_KEY = 'data';
 /**
  * Version de la lecture de la liste du club. 2 : anciens membres. 3 : autres noms d'un
  * nageur (fiches en double réunies). 4 : autres noms gardés sur la fiche (historique et classements
- * rattachés sous l'un ou l'autre nom). Une liste appliquée par une version précédente est
+ * rattachés sous l'un ou l'autre nom). 5 : contact pour l'application. Une liste appliquée par une version précédente est
  * relue une fois, même inchangée.
  */
-export const ROSTER_PARSER = 4;
+export const ROSTER_PARSER = 5;
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
@@ -739,7 +739,7 @@ export const actions = {
           ...s.settings,
           selectedSwimmerId,
           onboarded: true,
-          club: { code, version, updated: roster.updated, groups: roster.groups, count: roster.members.length, rosterParser: ROSTER_PARSER },
+          club: { code, version, updated: roster.updated, groups: roster.groups, count: roster.members.length, rosterParser: ROSTER_PARSER, contact: roster.contact },
         },
       };
     });

@@ -186,6 +186,8 @@ export interface ClubAccess {
   updated: string;
   groups: RosterGroup[];
   count: number;
+  /** Personne à contacter pour l'application (liste chiffrée du club). */
+  contact?: { name: string; phone: string };
   /** Ancienne marque « clé périmée » (versions précédentes) : l'appareil est maintenant verrouillé (Settings.lockedOut). */
   expired?: boolean;
   /** Version de l'historique du club déjà appliquée. */

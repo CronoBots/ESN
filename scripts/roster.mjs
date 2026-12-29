@@ -34,6 +34,9 @@
 // Statut : « ancien » pour un ancien membre (liste à part, classements sur option), sinon vide.
 // Autres noms (facultatif) : le même nageur écrit autrement, « NOM, Prénom (AAAA) » séparés par « | » ;
 // dans l'application, une fiche à l'un de ces noms est réunie avec celle du membre.
+//   node scripts/roster.mjs contact PRÉNOM NUMÉRO       personne à contacter pour l'application (WhatsApp, appel), chiffrée
+//                                                        avec la liste ; « contact --retirer » l'enlève. Le numéro n'est
+//                                                        jamais écrit ailleurs dans le dépôt
 //   node scripts/roster.mjs nouvelle-cle NOUVELLE       rechiffre les cinq fichiers du club avec une nouvelle clé (ancienne
 //                                                        clé : ESN_CODE) ; les téléphones la reçoivent par le lien d'invitation
 //
@@ -146,6 +149,8 @@ if (cmd === 'code') {
   const roster = validateRoster(Array.isArray(raw) ? { members: raw } : raw);
   // Liste publiée : un tableur sans les colonnes statut et autres noms ferait revenir les anciens et perdre les autres noms
   const before = existsSync(OUT) ? await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code).catch(() => null) : null;
+  // Le tableur ne porte pas le contact pour l'application : celui de la liste publiée est gardé
+  if (before?.contact && !roster.contact) roster.contact = before.contact;
   if (before) {
     const back = roster.members.filter((m) => !m.former && before.members.some((b) => b.former && memberKey(b) === memberKey(m))).length;
     const names = new Set(roster.members.flatMap((m) => (m.aliases ?? []).map(memberKey)));
@@ -157,6 +162,15 @@ if (cmd === 'code') {
   mkdirSync(new URL('./', OUT), { recursive: true });
   writeFileSync(OUT, `${JSON.stringify(await encryptRoster(roster, code))}\n`);
   console.log(`Liste chiffrée dans public/data/club-roster.json\n${summary(roster)}`);
+} else if (cmd === 'contact') {
+  const [name, phone] = args;
+  const remove = option('retirer');
+  if (!remove && (!name || !phone)) throw new Error('Usage : node scripts/roster.mjs contact PRÉNOM NUMÉRO (ou --retirer)');
+  const code = clubCode();
+  const { contact: _old, ...roster } = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);
+  const next = validateRoster(remove ? roster : { ...roster, contact: { name, phone } });
+  writeFileSync(OUT, `${JSON.stringify(await encryptRoster(next, code))}\n`);
+  console.log(next.contact ? 'Contact enregistré dans la liste chiffrée' : 'Contact retiré de la liste chiffrée');
 } else if (cmd === 'verifier') {
   const code = clubCode(args[0]);
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);

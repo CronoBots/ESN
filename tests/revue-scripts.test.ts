@@ -185,6 +185,21 @@ describe('scripts/roster.mjs nouvelle-cle', () => {
   }, 60_000);
 });
 
+describe('scripts/roster.mjs contact', () => {
+  it('ajoute le contact chiffré, le garde quand la liste est refaite, puis le retire', async () => {
+    const dir = await setup({ 'membres.csv': 'A;DUPONT;Emma;2014;F' });
+    const contact = async () => (await decryptRoster(read(dir, 'club-roster.json'), KEY)).contact;
+    expect(run(dir, 'contact', 'Alex', '0400 00 00 00').status).toBe(0);
+    expect(readFileSync(join(dir, 'data/club-roster.json'), 'utf8')).not.toContain('0400');
+    expect(await contact()).toEqual({ name: 'Alex', phone: '0400 00 00 00' });
+    expect(run(dir, 'chiffrer', 'membres.csv').status).toBe(0);
+    expect(await contact()).toEqual({ name: 'Alex', phone: '0400 00 00 00' });
+    expect(run(dir, 'contact', 'Alex', 'abc').status).not.toBe(0);
+    expect(run(dir, 'contact', '--retirer').status).toBe(0);
+    expect(await contact()).toBeUndefined();
+  }, 60_000);
+});
+
 describe('scripts/roster.mjs chiffrer', () => {
   it('scripts-6 : refuse une autre clé que celle de la liste publiée, sauf --nouveau-code ; sans clé, explique où la trouver', async () => {
     const dir = await setup({ 'membres.csv': 'A;DUPONT;Emma;2014;F' });

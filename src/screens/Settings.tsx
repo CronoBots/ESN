@@ -13,6 +13,7 @@ import { computePbFlags } from '../lib/stats';
 import type { Swim } from '../store/types';
 import { isStandalone, promptInstall } from './Install';
 import { openShareApp, openShareDemo } from '../components/Invite';
+import { AppContact } from '../components/AppContact';
 import { openClubRequest, openFeedback } from '../components/Feedback';
 import { setUsageOff, usageOff } from '../lib/usage';
 import { syncLive } from '../lib/liveResults';
@@ -199,6 +200,8 @@ export function Settings() {
                   <Row icon="info" iconBg="#8e8e93" title="À propos" chevron onClick={() => navigate('/about')} />
                 </div>
               </Section>
+
+              <AppContact />
 
               <Section>
                 <div className="list">

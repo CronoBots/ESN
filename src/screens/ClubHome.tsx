@@ -1,5 +1,6 @@
 import { NavBar, Row, Section } from '../components/ui';
 import { ClubEquipment, ClubInfos, ClubKnowHow, ClubSchedule } from '../components/ClubNews';
+import { AppContact } from '../components/AppContact';
 import { CLUB } from '../club';
 import { useWide } from '../components/Desk';
 import { HeadActions } from '../components/HeadActions';
@@ -18,15 +19,18 @@ import { isDemo } from '../lib/demo';
 export function ClubHome() {
   const wide = useWide();
   const info = (
-    <Section title="Contact et accès" footer={CLUB.sections.join(' · ')}>
-      <div className="list">
-        <Row title={CLUB.legal} sub={`Fondé en ${CLUB.founded} · ${CLUB.pool}`} />
-        <Row title={CLUB.address} sub="Adresse" />
-        <Row title="Téléphone" value={CLUB.phone} />
-        <Row title="E-mail" value={CLUB.email} />
-        <Row title="Site du club" href={CLUB.website} external />
-      </div>
-    </Section>
+    <>
+      <Section title="Contact et accès" footer={CLUB.sections.join(' · ')}>
+        <div className="list">
+          <Row title={CLUB.legal} sub={`Fondé en ${CLUB.founded} · ${CLUB.pool}`} />
+          <Row title={CLUB.address} sub="Adresse" />
+          <Row title="Téléphone" value={CLUB.phone} />
+          <Row title="E-mail" value={CLUB.email} />
+          <Row title="Site du club" href={CLUB.website} external />
+        </div>
+      </Section>
+      <AppContact />
+    </>
   );
   return (
     <>

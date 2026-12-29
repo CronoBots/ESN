@@ -43,12 +43,19 @@ export interface RosterAlias {
   birthYear?: number;
 }
 
+/** Personne à contacter pour l'application, affichée aux familles du club seulement. */
+export interface RosterContact {
+  name: string;
+  phone: string;
+}
+
 export interface Roster {
   club: string;
   /** AAAA-MM-JJ */
   updated: string;
   groups: RosterGroup[];
   members: RosterMember[];
+  contact?: RosterContact;
 }
 
 /** Historique swimrankings des nageurs du club (texte d'import par nageur). */
@@ -393,12 +400,15 @@ export function validateRoster(raw: unknown): Roster {
     if (!m.aliases.length) delete m.aliases;
   }
   const ids = [...new Set(members.map((m) => m.group).filter((g): g is string => !!g))].sort();
+  const contact = { name: clean(r.contact?.name), phone: clean(r.contact?.phone) };
+  if (contact.phone && !/^(\+|0)[\d ./-]{8,18}$/.test(contact.phone)) throw new Error('Numéro de téléphone du contact invalide');
   const named = new Map((r.groups ?? []).map((g) => [clean(g.id).toUpperCase(), clean(g.name)]));
   return {
     club: clean(r.club) || 'Ecole Seraing Natation',
     updated: clean(r.updated) || new Date().toISOString().slice(0, 10),
     groups: ids.map((id) => ({ id, name: named.get(id) || `Groupe ${id}` })),
     members,
+    ...(contact.name && contact.phone ? { contact } : {}),
   };
 }
 
