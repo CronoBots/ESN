@@ -1,0 +1,41 @@
+name: Message du club
+
+# Message ponctuel aux abonnés « Infos du club » (vœux…) : texte, heure d'envoi et appareil d'essai sont dans la base
+# privée (esn_private.settings, ligne club_message), jamais ici. À la publication de ce fichier : l'essai part vers le
+# seul appareil d'essai. Le jour dit : envoi à tous, une seule fois (plusieurs passages, GitHub pouvant avoir du retard ;
+# le premier attend l'heure prévue). Ligne retirée de la base : rien ne part.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/club-message.yml']
+  schedule:
+    - cron: '12 8 31 12 *'
+    - cron: '32 8 31 12 *'
+    - cron: '7 9 31 12 *'
+    - cron: '37 9 31 12 *'
+    - cron: '17 10 31 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: club-message
+  cancel-in-progress: false
+
+jobs:
+  message:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx rolldown -c scripts/notify-club.rolldown.config.mjs
+      - run: node .notify-build/notify-club.mjs message
+        env:
+          ESN_PUSH_TOKEN: ${{ secrets.ESN_PUSH_TOKEN }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

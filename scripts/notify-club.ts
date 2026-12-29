@@ -9,6 +9,9 @@
  * annoncée par le club (infos « horaires ») aux téléphones qui ont choisi le rappel la veille (vers 18 h) ou le jour
  * même (3 heures avant), seulement pour les groupes de leurs nageurs suivis. Chaque rappel part une seule fois.
  *
+ * Avec l'argument « message » (.github/workflows/club-message.yml) : message ponctuel à tous les abonnés (vœux…), lu
+ * dans la base privée ; essai vers un seul appareil d'abord, puis envoi à l'heure prévue. Son texte n'est jamais affiché.
+ *
  * Lancé par .github/workflows/club-news.yml, regroupé pour Node par rolldown. Variables :
  *   ESN_PUSH_TOKEN      jeton du robot (base des abonnements)       — secret GitHub
  *   VAPID_PRIVATE_KEY   clé privée des notifications                — secret GitHub
@@ -23,6 +26,7 @@ import { decryptRoster } from '../src/lib/roster';
 // @ts-expect-error script Node sans types
 import { robotClubKey } from './club-key.mjs';
 import { dueTrainingReminders, freshClubNews, parseClubCalendar } from '../src/lib/clubCalendar';
+import { messagePhase, parseClubMessage } from '../src/lib/clubMessage';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
 
 const TOKEN = process.env.ESN_PUSH_TOKEN ?? '';
@@ -110,9 +114,12 @@ interface Message {
 }
 
 /** Envoi de chaque message (une seule fois) aux téléphones abonnés à son type et qui suivent un nageur de ses groupes. */
-async function send(messages: Message[], groupOf: Map<string, string>, ttl: number): Promise<{ sent: number; subs: number }> {
+async function send(messages: Message[], groupOf: Map<string, string>, ttl: number, device?: string): Promise<{ sent: number; subs: number }> {
   const reaches = (s: Pick<Sub, 'swimmers'>, groups: string[]) => !groups.length || s.swimmers.some((k) => groups.includes(groupOf.get(k) ?? ''));
-  const subs = await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN });
+  const all = await rpc<Sub[]>('esn_robot_subscriptions', { p_token: TOKEN });
+  // Essai : le seul appareil dont l'abonnement a cette empreinte
+  const subs = device === undefined ? all : all.filter((s) => createHash('sha256').update(s.endpoint).digest('hex').slice(0, 16) === device);
+  if (device !== undefined && subs.length !== 1) throw new Error('appareil d’essai introuvable');
   webpush.setVapidDetails('https://cronobots.github.io/ESN/', VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY ?? '');
   let sent = 0;
   const dropped = new Set<string>();
@@ -180,9 +187,32 @@ async function trainings() {
   console.log(`Rappels d’entraînement : ${due.length} séance(s), ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s).`);
 }
 
-const MODE = process.argv[2] === 'entrainements' ? 'trainings' : 'news';
+async function message() {
+  if (!TOKEN) throw new Error('jeton du robot absent');
+  const read = async () => parseClubMessage(await rpc<string | null>('esn_robot_message', { p_token: TOKEN }));
+  let m = await read();
+  if (!m) return console.log('Message du club : aucun.');
+  const toSend = (key: string): Message[] => [{ key, title: m!.title, body: m!.body, groups: [], kind: 'club', url: './#/' }];
+  if (DRY) return console.log(`[essai] message ${m.id} : ${messagePhase(m.sendAt, Date.now())}`);
+  if (m.test) {
+    const { sent } = await send(toSend(`message|${m.id}|essai`), new Map(), 6 * 3600, m.test);
+    console.log(`Message du club : essai, ${sent} envoi(s) (0 : déjà fait).`);
+  }
+  if (messagePhase(m.sendAt, Date.now()) === 'wait') {
+    await sleep(Math.max(0, Date.parse(m.sendAt) - Date.now()) + 1000);
+    // Relu à l'heure dite : corrigé ou annulé entre-temps
+    m = await read();
+    if (!m) return console.log('Message du club : annulé.');
+  }
+  const phase = messagePhase(m.sendAt, Date.now());
+  if (phase !== 'send') return console.log(`Message du club : pas d’envoi à tous maintenant (${phase}).`);
+  const { sent, subs } = await send(toSend(`message|${m.id}`), new Map(), 12 * 3600);
+  console.log(`Message du club : ${sent} envoi(s) vers ${subs} téléphone(s) abonné(s) (0 : déjà fait).`);
+}
 
-(MODE === 'trainings' ? trainings() : news()).catch((e) => {
-  console.error(`${MODE === 'trainings' ? 'Rappels d’entraînement' : 'Infos du club'} : ${(e as Error).message}`);
+const MODE = process.argv[2] === 'entrainements' ? 'trainings' : process.argv[2] === 'message' ? 'message' : 'news';
+
+(MODE === 'trainings' ? trainings() : MODE === 'message' ? message() : news()).catch((e) => {
+  console.error(`${MODE === 'trainings' ? 'Rappels d’entraînement' : MODE === 'message' ? 'Message du club' : 'Infos du club'} : ${(e as Error).message}`);
   process.exitCode = 1;
 });
