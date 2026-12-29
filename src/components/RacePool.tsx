@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Segmented } from './ui';
+import { Icon } from './Icon';
+import { courseLabel } from '../lib/events';
+import { raceAt, type Race } from '../lib/raceSim';
+import { formatDelta, formatNumber, formatTime } from '../lib/time';
+import type { Course } from '../store/types';
+
+const NB = '\u00a0';
+const SPEEDS = ['1', '2', '5', '10'] as const;
+type Speed = (typeof SPEEDS)[number];
+
+const mps = (v: number) => `${formatNumber(v, 2, 2)}${NB}m/s`;
+const defaultSpeed = (distance: number): Speed => (distance <= 100 ? '1' : distance <= 200 ? '2' : distance <= 400 ? '5' : '10');
+
+export interface RaceLane {
+  id: string;
+  name: string;
+  race: Race;
+  /** Pastille : photo du nageur, ou quelques lettres. */
+  mark: ReactNode;
+  color?: string;
+  /** Temps à battre, en transparent. */
+  ghost?: boolean;
+  /** Nageur de la page, mis en valeur dans une série. */
+  me?: boolean;
+}
+
+/** Le bassin : un couloir par nageur, chronomètre et commandes. Les positions sont écrites directement à chaque image. */
+export function RacePool({
+  lanes,
+  distance,
+  course,
+  ranks,
+  children,
+}: {
+  lanes: RaceLane[];
+  distance: number;
+  course: Course;
+  /** Série d'une compétition : couloirs plus fins, place de chacun pendant la course et à l'arrivée. */
+  ranks?: boolean;
+  children?: ReactNode;
+}) {
+  const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(defaultSpeed(distance));
+  const box = useRef<HTMLDivElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLInputElement>(null);
+  const now = useRef(0);
+  const total = Math.max(...lanes.map((l) => l.race.totalCs));
+  const firstCs = Math.min(...lanes.filter((l) => !l.ghost).map((l) => l.race.totalCs));
+
+  const paint = () => {
+    const t = Math.min(now.current, total);
+    if (clock.current) clock.current.textContent = formatTime(Math.floor(t));
+    if (bar.current) {
+      bar.current.value = String(t);
+      bar.current.setAttribute('aria-valuetext', formatTime(Math.floor(t)));
+    }
+    // Place en cours de course (distance parcourue), puis à l'arrivée (temps)
+    const states = lanes.map((l) => raceAt(l.race, t));
+    const ahead = (a: number, b: number) =>
+      states[a].done || states[b].done ? lanes[a].race.totalCs < lanes[b].race.totalCs : states[a].m > states[b].m + 1e-6;
+    lanes.forEach((l, i) => {
+      const row = box.current?.children[i] as HTMLElement | undefined;
+      if (!row) return;
+      const s = states[i];
+      const mover = row.querySelector<HTMLElement>('.race-mover');
+      if (mover) {
+        mover.style.transform = `translate3d(${(s.x * 100).toFixed(3)}%, 0, 0)`;
+        mover.dataset.dir = s.dir === 1 ? 'out' : 'back';
+        mover.dataset.moving = String(t > 0 && !s.done);
+      }
+      const info = row.querySelector<HTMLElement>('.race-info');
+      if (info) {
+        const gap = l.race.totalCs - firstCs;
+        const place = ranks && t > 0 ? 1 + lanes.filter((_, k) => k !== i && ahead(k, i)).length : 0;
+        const rank = place ? `${place}${place === 1 ? 'er' : 'e'} · ` : '';
+        info.textContent = s.done
+          ? `${rank}${formatTime(l.race.totalCs)}${!l.ghost && gap > 0 ? ` (${formatDelta(gap)})` : ''}`
+          : t === 0
+            ? formatTime(l.race.totalCs)
+            : `${rank}${Math.floor(s.m)}${NB}m · ${mps(s.speed)}`;
+      }
+    });
+  };
+
+  // Nageurs ou repères changés : même instant, nouvelles positions
+  useEffect(() => {
+    now.current = Math.min(now.current, total);
+    paint();
+  });
+
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(ts) {
+      // Onglet resté en arrière-plan : la course reprend où elle en était
+      const dt = Math.min(100, Math.max(0, ts - last));
+      last = ts;
+      now.current += (dt / 10) * Number(speed);
+      paint();
+      if (now.current >= total) {
+        now.current = total;
+        setPlaying(false);
+        setEnded(true);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, speed, lanes, total]);
+
+  const toggle = () => {
+    if (!playing && now.current >= total) now.current = 0;
+    setEnded(false);
+    setPlaying((p) => !p);
+  };
+
+  return (
+    <div className="card race-card">
+      <div className="race-top">
+        <span className="race-clock tnum" ref={clock}>
+          0.00
+        </span>
+        <span className="muted small">
+          {Math.max(1, distance / (course === 'SCM' ? 25 : 50))}
+          {NB}longueur{distance / (course === 'SCM' ? 25 : 50) > 1 ? 's' : ''} de {course === 'SCM' ? 25 : 50}
+          {NB}m
+        </span>
+      </div>
+      <div className={`race-pool${ranks ? ' compact' : ''}`} ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.name} ${formatTime(l.race.totalCs)}`).join(', ')}`}>
+        {lanes.map((l) => (
+          <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`}>
+            <div className="race-head">
+              <span className="race-name">{l.name}</span>
+              <span className="race-info tnum" />
+            </div>
+            <div className="race-track">
+              <div className="race-mover">
+                <span className="race-dot" style={l.color ? { borderColor: l.color, color: l.color } : undefined}>
+                  {typeof l.mark === 'string' ? <span className="race-mark">{l.mark}</span> : l.mark}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="race-scale muted tnum" aria-hidden="true">
+        <span>Départ</span>
+        <span>
+          {course === 'SCM' ? 25 : 50}
+          {NB}m
+        </span>
+      </div>
+      <input
+        ref={bar}
+        className="race-bar"
+        type="range"
+        min={0}
+        max={total}
+        step={1}
+        defaultValue={0}
+        aria-label="Avancement de la course"
+        onInput={(e) => {
+          now.current = Number(e.currentTarget.value);
+          setEnded(now.current >= total);
+          paint();
+        }}
+      />
+      <div className="race-controls">
+        <button className="btn" onClick={toggle}>
+          <Icon name={playing ? 'pause' : ended ? 'refresh' : 'play'} /> {playing ? 'Pause' : ended ? 'Rejouer' : 'Nager'}
+        </button>
+        <Segmented ariaLabel="Vitesse de lecture" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ id: s, label: `×${s}` }))} />
+      </div>
+      {children}
+    </div>
+  );
+}

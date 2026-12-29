@@ -10393,6 +10393,66 @@ html.scroll-lock body {
   font-weight: 700;
 }
 
+.race-pool.compact .race-lane {
+  padding: 3px 8px 5px;
+}
+
+.race-pool.compact .race-head {
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.race-pool.compact .race-track {
+  height: 24px;
+  margin-right: 24px;
+}
+
+.race-pool.compact .race-track::before {
+  left: 12px;
+  right: -12px;
+}
+
+.race-pool.compact .race-dot {
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+  background: #0b3f78;
+}
+
+.race-pool.compact .race-dot::before {
+  top: 5px;
+  height: 10px;
+}
+
+.race-pool.compact .race-mark {
+  font-size: 10px;
+}
+
+.race-pool.compact .race-name {
+  font-weight: 500;
+}
+
+/* Le nageur de la page : son couloir éclairé */
+.race-lane.me {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.race-pool.compact .race-lane.me .race-name {
+  font-weight: 700;
+}
+
+.heat-replay-btn {
+  margin-bottom: 10px;
+}
+
+.heat-replay {
+  margin-bottom: 16px;
+}
+
+.heat-replay .race-card {
+  margin-top: 0;
+}
+
 .race-scale {
   display: flex;
   justify-content: space-between;

@@ -9,6 +9,8 @@ import { useData } from '../store/store';
 import { todayISO, swimDate } from '../lib/dates';
 import { formatDelta, formatTime } from '../lib/time';
 import { placeLabel } from '../lib/text';
+import { canReplay } from '../lib/heatReplay';
+import { HeatReplay } from './HeatReplay';
 import { entryNote } from '../lib/entryTargets';
 
 /** « DUPONT, Hugo » → « Hugo DUPONT » (les feuilles de résultats écrivent « DUPONT Hugo »). */
@@ -177,6 +179,8 @@ function useSheet(meet: Meet, swim: Swim) {
  */
 export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim; swimmer: Swimmer; pb?: Swim }) {
   const { sheet, live } = useSheet(meet, swim);
+  /** Série en train d'être revue dans le bassin. */
+  const [replay, setReplay] = useState<number | null>(null);
   const [heatView, setHeatView] = useState<'mine' | 'all'>('mine');
   // Un seul classement publié, tous âges : classement par année de naissance calculé (jamais pour une catégorie
   // officielle de plusieurs années, « 11 - 12 ans » : nés en 2014 et en 2015 s'y disputent le même podium)
@@ -262,6 +266,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const unit = swim.round === 'FINAL' ? 'Finale' : swim.round === 'SEMI' ? 'Demi-finale' : 'Série';
   const units = swim.round === 'FINAL' ? 'finales' : swim.round === 'SEMI' ? 'demi-finales' : 'séries';
   const swum = swim.timeCs != null || swim.status !== 'OK';
+  // Relais : une équipe par ligne et une distance par nageur, la course ne se rejoue pas
+  const relay = !!sheet.header.distance && sheet.header.distance !== swim.distance;
   // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
   const medals = swim.round === 'TIM' || swim.round === 'FINAL';
   return (
@@ -316,6 +322,12 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                   {h.start ? ` · ≈ ${h.start}` : ''}
                 </div>
               )}
+              {canReplay(h, relay) && (
+                <button className="btn secondary block heat-replay-btn" aria-expanded={replay === h.heat} onClick={() => setReplay((n) => (n === h.heat ? null : h.heat))}>
+                  <Icon name={replay === h.heat ? 'close' : 'play'} /> {replay === h.heat ? 'Fermer le bassin' : 'Revoir la course'}
+                </button>
+              )}
+              {replay === h.heat && canReplay(h, relay) && <HeatReplay heat={h} swim={swim} swimmer={swimmer} />}
               <div className="list">
                 {h.rows.map((r, i) => (
                   <RankRow key={i} row={r} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />

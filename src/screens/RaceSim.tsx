@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useData } from '../store/store';
 import { fullName, swimsOf, useSelectedSwimmer } from '../store/hooks';
 import { Avatar, Empty, NavBar, Section, Segmented } from '../components/ui';
@@ -10,21 +10,16 @@ import { COURSES, STROKES, courseLabel, distancesFor, eventLabel, isValidEvent }
 import { countsForRecords } from '../lib/stats';
 import { gridLabel, levelStatus } from '../lib/levels';
 import { clubRecordLines } from '../lib/clubRecordLines';
-import { buildRace, clubPacing, groupLaps, measuredMarks, raceAt, type Race } from '../lib/raceSim';
+import { RacePool, type RaceLane as Lane } from '../components/RacePool';
+import { buildRace, clubPacing, groupLaps, measuredMarks } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
-import { formatDelta, formatNumber, formatTime } from '../lib/time';
+import { formatNumber, formatTime } from '../lib/time';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
 
 /** Nageurs dans le bassin en même temps. */
 const MAX_LANES = 4;
 const COLORS = ['#ffd23f', '#ff7a4d', '#4ff0a8', '#ff9bd2'];
 const NB = '\u00a0';
-const SPEEDS = ['1', '2', '5', '10'] as const;
-type Speed = (typeof SPEEDS)[number];
-
-const mps = (v: number) => `${formatNumber(v, 2, 2)}${NB}m/s`;
-const defaultSpeed = (distance: number): Speed => (distance <= 100 ? '1' : distance <= 200 ? '2' : distance <= 400 ? '5' : '10');
-
 /** Repère transparent : un temps à battre qui nage dans son propre couloir. */
 interface Ghost {
   id: string;
@@ -37,15 +32,6 @@ interface Ghost {
   detail: string;
   cs: number;
   swim?: Swim;
-}
-
-interface Lane {
-  id: string;
-  name: string;
-  race: Race;
-  color?: string;
-  swimmer?: Swimmer;
-  ghost?: Ghost;
 }
 
 function parseQuery(query: URLSearchParams) {
@@ -138,12 +124,12 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     swimmers.forEach((sw, i) => {
       const s = swimOf(sw.id);
       const race = s && buildRace(s, course, pacing);
-      if (race) out.push({ id: sw.id, name: sw.firstName, race, color: COLORS[i], swimmer: sw });
+      if (race) out.push({ id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
     });
     for (const g of ghosts) {
       if (!ghostIds.includes(g.id)) continue;
       const race = buildRace({ distance, stroke, timeCs: g.cs, splits: g.swim?.splits, splitEvery: g.swim?.splitEvery }, course, pacing);
-      if (race) out.push({ id: g.id, name: g.label, race, ghost: g });
+      if (race) out.push({ id: g.id, name: g.label, race, ghost: true, mark: g.mark });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,7 +161,7 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     );
 
   const refSwim = reference && swimOf(reference.id);
-  const real = lanes.filter((l) => l.swimmer);
+  const real = lanes.filter((l) => !l.ghost);
   const estimated = lanes.some((l) => l.race.laps.some((x) => !x.measured));
 
   return (
@@ -203,7 +189,7 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
         </div>
 
         {lanes.length > 0 ? (
-          <Pool key={`${course}-${distance}-${stroke}`} lanes={lanes} distance={distance} course={course}>
+          <RacePool key={`${course}-${distance}-${stroke}`} lanes={lanes} distance={distance} course={course}>
             <div className="chips wrap race-quick" role="group" aria-label="Dans le bassin">
               <button className="chip" onClick={pick}>
                 <Icon name="plus" /> Nageur
@@ -214,7 +200,7 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
                 </button>
               ))}
             </div>
-          </Pool>
+          </RacePool>
         ) : (
           <div className="card" style={{ marginTop: 16 }}>
             <Empty icon="stopwatch" title="Pas encore de temps" text={`Aucun ${eventLabel(distance, stroke)} en bassin de ${courseLabel(course)} pour les nageurs choisis.`} />
@@ -369,142 +355,6 @@ function LapTable({ lanes }: { lanes: Lane[] }) {
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-/** Le bassin : un couloir par nageur, chronomètre et commandes. Les positions sont écrites directement à chaque image. */
-function Pool({ lanes, distance, course, children }: { lanes: Lane[]; distance: number; course: Course; children?: ReactNode }) {
-  const [playing, setPlaying] = useState(false);
-  const [ended, setEnded] = useState(false);
-  const [speed, setSpeed] = useState<Speed>(defaultSpeed(distance));
-  const box = useRef<HTMLDivElement>(null);
-  const clock = useRef<HTMLSpanElement>(null);
-  const bar = useRef<HTMLInputElement>(null);
-  const now = useRef(0);
-  const total = Math.max(...lanes.map((l) => l.race.totalCs));
-  const firstCs = Math.min(...lanes.filter((l) => l.swimmer).map((l) => l.race.totalCs));
-
-  const paint = () => {
-    const t = Math.min(now.current, total);
-    if (clock.current) clock.current.textContent = formatTime(Math.floor(t));
-    if (bar.current) {
-      bar.current.value = String(t);
-      bar.current.setAttribute('aria-valuetext', formatTime(Math.floor(t)));
-    }
-    lanes.forEach((l, i) => {
-      const row = box.current?.children[i] as HTMLElement | undefined;
-      if (!row) return;
-      const s = raceAt(l.race, t);
-      const mover = row.querySelector<HTMLElement>('.race-mover');
-      if (mover) {
-        mover.style.transform = `translate3d(${(s.x * 100).toFixed(3)}%, 0, 0)`;
-        mover.dataset.dir = s.dir === 1 ? 'out' : 'back';
-        mover.dataset.moving = String(t > 0 && !s.done);
-      }
-      const info = row.querySelector<HTMLElement>('.race-info');
-      if (info) {
-        const gap = l.race.totalCs - firstCs;
-        info.textContent = s.done
-          ? `${formatTime(l.race.totalCs)}${l.swimmer && gap > 0 ? ` (${formatDelta(gap)})` : ''}`
-          : t === 0
-            ? formatTime(l.race.totalCs)
-            : `${Math.floor(s.m)}${NB}m · ${mps(s.speed)}`;
-      }
-    });
-  };
-
-  // Nageurs ou repères changés : même instant, nouvelles positions
-  useEffect(() => {
-    now.current = Math.min(now.current, total);
-    paint();
-  });
-
-  useEffect(() => {
-    if (!playing) return;
-    let last = performance.now();
-    let frame = requestAnimationFrame(function tick(ts) {
-      // Onglet resté en arrière-plan : la course reprend où elle en était
-      const dt = Math.min(100, Math.max(0, ts - last));
-      last = ts;
-      now.current += (dt / 10) * Number(speed);
-      paint();
-      if (now.current >= total) {
-        now.current = total;
-        setPlaying(false);
-        setEnded(true);
-        return;
-      }
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, lanes, total]);
-
-  const toggle = () => {
-    if (!playing && now.current >= total) now.current = 0;
-    setEnded(false);
-    setPlaying((p) => !p);
-  };
-
-  return (
-    <div className="card race-card">
-      <div className="race-top">
-        <span className="race-clock tnum" ref={clock}>
-          0.00
-        </span>
-        <span className="muted small">
-          {Math.max(1, distance / (course === 'SCM' ? 25 : 50))}
-          {NB}longueur{distance / (course === 'SCM' ? 25 : 50) > 1 ? 's' : ''} de {course === 'SCM' ? 25 : 50}
-          {NB}m
-        </span>
-      </div>
-      <div className="race-pool" ref={box} role="img" aria-label={`Bassin de ${courseLabel(course)} : ${lanes.map((l) => `${l.name} ${formatTime(l.race.totalCs)}`).join(', ')}`}>
-        {lanes.map((l) => (
-          <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}`}>
-            <div className="race-head">
-              <span className="race-name">{l.name}</span>
-              <span className="race-info tnum" />
-            </div>
-            <div className="race-track">
-              <div className="race-mover">
-                <span className="race-dot" style={l.color ? { borderColor: l.color, color: l.color } : undefined}>
-                  {l.swimmer ? <Avatar swimmer={l.swimmer} size={26} /> : <span className="race-mark">{l.ghost!.mark}</span>}
-                </span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="race-scale muted tnum" aria-hidden="true">
-        <span>Départ</span>
-        <span>
-          {course === 'SCM' ? 25 : 50}
-          {NB}m
-        </span>
-      </div>
-      <input
-        ref={bar}
-        className="race-bar"
-        type="range"
-        min={0}
-        max={total}
-        step={1}
-        defaultValue={0}
-        aria-label="Avancement de la course"
-        onInput={(e) => {
-          now.current = Number(e.currentTarget.value);
-          setEnded(now.current >= total);
-          paint();
-        }}
-      />
-      <div className="race-controls">
-        <button className="btn" onClick={toggle}>
-          <Icon name={playing ? 'pause' : ended ? 'refresh' : 'play'} /> {playing ? 'Pause' : ended ? 'Rejouer' : 'Nager'}
-        </button>
-        <Segmented ariaLabel="Vitesse de lecture" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ id: s, label: `×${s}` }))} />
-      </div>
-      {children}
     </div>
   );
 }
