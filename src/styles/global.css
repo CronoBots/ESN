@@ -308,8 +308,8 @@ p a:not([class]),
  * Pas de barre en haut de l'écran : les boutons (retour, ajouter…) et le titre défilent avec la page.
  * Barre d'état « default » (index.html) : heure et batterie en foncé, lisibles sur toutes les versions
  * d'iOS ; iOS ne relit ce réglage qu'à l'installation sur l'écran d'accueil (toutes les familles l'ont).
- * En haut d'un onglet, l'en-tête bleu du club passe sous l'heure ; une fois défilée, la zone de l'heure
- * reprend la couleur du fond (voir « Zone de l'heure » plus bas).
+ * En haut d'un onglet, l'en-tête bleu du club passe sous l'heure ; en défilant, le contenu passe sous l'heure,
+ * dans le flou d'iOS (voir « Zone de l'heure » plus bas).
  */
 .navbar {
   position: relative;
@@ -10111,11 +10111,11 @@ button.pcard-tag:focus-visible {
   display: none;
 }
 
-/* Zone de l'heure et de la batterie (application installée) : bande fixe de la couleur du fond une fois la
-   page défilée et sur les fiches (le contenu passe dessous sans se voir sous l'heure) ; effacée tant que
-   l'en-tête du club est en haut, qui passe alors lui-même sous l'heure. html.past-head est posé au
-   défilement (App.tsx), avec la couleur de la barre d'état (theme-color). Sous les fenêtres (assombrie par
-   leur voile), au-dessus de la page. Ordinateur : bleue, sous la barre de titre (plus bas). */
+/* Zone de l'heure et de la batterie (application installée) : rien n'y est peint sur téléphone, le contenu
+   défile sous l'heure dans le flou d'iOS. La zone sert de repère au défilement : html.past-head (App.tsx)
+   dès que l'en-tête du club est passé dessous, avec la couleur de la barre d'état (theme-color).
+   Ordinateur : bande bleue sous la barre de titre de la fenêtre (plus bas), effacée tant que l'en-tête du
+   club est en haut. Sous les fenêtres, au-dessus de la page. */
 html.pwa body::before {
   content: '';
   position: fixed;
@@ -10124,7 +10124,7 @@ html.pwa body::before {
   right: 0;
   z-index: 50;
   height: var(--safe-top);
-  background: var(--bg);
+  background: transparent;
   pointer-events: none;
   transition: opacity 0.15s ease;
 }

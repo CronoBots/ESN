@@ -255,11 +255,11 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/<noscript>\s*<style>[^<]*#splash\s*\{\s*display:\s*none/);
   });
 
-  it('barre d’état « default » : heure foncée, pas de bande bleue sous l’heure une fois la page défilée', () => {
+  it('barre d’état « default » : heure foncée ; en défilant, le contenu passe sous l’heure dans le flou d’iOS', () => {
     expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
     expect(html).toMatch(/name="theme-color" content="#1f4fc4"/);
     const strip = css.slice(css.indexOf('html.pwa body::before {'));
-    expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: var\(--bg\);/);
+    expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: transparent;/);
     expect(css).toMatch(/html\.pwa:not\(\.past-head\):has\(\.page-head:not\(\.plain\)\) body::before \{\s*opacity: 0;/);
     // Barre d'état et barre du navigateur : couleur du fond une fois défilée (bleue sur ordinateur)
     const theme = readFileSync('src/lib/theme.ts', 'utf8');
