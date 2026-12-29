@@ -583,14 +583,15 @@ export function NavBar({
 /* ------------------------------------------------------------------------ */
 
 const AVATAR_GRADIENTS = [
-  ['#0a84ff', '#5e5ce6'],
-  ['#ff375f', '#ff9f0a'],
-  ['#30d158', '#00a3a3'],
-  ['#bf5af2', '#5e5ce6'],
-  ['#ff2d92', '#bf5af2'],
-  ['#ff9f0a', '#ff453a'],
-  ['#64d2ff', '#0a84ff'],
-  ['#8e8e93', '#48484a'],
+  // Initiales blanches lisibles sur les deux couleurs de chaque dégradé (4,8:1 et plus)
+  ['#1f6fe0', '#4b47c9'],
+  ['#d81b4a', '#b04f00'],
+  ['#14803a', '#00767a'],
+  ['#9333c9', '#4b47c9'],
+  ['#d0186f', '#9333c9'],
+  ['#b04f00', '#cf2e24'],
+  ['#0a78ad', '#1f5fd0'],
+  ['#6b6b72', '#48484a'],
 ];
 
 export function Avatar({

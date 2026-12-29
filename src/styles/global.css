@@ -7682,8 +7682,17 @@ button.pcard-tr:active {
   background: var(--accent-soft);
 }
 /* Vert plus foncé sur la ligne teintée : l'écart reste lisible au soleil */
-.pool-row.mine .good {
+.pool-row.mine .good,
+.heat-row.mine .rank-gain {
   color: #0d6a29;
+}
+/* Thème foncé : le vert clair du thème (le vert foncé disparaissait sur la ligne bleu nuit) */
+[data-theme='dark'] .pool-row.mine .good,
+[data-theme='dark'] .heat-row.mine .rank-gain {
+  color: var(--success);
+}
+.pool-row.mine .badge.first {
+  background: var(--card);
 }
 
 /* Série et ligne : en gros, c'est ce que l'entraîneur cherche du regard */
@@ -7715,10 +7724,10 @@ button.pcard-tr:active {
   .pool-row + .pool-row::before {
     left: 61px;
   }
-  .pool-name {
+  .pool-row .pool-name {
     font-size: 17px;
   }
-  .pool-time {
+  .pool-row .pool-time {
     font-size: 21px;
   }
 }
