@@ -345,7 +345,8 @@ function LapTable({ lanes }: { lanes: Lane[] }) {
         <tbody>
           {passages(lanes.map((l) => l.race)).map((m) => {
             const times = lanes.map((l) => l.race.points.find((p) => p.m === m)?.cs);
-            const best = Math.min(...times.map((x) => x ?? Infinity));
+            // Le plus rapide : seulement si le temps est publié pour tous
+            const best = times.every((x) => x != null) ? Math.min(...times.map((x) => x!)) : null;
             return (
               <tr key={m}>
                 <td>

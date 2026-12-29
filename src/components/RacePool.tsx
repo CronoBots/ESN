@@ -102,7 +102,7 @@ export function RacePool({
             ? l.before && beforeLabel
               ? `${beforeLabel} ${formatTime(l.before.totalCs)}`
               : formatTime(l.race.totalCs)
-            : `${rank}moy. ${mps(s.speed)}`;
+            : `${rank}${mps(s.speed)}`;
       }
     });
   };
