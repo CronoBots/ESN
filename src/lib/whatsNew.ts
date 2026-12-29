@@ -34,7 +34,7 @@ export const RELEASES: Release[] = [
       {
         icon: 'check',
         title: 'Uniquement des données officielles',
-        text: '611 courses retrouvées, plus de 3 800 complétées avec leurs temps de passage publiés ; seules les heures données par l’organisateur sont affichées.',
+        text: '634 courses retrouvées, plus de 3 800 complétées avec leurs temps de passage publiés ; seules les heures données par l’organisateur sont affichées.',
       },
       {
         icon: 'pool',
