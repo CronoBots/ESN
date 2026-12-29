@@ -549,6 +549,8 @@ export function MeetDetail({ id }: { id: string }) {
   // portent sur tout le club (titrées comme telles) et l'agenda ne reçoit que les dates, sans alarme.
   const mine = mineGroups.flatMap((g) => g.swims);
 
+  const sessions = isPast ? null : sessionsNote(bySwimmer.flatMap((g) => g.swims), !!meet.endDate && meet.endDate !== meet.startDate);
+
   /** Aller à une partie de la page (défilement doux seulement sur une courte distance). */
   const jumpTo = (target: string, retry = true) => {
     const el = document.getElementById(target);
@@ -592,7 +594,6 @@ export function MeetDetail({ id }: { id: string }) {
             {[...days.entries()].map(([day, ds]) => (
               <div key={day}>
                 <div className="group-head">{swimLongDay(ds[0])}</div>
-                {sessionsNote(ds, false) && <p className="muted small session-note">{sessionsNote(ds, false)}</p>}
                 {ds.map((s) => {
                   const pb = pbFlags.get(s.id);
                   const prev = bestOf(swimmer.id, s);
@@ -753,6 +754,9 @@ export function MeetDetail({ id }: { id: string }) {
             />
           )}
         </div>
+
+        {/* Heures de passage pas encore connues : début des sessions, une seule fois pour toute la page */}
+        {sessions && <p className="muted small session-note">{sessions}</p>}
 
         {/* Avant la compétition : infos pratiques du club (piscine, horaires, absence à signaler) */}
         {hasPractical(clubEv) && meet.startDate > today && (
