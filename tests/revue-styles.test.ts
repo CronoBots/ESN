@@ -267,6 +267,15 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(readFileSync('src/App.tsx', 'utf8')).toContain('syncThemeColor();');
   });
 
+  it('fenêtre ouverte (recherche) : la page derrière reste figée à sa place, rendue à la fermeture', () => {
+    expect(css).toMatch(/html\.scroll-lock body \{[^}]*position: fixed;[^}]*top: calc\(-1 \* var\(--lock-y, 0px\)\);/);
+    const ui = readFileSync('src/components/ui.tsx', 'utf8');
+    expect(ui).toContain("root.classList.add('scroll-lock');");
+    expect(ui).toContain("if (restore && y) window.scrollTo({ top: y, behavior: 'instant' });");
+    expect(ui).not.toContain("document.body.style.overflow");
+    expect(readFileSync('src/lib/scrollMemory.ts', 'utf8')).toContain("getPropertyValue('--lock-y')");
+  });
+
   it('ordinateur : barre de titre de la fenêtre au bleu du club, déplaçable, toujours reconnue comme installée', () => {
     const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
     expect(manifest.display_override).toEqual(['window-controls-overlay']);

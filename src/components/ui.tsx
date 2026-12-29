@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon';
 import { haptic } from '../lib/motion';
 import { useTheme } from '../lib/theme';
 import { markPhotoFailed, markPhotoLoaded, photoFailed, swimmerPhotoUrls } from '../lib/photo';
-import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer } from '../router';
+import { bindLayers, goBack, isLayerAbove, popLayer, pushLayer, useRoute } from '../router';
 import { STROKE_BY_ID } from '../lib/events';
 import { formatDelta, formatDeltaPct } from '../lib/time';
 import { getState } from '../store/store';
@@ -158,16 +158,55 @@ function canScrollInside(target: EventTarget | null, dx: number, dy: number): bo
   return false;
 }
 
+/**
+ * Page figée derrière une fenêtre ouverte, à sa place : sur iPhone, le clavier de la recherche (champ
+ * focalisé à l'ouverture) faisait défiler la page derrière la fenêtre. Position rendue à la fermeture ;
+ * scrollMemory lit --lock-y si on change de page depuis la fenêtre.
+ */
+let pageLock: { y: number } | null = null;
+function lockPage() {
+  if (pageLock) return;
+  const y = Math.max(0, Math.round(window.scrollY));
+  pageLock = { y };
+  const root = document.documentElement;
+  root.style.setProperty('--lock-y', `${y}px`);
+  root.classList.add('scroll-lock');
+}
+function unlockPage(restore: boolean) {
+  if (!pageLock) return;
+  const { y } = pageLock;
+  pageLock = null;
+  const root = document.documentElement;
+  root.classList.remove('scroll-lock');
+  root.style.removeProperty('--lock-y');
+  if (restore && y) window.scrollTo({ top: y, behavior: 'instant' });
+}
+
 export function UiHost() {
   const state = useUi();
   const anyOpen = state.sheets.length > 0 || !!state.action;
+  // Nouvelle page ouverte depuis une fenêtre (résultat de recherche) : elle part de son propre haut, sans
+  // reprendre la position de l'ancienne (avant le déblocage ci-dessous, d'où l'ordre des deux effets)
+  const raw = useRoute().raw;
+  const lockedRaw = useRef(raw);
+  useLayoutEffect(() => {
+    if (lockedRaw.current === raw) return;
+    lockedRaw.current = raw;
+    unlockPage(false);
+  }, [raw]);
+  useLayoutEffect(() => {
+    if (anyOpen) {
+      lockedRaw.current = raw;
+      lockPage();
+    } else unlockPage(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anyOpen]);
   // Fenêtre ouverte : la page derrière n'est plus atteignable au clavier ni par un lecteur d'écran
   useEffect(() => {
     const root = document.getElementById('root');
     if (root) root.inert = anyOpen;
   }, [anyOpen]);
   useEffect(() => {
-    document.body.style.overflow = anyOpen ? 'hidden' : '';
     if (!anyOpen) return;
     // Fenêtre ouverte : un glissé ne fait défiler que la liste de la fenêtre, et seulement si elle
     // peut encore défiler dans ce sens. Sinon rien ne bouge : ni la page derrière, ni (iPhone, clavier

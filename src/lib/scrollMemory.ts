@@ -35,7 +35,10 @@ if (typeof document !== 'undefined') {
 
 /** Place actuelle, relevée juste avant de quitter la page. */
 export function currentSpot(): Spot {
-  const y = Math.max(0, Math.round(window.scrollY));
+  // Page figée derrière une fenêtre ouverte (ui.tsx) : sa position est gardée dans --lock-y
+  const root = document.documentElement;
+  const locked = root.classList.contains('scroll-lock') ? parseFloat(root.style.getPropertyValue('--lock-y')) : NaN;
+  const y = Math.max(0, Math.round(Number.isFinite(locked) ? locked : window.scrollY));
   const el = touched && Date.now() - touched.at < 1000 && touched.el.isConnected ? touched.el : null;
   touched = null;
   if (!el) return y ? { y } : TOP;

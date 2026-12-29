@@ -10197,3 +10197,14 @@ html.wco .skip-link {
     background: linear-gradient(var(--status-bar) 0 var(--safe-top), var(--card) 0);
   }
 }
+
+/* Fenêtre ouverte : la page derrière est figée à sa place (iPhone : le clavier de la recherche ne la fait
+   plus défiler) ; html.scroll-lock et --lock-y posés par UiHost (ui.tsx), position rendue à la fermeture.
+   La barre latérale (collante) reste en haut de l'écran. */
+html.scroll-lock body {
+  position: fixed;
+  top: calc(-1 * var(--lock-y, 0px));
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
