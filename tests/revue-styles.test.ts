@@ -284,7 +284,7 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/wco\.matches \|\| navigator\.standalone === true \? 'pwa' : 'web'/);
     expect(css).toMatch(/html\.wco \{\s*--safe-top: env\(titlebar-area-height, 33px\);/);
     expect(css).toMatch(/html\.wco body::before \{\s*background: var\(--waves\) var\(--waves-x\) 0 \/ 160px 34px repeat-x, var\(--status-bar\);/);
-    expect(css).toMatch(/html\.wco \.sidebar \{\s*background:\s*var\(--waves\) var\(--waves-x\) 0/);
+    expect(css).toMatch(/html\.wco \.sidebar \{[^}]*background:\s*var\(--waves\) var\(--waves-x\) 0/);
     expect(css).toMatch(/html\.wco \.titlebar \{[^}]*app-region: drag;/);
     expect(css).toMatch(/html\.wco \.sheet,[^{]*\{[^}]*app-region: no-drag;/);
     for (const f of ['src/lib/push.ts', 'src/lib/usage.ts', 'src/screens/Install.tsx']) {
