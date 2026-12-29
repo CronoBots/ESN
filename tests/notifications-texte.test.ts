@@ -17,7 +17,6 @@ const resultMessage = (...a: Parameters<typeof txt.resultMessage>) => msg(txt.re
 const resultsMessage = (...a: Parameters<typeof txt.resultsMessage>) => msg(txt.resultsMessage(...a));
 const soonMessage = (...a: Parameters<typeof txt.soonMessage>) => msg(txt.soonMessage(...a));
 const entryLine = (e: NotifyEntry) => plain(txt.entryLine(e));
-const { delayText } = txt;
 
 const NAME = 'Hugo FICTIF';
 const r = (x: Partial<NotifyResult>): NotifyResult => ({ eventNo: 8, distance: 100, stroke: 'BREAST', round: 'TIM', date: '2026-12-05', status: 'OK', timeCs: 8737, place: 5, ...x });
@@ -27,7 +26,7 @@ describe('notification d’un résultat', () => {
   it('plus lent que son record : l’écart et l’ancien record, puis sa course suivante (heure, série, couloir)', () => {
     expect(resultMessage(NAME, r({}), 8578, { today: '2026-12-05', next })).toEqual({
       title: 'Hugo FICTIF',
-      body: '100 m Brasse · 1:27.37 · 5e place\nÀ 1.59 de son record (1:25.78)\nEnsuite : 200 m Papillon vers 11:43 · série 2, couloir 4',
+      body: '100 m Brasse · 1:27.37 · 5e place\nÀ 1.59 de son record (1:25.78)\nEnsuite : 200 m Papillon à 11:43 · série 2, couloir 4',
     });
   });
 
@@ -60,7 +59,7 @@ describe('notification d’un résultat', () => {
     const sunday = { ...next, date: '2026-12-06', startTime: '08:53', heat: 6, lane: 3 };
     expect(resultMessage(NAME, r({}), 8578, { today: '2026-12-05', next: sunday, day }).body.split('\n').slice(2)).toEqual([
       'Sa journée : 3 courses · 2 records perso · 2 podiums',
-      'Ensuite : 200 m Papillon dim. 6/12 vers 08:53 · série 6, couloir 3',
+      'Ensuite : 200 m Papillon dim. 6/12 à 08:53 · série 6, couloir 3',
     ]);
     // Une seule course dans la journée : pas de bilan
     expect(resultMessage(NAME, r({}), 8578, { today: '2026-12-05', day: day.slice(0, 1) }).body.split('\n')).toHaveLength(2);
@@ -82,19 +81,18 @@ describe('notification d’un résultat', () => {
 });
 
 describe('rappel avant une course et avancement de la compétition', () => {
-  it('épreuve, heure estimée, série, couloir, engagement, puis où en est la piscine', () => {
+  it('épreuve, heure publiée, série, couloir, engagement, puis où en est la piscine', () => {
     expect(soonMessage(NAME, next, { date: '2026-12-05', lastDone: 9, next: 10, delayMin: 12 })).toEqual({
       title: 'Hugo FICTIF',
-      body: 'Bientôt dans l’eau : 200 m Papillon vers 11:43\nSérie 2, couloir 4 · engagé en 2:42.35\nÉpreuve 12 · en cours : épreuve 10 · 12 min de retard sur l’horaire estimé',
+      body: 'Bientôt dans l’eau : 200 m Papillon, prévu à 11:43\nSérie 2, couloir 4 · engagé en 2:42.35\nÉpreuve 12 · en cours : épreuve 10',
     });
-    expect(soonMessage(NAME, next, { date: '2026-12-05', lastDone: 11, next: 12, delayMin: -2 }).body.split('\n')[2]).toBe('Épreuve 12 · c’est l’épreuve suivante · dans les temps');
+    expect(soonMessage(NAME, next, { date: '2026-12-05', lastDone: 11, next: 12, delayMin: -2 }).body.split('\n')[2]).toBe('Épreuve 12 · c’est l’épreuve suivante');
     // Avancement d'un autre jour : pas de ligne
     expect(soonMessage(NAME, next, { date: '2026-12-06', lastDone: 3, next: 4, delayMin: 0 }).body.split('\n')).toHaveLength(2);
-    expect(delayText(-8)).toBe('8 min d’avance sur l’horaire estimé');
   });
 
-  it('programme publié : jour, heure estimée, épreuve, série et couloir', () => {
-    expect(entryLine(next)).toBe('sam. 5/12 vers 11:43 · 200 m Papillon · série 2, couloir 4');
+  it('programme publié : jour, heure publiée, épreuve, série et couloir', () => {
+    expect(entryLine(next)).toBe('sam. 5/12 à 11:43 · 200 m Papillon · série 2, couloir 4');
     expect(entryLine({ ...next, startTime: undefined, heat: undefined, round: 'FINAL' })).toBe('sam. 5/12 · 200 m Papillon (finale)');
   });
 });
@@ -212,21 +210,20 @@ describe('rappel « À l’appel » groupé (entraîneur qui suit son groupe)', 
     ...extra,
   });
 
-  it('une ligne courte par nageur, dans l’ordre de passage ; le retard en titre', () => {
+  it('une ligne courte par nageur, dans l’ordre attendu ; l’heure publiée seule est écrite', () => {
     const m = txt.callMessage(
       [
-        { name: 'Hugo F.', e: e('10:58', 12, 2, 5, { distance: 100, stroke: 'FREE' }) },
-        { name: 'Lina E.', e: e('10:42', 10, 3, 4) },
+        { name: 'Hugo F.', e: e('10:58', 12, 2, 5, { distance: 100, stroke: 'FREE', due: '11:05' }) },
+        { name: 'Lina E.', e: e('10:42', 10, 3, 4, { due: '10:49' }) },
       ],
-      { date: '2026-12-13', lastDone: 8, next: 9, delayMin: 7 },
     );
-    expect(m.title).toBe('À l’appel : 2 nageurs · 7 min de retard');
+    expect(m.title).toBe('À l’appel : 2 nageurs');
     expect(m.body).toBe('10:42 · Lina E. · S3 L4 · 50 BR\n10:58 · Hugo F. · S2 L5 · 100 NL');
   });
 
-  it('au-delà de 4 nageurs : les 3 premiers, puis le nombre des autres ; à l’heure, pas de retard affiché', () => {
+  it('au-delà de 4 nageurs : les 3 premiers, puis le nombre des autres', () => {
     const list = ['A.', 'B.', 'C.', 'D.', 'E.'].map((name, i) => ({ name, e: e(`10:4${i}`, 10, i + 1, 4) }));
-    const m = txt.callMessage(list, { date: '2026-12-13', lastDone: 8, next: 9, delayMin: 2 });
+    const m = txt.callMessage(list);
     expect(m.title).toBe('À l’appel : 5 nageurs');
     expect(m.body.split('\n')).toEqual(['10:40 · A. · S1 L4 · 50 BR', '10:41 · B. · S2 L4 · 50 BR', '10:42 · C. · S3 L4 · 50 BR', '+ 2 autres nageurs']);
   });

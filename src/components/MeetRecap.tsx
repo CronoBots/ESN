@@ -294,7 +294,7 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
                         .filter(Boolean)
                         .reduce<ReactNode[]>((parts, item, i) => (i ? [...parts, ' · ', item] : [item]), [])
                   : null;
-                // Course à venir : jour, série et ligne sous l'épreuve ; heure estimée et temps d'engagement à droite
+                // Course à venir : jour, série et ligne sous l'épreuve ; heure publiée et temps d'engagement à droite
                 // (tout sur la ligne de droite écrasait le nom de l'épreuve sur téléphone)
                 const sub = [
                   meet.startDate !== (meet.endDate ?? meet.startDate) ? capitalize(formatLongDay(swim.date)) : null,
@@ -321,7 +321,7 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
                       </span>
                     ) : (
                       <span className="followed-meet-result upcoming">
-                        <b>{swim.startTime ? `≈${NB}${swim.startTime}` : 'À venir'}</b>
+                        <b>{swim.startTime ?? 'À venir'}</b>
                         {swim.entryCs ? <small>engagé en {formatTime(swim.entryCs)}</small> : null}
                       </span>
                     )}

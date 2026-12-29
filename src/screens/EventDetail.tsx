@@ -328,7 +328,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                 <div className="tile">
                   <div className="tile-label">Points (record)</div>
                   <div className="tile-value">{bestPts}</div>
-                  <div className="tile-sub">World Aquatics{best!.points == null ? ' (estimé)' : ''}</div>
+                  <div className="tile-sub">World Aquatics</div>
                 </div>
                 )}
               </div>

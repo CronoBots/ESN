@@ -954,13 +954,15 @@ export const actions = {
             );
             if (same) {
               // Début de session enregistré par une ancienne version comme heure de passage : effacé (une fois)
-              const wrongTime = rs.sessionStart != null && same.sessionStart == null && same.heat == null && same.startTime === rs.sessionStart;
+              // (ou heure estimée par une ancienne version) : seule l'heure publiée reste
+              const wrongTime = rs.sessionStart != null && rs.startTime == null && same.startTime != null && (same.heat == null ? same.startTime === rs.sessionStart : rs.heat != null);
               const changed =
                 (rs.sessionStart != null && rs.sessionStart !== same.sessionStart) ||
                 (rs.date != null && rs.date !== same.date) ||
                 (rs.heat != null && rs.heat !== same.heat) ||
                 (rs.lane != null && rs.lane !== same.lane) ||
                 (rs.startTime != null && rs.startTime !== same.startTime) ||
+                wrongTime ||
                 (rs.entryCs != null && rs.entryCs !== same.entryCs) ||
                 (rs.records != null && JSON.stringify(rs.records) !== JSON.stringify(same.records));
               if (changed)
@@ -1092,7 +1094,7 @@ export const actions = {
               notes: planned.notes ?? rs.notes,
               course: rs.course,
               date: rs.date ?? planned.date,
-              startTime: planned.startTime ?? rs.startTime,
+              startTime: rs.startTime ?? planned.startTime,
               ...(rs.otherClub ? { otherClub: rs.otherClub } : {}),
               timing: 'electronic',
               updatedAt: now,

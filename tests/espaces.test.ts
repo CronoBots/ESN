@@ -235,7 +235,7 @@ describe('onglets : Accueil, Agenda, Résultats, Nageur, Club', () => {
       expect(page).toContain('S3');
       expect(page).toContain('L4');
       expect(page).toContain('45.00');
-      expect(page).toContain('Qualifiée : finale · ≈ 17:05 · S1 · L3');
+      expect(page).toContain('Qualifiée : finale · 17:05 · S1 · L3');
       // Deux jours : le choix du jour ; aujourd'hui par défaut (la course de dimanche n'est pas listée)
       expect(page).toContain('dim. 13/12');
       expect(page).not.toContain('Ép. 30');

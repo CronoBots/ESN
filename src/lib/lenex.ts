@@ -81,7 +81,13 @@ export interface LenexSwim {
   course: Course;
   round: Round;
   date?: string;
+  /** Heure publiée de sa série, sinon de l'épreuve (jamais celle de la session : voir sessionStart). */
   startTime?: string;
+  /** Heure publiée de sa série, et de son épreuve. */
+  heatStart?: string;
+  eventStart?: string;
+  /** Début de la session, quand l'épreuve n'a pas d'heure publiée. */
+  sessionStart?: string;
   timeCs?: number;
   status: 'OK' | 'DSQ' | 'DNS' | 'DNF';
   points?: number;
@@ -165,6 +171,23 @@ export interface LenexMeet {
   overview?: MeetOverview;
 }
 
+/** Heure « 9:58 » ou « 09:58 » du fichier → « 09:58 » ; absente ou « 00:00 » (non remplie) : aucune. */
+function clockTime(s: string | undefined): string | undefined {
+  const m = /^(\d{1,2}):(\d{2})/.exec(s ?? '');
+  return m && +m[1] < 24 && +m[2] < 60 && (+m[1] || +m[2]) ? `${m[1].padStart(2, '0')}:${m[2]}` : undefined;
+}
+
+/** Heures publiées d'une course : sa série, sinon l'épreuve ; sans l'une ni l'autre, le début de la session. */
+function startOf(ev: { time?: string; sessionTime?: string }, heatStart?: string): Pick<LenexSwim, 'startTime' | 'heatStart' | 'eventStart' | 'sessionStart'> {
+  const startTime = heatStart ?? ev.time;
+  return {
+    startTime,
+    ...(heatStart ? { heatStart } : {}),
+    ...(ev.time ? { eventStart: ev.time } : {}),
+    ...(!startTime && ev.sessionTime ? { sessionStart: ev.sessionTime } : {}),
+  };
+}
+
 export function parseLenex(xml: string): LenexMeet | null {
   const root = parseXml(xml);
   const meetNode = first(root, 'MEET');
@@ -181,9 +204,10 @@ export function parseLenex(xml: string): LenexMeet | null {
     swimOff: boolean;
     date?: string;
     time?: string;
+    sessionTime?: string;
   }
   const events = new Map<string, Ev>();
-  const heats = new Map<string, number>();
+  const heats = new Map<string, { no: number; time?: string }>();
   const places = new Map<string, { place: number; width: number; group: string; min: number }>();
   const dates: string[] = [];
   const allEvents: MeetEvent[] = [];
@@ -234,9 +258,10 @@ export function parseLenex(xml: string): LenexMeet | null {
         round: ROUND[ev.attrs.round] ?? 'TIM',
         swimOff: /^SO[PSQ]$/.test(ev.attrs.round ?? ''),
         date,
-        time: ev.attrs.daytime || session.attrs.daytime,
+        time: clockTime(ev.attrs.daytime),
+        sessionTime: clockTime(session.attrs.daytime),
       });
-      for (const h of walk(ev, 'HEAT')) if (h.attrs.heatid) heats.set(h.attrs.heatid, +h.attrs.number);
+      for (const h of walk(ev, 'HEAT')) if (h.attrs.heatid) heats.set(h.attrs.heatid, { no: +h.attrs.number, time: clockTime(h.attrs.daytime) });
       for (const ag of walk(ev, 'AGEGROUP')) {
         const min = +(ag.attrs.agemin ?? -1);
         const max = +(ag.attrs.agemax ?? -1);
@@ -302,7 +327,7 @@ export function parseLenex(xml: string): LenexMeet | null {
           course,
           round: ev.round,
           date: ev.date,
-          startTime: ev.time,
+          ...startOf(ev, heats.get(r.attrs.heatid)?.time),
           timeCs: time,
           status,
           points: r.attrs.points && +r.attrs.points > 0 ? +r.attrs.points : undefined,
@@ -310,7 +335,7 @@ export function parseLenex(xml: string): LenexMeet | null {
           splits: splitArr.length ? splitArr : undefined,
           ...(splitArr.length && step === 25 ? { splitEvery: 25 as const } : {}),
           entryCs: entry ?? undefined,
-          heat: r.attrs.heatid ? heats.get(r.attrs.heatid) : undefined,
+          heat: r.attrs.heatid ? heats.get(r.attrs.heatid)?.no : undefined,
           lane: r.attrs.lane ? +r.attrs.lane : undefined,
           comment: r.attrs.comment || undefined,
           ...(places.has(r.attrs.resultid) && !ev.swimOff ? { ageGroup: places.get(r.attrs.resultid)!.group, ageMin: places.get(r.attrs.resultid)!.min } : {}),

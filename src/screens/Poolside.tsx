@@ -241,10 +241,7 @@ export function Poolside({ id }: { id: string }) {
       .join(' · ');
   const nextLine = (() => {
     if (!upNext) return null;
-    const time = upNext.at ?? upNext.planned;
-    const left = time ? toMin(time) - nowMin : null;
-    const wait = left == null || left <= 0 ? null : left < 60 ? `${left} min` : `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, '0')}`;
-    return `Prochain départ : ${where(upNext)}${time ? ` · ≈ ${time}` : ''}${wait ? ` (dans ${wait})` : ''}`;
+    return `Prochain départ : ${where(upNext)}${upNext.planned ? ` · prévu à ${upNext.planned}` : ''}`;
   })();
   /** Nageurs dans l'eau, sans doublon ; au-delà de 4, « et N autres » (la liste détaillée suit). */
   const waterLine = (() => {
@@ -313,7 +310,7 @@ export function Poolside({ id }: { id: string }) {
             {fin && (
               <div className="pool-final">
                 Qualifié{w?.gender === 'F' ? 'e' : ''} : {fin.round === 'SEMI' ? 'demi-finale' : 'finale'}
-                {[fin.date !== s.date ? formatShortWeekday(fin.date) : null, fin.startTime ? `≈ ${fin.startTime}` : null, fin.heat ? `S${fin.heat}` : null, fin.lane != null ? `L${fin.lane}` : null]
+                {[fin.date !== s.date ? formatShortWeekday(fin.date) : null, fin.startTime ?? null, fin.heat ? `S${fin.heat}` : null, fin.lane != null ? `L${fin.lane}` : null]
                   .filter(Boolean)
                   .map((x) => ` · ${x}`)
                   .join('')}
@@ -353,17 +350,17 @@ export function Poolside({ id }: { id: string }) {
   const block = (items: PoolItem[], state: PoolState) => {
     const head = items[0];
     const s = head.swim;
-    const time = state === 'done' ? head.planned : (head.at ?? head.planned);
+    // Heure publiée par l'organisateur ; il n'en donne que pour la session : son début
+    const time = head.planned ?? (s.sessionStart ? `Session ${s.sessionStart}` : undefined);
     return (
       <div key={`${s.eventNo ?? s.id}-${s.round}-${s.id}`} className={`pool-event pool-${state}`}>
         <div className="pool-event-head">
-          {time && <span className="pool-at tnum">{state === 'done' ? time : `≈ ${time}`}</span>}
+          {time && <span className="pool-at tnum">{time}</span>}
           <span className="pool-ev">
             {s.eventNo != null ? `Ép. ${s.eventNo} · ` : ''}
             {eventLabel(s.distance, s.stroke)}
             {s.round !== 'TIM' ? ` · ${ROUND_LABEL[s.round]}` : ''}
           </span>
-          {state !== 'done' && head.at && head.planned && head.at !== head.planned && <span className="pool-was tnum">prévu {head.planned}</span>}
         </div>
         {items.map(row)}
       </div>
@@ -421,7 +418,7 @@ export function Poolside({ id }: { id: string }) {
             </div>
             {nextLine && (current || inWater.length > 0) && <div className="pool-status-next">{nextLine}</div>}
             <div className="pool-status-sub">
-              {[plan.delayMin >= 5 ? `Retard ≈ ${plan.delayMin} min` : plan.delayMin <= -5 ? `Avance ≈ ${-plan.delayMin} min` : null, status, awake ? 'Écran maintenu allumé' : null].filter(Boolean).join(' · ')}
+              {[status, awake ? 'Écran maintenu allumé' : null].filter(Boolean).join(' · ')}
             </div>
           </div>
         )}
@@ -455,15 +452,10 @@ export function Poolside({ id }: { id: string }) {
         </div>
 
         <div className="section-foot" style={{ marginTop: 16 }}>
-          Heures estimées d’après les listes de départ de l’organisateur, recalées sur l’épreuve en cours. « À l’appel » : série dans moins de 25
-          minutes, le moment d’envoyer le nageur à la chambre d’appel.
+          Heures du programme publié par l’organisateur : la compétition peut avoir pris du retard ou de l’avance, suivez l’épreuve en cours.
+          « À l’appel » : la course approche, c’est le moment d’envoyer le nageur à la chambre d’appel.
         </div>
       </div>
     </>
   );
 }
-
-const toMin = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};

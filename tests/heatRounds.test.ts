@@ -12,7 +12,7 @@ const meet: LenexMeet = {
   meet: { name: 'Meeting fictif', course: 'SCM', startDate: '2026-10-10' },
   athletes: [
     { firstName: 'Lina', lastName: 'Dupont', birthYear: 2015, swims: [swim({ heat: 1, lane: 2, timeCs: 8462 })] },
-    { firstName: 'Zoé', lastName: 'Martin', birthYear: 2014, swims: [swim({ heat: 2, lane: 4, timeCs: 6835 }), swim({ round: 'FINAL', heat: 1, lane: 2, timeCs: 6668, startTime: '15:59' })] },
+    { firstName: 'Zoé', lastName: 'Martin', birthYear: 2014, swims: [swim({ heat: 2, lane: 4, timeCs: 6835 }), swim({ round: 'FINAL', heat: 1, lane: 2, timeCs: 6668, startTime: '15:59', eventStart: '15:59' })] },
     { firstName: 'Emma', lastName: 'Leroy', birthYear: 2014, swims: [swim({ heat: 2, lane: 3, timeCs: 7001 }), swim({ round: 'FINAL', heat: 1, lane: 3, timeCs: 6950 })] },
   ],
 };

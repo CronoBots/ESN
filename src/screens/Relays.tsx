@@ -152,8 +152,7 @@ export function Relays({ id }: { id: string }) {
         )}
 
         <div className="section-foot" style={{ marginTop: 16 }}>
-          Somme des records perso en 50 m (bassin de {courseLabel(meet.course)}) : une estimation, les départs lancés du relais font souvent
-          mieux. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}{' '}
+          Somme des records perso en 50 m (bassin de {courseLabel(meet.course)})  . Les départs lancés du relais n’y sont pas comptés. {kind === 'MEDLEY' ? 'Ordre du 4 nages : dos, brasse, papillon, libre ; chaque nageur une seule fois.' : 'Du plus rapide au moins rapide : l’ordre de départ reste au choix de l’entraîneur.'}{' '}
           Un nageur peut nager dans une catégorie plus âgée, sauf les 8-9-10 ans, qui restent entre eux (règlement FFBN). L’organisateur peut fixer
           d’autres catégories.
         </div>

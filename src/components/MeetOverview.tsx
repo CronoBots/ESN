@@ -132,9 +132,9 @@ const dash = (n: number) => (n ? String(n) : '–');
 const OUT: Record<Swim['status'], string> = { OK: '', DSQ: 'disq.', DNS: 'forfait', DNF: 'abandon' };
 
 /**
- * Nageurs de l'ESN d'une épreuve du programme, un par ligne, tous. Avant la course : série, ligne et heure de
- * passage estimée de sa série ; après : place (couleur du podium), PB et temps. Colonnes alignées d'un nageur à
- * l'autre (place à gauche, heure à droite).
+ * Nageurs de l'ESN d'une épreuve du programme, un par ligne, tous. Avant la course : série et
+ * ligne ; après : place (couleur du podium), PB et temps. Colonnes alignées d'un nageur à
+ * l'autre (place à gauche, temps à droite).
  */
 export function ProgramSwims({
   swims,
@@ -153,9 +153,6 @@ export function ProgramSwims({
   const podium = round === 'TIM' || round === 'FINAL';
   const swum = (s: Swim) => s.timeCs != null || s.status !== 'OK';
   const placed = swims.some((s) => s.status === 'OK' && s.place != null);
-  // Heure de passage : celle de sa série (liste de départ), recalée sur l'avancement de la compétition
-  const at = (s: Swim) => (!swum(s) && s.heat != null && s.startTime ? s.startTime : undefined);
-  const timed = swims.some((s) => at(s));
   // Places données par catégorie d'âge (benjamines, minimes…) : deux « 8e » de deux catégories. Dès que les
   // nageurs sont classés dans plusieurs catégories, un groupe par catégorie, la plus jeune d'abord (comme la
   // feuille officielle) ; les courses sans catégorie connue à la fin, sans titre
@@ -205,11 +202,6 @@ export function ProgramSwims({
               </span>
             ) : (
               <span className="program-where">{where || (s.entryCs != null ? `engagement ${formatTime(s.entryCs)}` : '')}</span>
-            )}
-            {timed && (
-              <span className="program-at tnum" aria-label={at(s) ? `vers ${at(s)}` : undefined}>
-                {at(s) ?? ''}
-              </span>
             )}
           </li>
         );
@@ -431,8 +423,8 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
           const sheet = published(e.no);
           const esn = visibleOf(e);
           const now = e === current;
-          // Heure de l'épreuve, recalée le jour même sur l'avancement de la compétition
-          const when = programTime(e, s, e.no != null ? program?.times?.get(e.no) : undefined);
+          // Heure de l'épreuve publiée par l'organisateur
+          const when = programTime(e, s);
           // Catégorie d'âge ; tour sauf « Finale directe » quand la catégorie est donnée
           const sub = [e.category, e.category && e.round === 'TIM' ? '' : ROUND_LABEL[e.round]].filter(Boolean).join(' · ');
           return (
@@ -546,7 +538,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         </button>
       )}
       <div className="section-foot">
-        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve (recalée le jour même sur l’avancement de la compétition) et son numéro. Pour chaque nageur connu : sa série, sa ligne et l’heure estimée de sa série, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
+        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve au programme de l’organisateur (vide s’il n’en donne pas) et son numéro. Pour chaque nageur connu : sa série et sa ligne, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
       </div>
     </Section>
   );
@@ -837,7 +829,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
                 distance={sheet.header.distance}
                 mine={false}
                 lead={row.lane ?? '–'}
-                sub={[`Série ${heat.heat}${heat.total ? ` sur ${heat.total}` : ''}`, row.lane != null ? `ligne ${row.lane}` : null, heat.start ? `≈ ${heat.start}` : null].filter(Boolean).join(' · ')}
+                sub={[`Série ${heat.heat}${heat.total ? ` sur ${heat.total}` : ''}`, row.lane != null ? `ligne ${row.lane}` : null, heat.start ?? null].filter(Boolean).join(' · ')}
                 onOpen={opener(row)}
               />
             ))}
@@ -849,7 +841,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
           <div className="heat-cat">
             Série {h.heat}
             {h.total ? ` sur ${h.total}` : ''}
-            {h.start ? ` · ≈ ${h.start}` : ''}
+            {h.start ? ` · ${h.start}` : ''}
           </div>
           <div className="list">
             {h.rows.map((r, i) => (
@@ -861,7 +853,7 @@ function EventSheetBody({ meet, ev, live, settled, close }: { meet: Meet; ev: Me
       {foot(
         swum
           ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si le nageur n’a pas encore nagé).'
-          : 'À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club). Heures estimées par l’organisateur.',
+          : 'À gauche : la ligne ; à droite : le temps d’engagement (le meilleur temps annoncé par chaque club).',
       )}
     </div>
   );

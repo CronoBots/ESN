@@ -4,22 +4,21 @@ import { hhmm, toMinutes, type MeetProgress } from './liveProgress';
 
 /*
  * Bord de bassin : l'ordre de passage des nageurs du club pour un jour de compétition, comme l'entraîneur
- * le suit au bord du bassin. Chaque course est classée « dans l'eau » (son épreuve est en cours ; sans
- * épreuve en cours connue, l'heure de sa série est passée), « à
- * l'appel » (sa série part dans moins de 25 minutes : direction la chambre d'appel), « ensuite » ou
- * « terminée ». L'heure prévue est celle de sa série (liste de départ), sinon celle de l'épreuve, déjà recalée
- * par la lecture des feuilles sur la fin de la dernière épreuve terminée (retard ou avance, rythme de la
- * session). Entre deux lectures, elle est encore repoussée quand l'épreuve en cours aurait déjà dû laisser place
- * à la suivante, ou avancée quand l'épreuve en cours a commencé avant son heure estimée.
+ * le suit au bord du bassin. Chaque course est classée « dans l'eau » (son épreuve est en cours), « à
+ * l'appel » (sa course est attendue dans moins de 25 minutes : direction la chambre d'appel), « ensuite » ou
+ * « terminée ». L'heure affichée est celle publiée par l'organisateur. Le rangement seul suit
+ * l'avancement du jour : moment attendu recalé sur la fin de la dernière épreuve terminée (retard ou avance,
+ * rythme de la session). Entre deux lectures, il est encore repoussé quand l'épreuve en cours aurait déjà dû laisser place
+ * à la suivante, ou avancé quand l'épreuve en cours a commencé avant son heure estimée.
  */
 
 export type PoolState = 'water' | 'call' | 'next' | 'done';
 
 export interface PoolItem {
   swim: Swim;
-  /** Heure prévue (HH:MM) : celle de sa série, sinon celle de l'épreuve au programme. */
+  /** Heure publiée par l'organisateur (HH:MM), la seule affichée. */
   planned?: string;
-  /** Heure estimée, recalée sur le retard constaté (HH:MM). */
+  /** Moment attendu d'après l'avancement (HH:MM) : sert seulement à ranger la course, jamais affiché. */
   at?: string;
   state: PoolState;
   /** Résultats de l'épreuve publiés, temps du nageur pas encore relu. */
@@ -91,7 +90,10 @@ export function poolsidePlan(
     .filter((s) => s.date === day)
     .map((swim) => {
       const planned = swim.startTime ?? eventOf(swim)?.time;
-      return { swim, planned, t: planned ? toMinutes(planned) : undefined, index: indexOf(swim) };
+      // Rangement « à l'appel » : moment attendu de l'épreuve d'après l'avancement du jour, sinon l'heure publiée
+      const event = eventOf(swim);
+      const due = (event && day === today ? program?.times?.get(event.no) : undefined) ?? planned;
+      return { swim, planned, t: due ? toMinutes(due) : undefined, index: indexOf(swim) };
     })
     .sort(
       (a, b) =>
@@ -110,8 +112,7 @@ export function poolsidePlan(
     const base = { swim, ...(planned ? { planned } : {}), ...(at ? { at } : {}) };
     if (day > today) return { ...base, state: 'next' };
     if (current && swim.eventNo === current.no && sameRound(current.round, swim.round)) return { ...base, state: 'water' };
-    // Sans épreuve en cours connue (pas de programme, ou aucun résultat encore publié) : l'heure de sa série est passée
-    if (!current && t != null && t + extra <= nowMin) return { ...base, state: 'water' };
+    // Sans épreuve en cours connue, une heure passée ne prouve pas que la course est partie : « à l'appel »
     const soon = t != null ? t + extra - nowMin <= callMin : curIndex >= 0 && index >= 0 && index - curIndex <= 2;
     return { ...base, state: soon ? 'call' : 'next' };
   });

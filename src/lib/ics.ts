@@ -34,8 +34,6 @@ export function buildMeetCalendar(meet: Meet, swims: Swim[], swimmers: Swimmer[]
     const sw = byId.get(s.swimmerId);
     const [h, m] = s.startTime!.split(':').map(Number);
     const start = `${s.date.replace(/-/g, '')}T${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00`;
-    const endDate = new Date(2000, 0, 1, h, m + 15);
-    const end = `${s.date.replace(/-/g, '')}T${String(endDate.getHours()).padStart(2, '0')}${String(endDate.getMinutes()).padStart(2, '0')}00`;
     const details = [
       s.eventNo ? `Épreuve ${s.eventNo}` : '',
       s.heat ? `Série ${s.heat}` : '',
@@ -50,14 +48,13 @@ export function buildMeetCalendar(meet: Meet, swims: Swim[], swimmers: Swimmer[]
       `UID:${s.id}@nageo`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${start}`,
-      `DTEND:${end}`,
       `SUMMARY:${esc(`${sw ? sw.firstName + ' – ' : ''}${eventLabel(s.distance, s.stroke)}`)}`,
       `DESCRIPTION:${esc(`${meet.name}\n${details}`)}`,
       place ? `LOCATION:${esc(place)}` : '',
       'BEGIN:VALARM',
       'TRIGGER:-PT30M',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${esc(`${sw?.firstName ?? ''} nage le ${eventLabel(s.distance, s.stroke)} dans 30 min`)}`,
+      `DESCRIPTION:${esc(`${sw?.firstName ?? ''} : ${eventLabel(s.distance, s.stroke)} au programme dans 30 min`)}`,
       'END:VALARM',
       'END:VEVENT',
     );

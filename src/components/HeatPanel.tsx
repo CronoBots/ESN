@@ -176,7 +176,7 @@ function useSheet(meet: Meet, swim: Swim) {
 
 /**
  * Pendant et après une compétition : la série du nageur ou toutes les séries
- * de l'épreuve (lignes, clubs, temps d'engagement, heures estimées), son
+ * de l'épreuve (lignes, clubs, temps d'engagement, heure si elle est publiée), son
  * record personnel, puis le classement final dès que les résultats sont
  * publiés : général (toutes catégories) ou par catégorie.
  */
@@ -269,6 +269,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const unit = swim.round === 'FINAL' ? 'Finale' : swim.round === 'SEMI' ? 'Demi-finale' : 'Série';
   const units = swim.round === 'FINAL' ? 'finales' : swim.round === 'SEMI' ? 'demi-finales' : 'séries';
   const swum = swim.timeCs != null || swim.status !== 'OK';
+  const eventStart = (swum ? undefined : swim.startTime) ?? sheet.header.startTime;
   // Relais : une équipe par ligne et une distance par nageur, la course ne se rejoue pas
   const relay = !!sheet.header.distance && sheet.header.distance !== swim.distance;
   // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
@@ -277,8 +278,9 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
     <>
       <div className="tiles three heat-summary">
         <div className="tile">
-          <div className="tile-label">{swum ? 'Heure' : 'Heure estimée'}</div>
-          <div className="tile-value tnum">{heat?.start ? `≈ ${heat.start}` : swim.startTime ?? '—'}</div>
+          {/* Heure publiée par l'organisateur : celle de la série, sinon celle de l'épreuve ; aucune : « — » */}
+          <div className="tile-label">{heat?.start ? `Heure ${swim.round === 'HEAT' || swim.round === 'TIM' ? 'série' : 'prévue'}` : eventStart ? 'Heure épreuve' : 'Heure'}</div>
+          <div className="tile-value tnum">{heat?.start ?? eventStart ?? '—'}</div>
           <div className="tile-sub">{swim.date ? swimDate(swim) : ''}</div>
         </div>
         <div className="tile">
@@ -301,7 +303,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
       {heats.length > 0 && (
         <Section
           title={showAllHeats ? `${units.charAt(0).toUpperCase()}${units.slice(1)} · ${heats.length}` : `${unit} ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
-          action={!showAllHeats && heat?.start ? <span className="muted">≈ {heat.start}</span> : undefined}
+          action={!showAllHeats && heat?.start ? <span className="muted">{heat.start}</span> : undefined}
         >
           {heat && heats.length > 1 && (
             <div className="heat-switch">
@@ -322,7 +324,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                 <div className="heat-cat">
                   {unit} {h.heat}
                   {h.total ? ` sur ${h.total}` : ''}
-                  {h.start ? ` · ≈ ${h.start}` : ''}
+                  {h.start ? ` · ${h.start}` : ''}
                 </div>
               )}
               {canReplay(h, relay) && (
@@ -341,7 +343,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           <div className="section-foot">
             {heats.some((h) => h.rows.some((r) => r.timeCs != null))
               ? 'À gauche : la ligne ; à droite : le temps réalisé (ou d’engagement si la série n’a pas encore nagé).'
-              : 'À gauche : la ligne ; à droite : le temps d’engagement (meilleur temps annoncé par chaque club). Heures estimées d’après les séries précédentes.'}
+              : 'À gauche : la ligne ; à droite : le temps d’engagement (meilleur temps annoncé par chaque club).'}
           </div>
         </Section>
       )}

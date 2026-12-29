@@ -29,7 +29,7 @@ import { memberLine, memberRow } from '../src/lib/clubLine';
 import { findSwimmerEntry, findSwimmerResult, parseSheetHeader, splitByEvent, wholeStartList, type SheetHeader } from '../src/lib/resultSheet';
 import { groupLines } from '../src/lib/pdfText';
 import { closeSwimmer, normName, sameSwimmer } from '../src/lib/results';
-import { estimateHeatStarts, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
+import { estimateHeatStarts, officialStart, parseMeetProgram, parseMeetSchedule, parseStartSheet } from '../src/lib/heatSheet';
 import { lastDoneEvent, livePlan, pageUpdatedAt, toMinutes, type DayTime, type MeetProgress } from '../src/lib/liveProgress';
 import { callMessage, entryLine, isPb, medalOf, resultMessage, resultsMessage, soonMessage, type NotifyEntry } from '../src/lib/notifyText';
 import { PUSH_API, swimmerKey, VAPID_PUBLIC_KEY } from '../src/lib/pushKey';
@@ -60,7 +60,7 @@ const today = process.env.NOTIFY_TODAY || brussels(Date.now()).date;
 /** Heure belge actuelle, en minutes (essai : NOTIFY_NOW « 11:20 »). */
 const nowMinutes = process.env.NOTIFY_NOW ? toMinutes(process.env.NOTIFY_NOW) : brussels(Date.now()).minutes;
 const MIN = 60000;
-/** Rappel « bientôt dans l'eau » : au plus tôt 25 minutes avant l'heure estimée de la série. */
+/** Rappel « bientôt dans l'eau » : au plus tôt 25 minutes avant le moment attendu de la série. */
 const SOON_MIN = 25;
 
 /** Un résultat officiel d'un nageur du club. */
@@ -141,6 +141,8 @@ interface Entry {
   round: Round;
   date: string;
   startTime?: string;
+  /** Moment attendu d'après l'avancement (déclenche le rappel, jamais écrit). */
+  due?: string;
   heat?: number;
   lane?: number;
   entryCs?: number;
@@ -229,6 +231,7 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
   }
 
   // Horaire : sessions de la page (l'heure imprimée sur une liste des séries fait foi pour son épreuve)
+  const program = parseMeetProgram(page);
   const schedule = parseMeetSchedule(page).map((s) => ({
     ...s,
     events: s.events.map((e) => (e.time || !starts.get(e.no)?.h.startTime ? e : { ...e, time: starts.get(e.no)!.h.startTime })),
@@ -293,7 +296,9 @@ async function pdfMeet(base: string, meetKey: string, members: RosterMember[], m
         stroke: h.stroke,
         round: h.round,
         date: h.date ?? slot?.date ?? today,
-        startTime: heatStart ? (plan?.shift(eventNo, heatStart) ?? heatStart) : (slot?.time ?? h.startTime),
+        // Écrite : l'heure publiée ; `due`, jamais écrite : le moment attendu, qui déclenche le rappel
+        startTime: officialStart(program, eventNo, h.round, h.startTime).startTime,
+        due: heatStart ? (plan?.shift(eventNo, heatStart) ?? heatStart) : (slot?.time ?? h.startTime),
         heat: e.heat,
         lane: e.lane,
         entryCs: e.entryCs,
@@ -412,11 +417,13 @@ async function main() {
     if (RESEND_TO || (!DRY && !wanted.has(e.key))) continue; // renvoi : les résultats seulement
     if (await claim(`entry|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) newEntries.push(e);
   }
-  // Rappel avant la course : dès 25 minutes avant l'heure estimée de sa série (horaire recalé sur l'avancement)
+  // Rappel avant la course : dès 25 minutes avant le moment attendu de sa série (horaire recalé sur l'avancement)
   const soon: Entry[] = [];
   for (const e of entries) {
-    if (RESEND_TO || (!DRY && !wanted.has(e.key)) || e.date !== today || !e.startTime) continue;
-    const wait = toMinutes(e.startTime) - nowMinutes;
+    if (RESEND_TO || (!DRY && !wanted.has(e.key)) || e.date !== today) continue;
+    const due = e.due ?? e.startTime;
+    if (!due) continue;
+    const wait = toMinutes(due) - nowMinutes;
     if (wait < -5 || wait > SOON_MIN) continue;
     if (await claim(`soon|${e.meetKey}|${e.key}|${e.eventNo ?? `${e.distance}-${e.stroke}`}|${e.round}`)) soon.push(e);
   }
@@ -427,8 +434,8 @@ async function main() {
 
   const name = (m: Result['member']) => `${m.firstName} ${m.lastName.toUpperCase()}`;
   const urlOf = (meetKey: string) => meetOf.get(meetKey)?.url ?? './#/';
-  // Course suivante du nageur dans la même compétition (heure estimée, recalée)
-  const order = (e: Entry) => `${e.date} ${e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')}`;
+  // Course suivante du nageur dans la même compétition (dans l'ordre attendu)
+  const order = (e: Entry) => `${e.date} ${e.due ?? e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')}`;
   // (après cette course : un jour suivant, ou une épreuve de numéro supérieur le même jour)
   const after = (e: Entry, r: Result) => e.date > r.date || (e.date === r.date && (r.eventNo == null || e.eventNo == null || e.eventNo > r.eventNo));
   const nextOf = (r: Result): NotifyEntry | undefined =>
@@ -507,7 +514,6 @@ async function main() {
           pb: false,
           ...callMessage(
             list.map((m) => ({ name: m.call!.name, e: m.call!.entry })),
-            meetOf.get(first.meetKey)?.progress,
           ),
           tag: `appel-${first.meetKey}-${list.map((m) => m.tag).join('+')}`.slice(0, 120),
           url: `${urlOf(first.meetKey)}${urlOf(first.meetKey).includes('/live/') ? '/bassin' : ''}`,

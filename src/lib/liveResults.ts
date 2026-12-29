@@ -10,7 +10,7 @@ import { closeSwimmer, nameKeys, normName, sameSwimmer, swimmerNames, type Repor
 import { memberLine, memberRow, otherClubName, rowClub, swimsForClub } from './clubLine';
 import { findSwimmerEntry, findSwimmerResult, lapsToSplits, parseSheetHeader, splitByEvent, wholeStartList, type SheetResult } from './resultSheet';
 import {
-  estimateHeatStarts,
+  officialStart,
   parseMeetProgram,
   parseMeetSchedule,
   parseResultSheet,
@@ -607,9 +607,8 @@ export async function readMeetPdfs(
     if (!header.distance || !header.stroke || !isValidEvent(header.distance, header.stroke, course)) continue;
     const eventNo = header.eventNo ?? no;
     const slot = plan?.events.get(eventNo);
-    // Heure prévue de l'épreuve (imprimée sur sa feuille, sinon estimée), puis recalée sur l'avancement
-    const plannedStart = header.startTime ?? plan?.planned.get(eventNo)?.time;
-    const eventStart = plannedStart && plan ? plan.shift(eventNo, plannedStart) : plannedStart;
+    // Heure de l'épreuve publiée par l'organisateur (sa feuille, sinon le programme) : jamais estimée ni recalée
+    const published = officialStart(docs.program, eventNo, header.round, header.startTime);
     // Catégorie d'âge du classement où la place est donnée (« benjamine », « minime ») : deux nageurs du club
     // peuvent avoir la même place dans deux catégories. Feuille relue une fois par épreuve, à la demande.
     let groups: EventSheet['results'] | undefined;
@@ -627,7 +626,7 @@ export async function readMeetPdfs(
         course,
         round: header.round,
         date: header.date ?? slot?.date,
-        startTime: eventStart,
+        ...published,
       };
       let swim: PdfSwim | null = null;
       // Sa ligne sous le nom de l'ESN (ou de l'équipe du district) ; sinon sous une autre équipe, son année de
@@ -662,11 +661,7 @@ export async function readMeetPdfs(
       } else {
         const own = names.map((n) => findSwimmerEntry(text, n, CLUB.lines)).find(Boolean);
         const e = own ?? names.map((n) => findSwimmerEntry(text, n)).find((x) => !!x && !!team(x.line));
-        // Heure de passage : départ estimé de sa série
-        const sheet = parseStartSheet(text);
-        const heatPlanned = e?.heat ? estimateHeatStarts({ ...sheet, header: { ...sheet.header, startTime: plannedStart } }, header.distance).heats.find((h) => h.heat === e.heat)?.start : undefined;
-        const heatStart = heatPlanned && plan ? plan.shift(eventNo, heatPlanned) : heatPlanned;
-        if (e) swim = { ...base, startTime: heatStart ?? base.startTime, status: 'OK', entryCs: e.entryCs, heat: e.heat, lane: e.lane, ...(own ? {} : other(e.line)) };
+        if (e) swim = { ...base, status: 'OK', entryCs: e.entryCs, heat: e.heat, lane: e.lane, ...(own ? {} : other(e.line)) };
       }
       if (swim) found.set(sw.id, [...(found.get(sw.id) ?? []), swim]);
     }
@@ -687,7 +682,7 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
   const rounds = new Set(l.athletes.flatMap((a) => a.swims.filter((s) => s.eventNo === eventNo).map((s) => s.round)));
   const want: Round | undefined =
     round && rounds.has(round) ? round : (['HEAT', 'TIM', 'SEMI', 'FINAL'] as Round[]).find((r) => rounds.has(r));
-  const rows: (SheetRow & { heat?: number; group?: string; groupMin?: number; official?: number })[] = [];
+  const rows: (SheetRow & { heat?: number; heatStart?: string; group?: string; groupMin?: number; official?: number })[] = [];
   let ref: LenexMeet['athletes'][number]['swims'][number] | undefined;
   for (const a of l.athletes) {
     for (const s of a.swims) {
@@ -695,6 +690,7 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
       ref ??= s;
       rows.push({
         heat: s.heat,
+        ...(s.heatStart ? { heatStart: s.heatStart } : {}),
         lane: s.lane,
         status: s.status,
         name: `${a.lastName.toUpperCase()}, ${a.firstName}`,
@@ -715,7 +711,11 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
   if (!ref) return null;
   const heats = [...new Set(rows.map((r) => r.heat ?? 1))]
     .sort((a, b) => a - b)
-    .map((heat, _i, all) => ({ heat, total: all.length, rows: rows.filter((r) => (r.heat ?? 1) === heat).sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0)) }));
+    .map((heat, _i, all) => {
+      const inHeat = rows.filter((r) => (r.heat ?? 1) === heat).sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
+      const start = inHeat.find((r) => r.heatStart)?.heatStart;
+      return { heat, total: all.length, ...(start ? { start } : {}), rows: inHeat.map(({ heatStart: _s, ...r }) => r) };
+    });
   const done = rows.filter((r) => r.timeCs != null || r.status !== 'OK');
   const byTime = (a: SheetRow, b: SheetRow) => (a.timeCs ?? Infinity) - (b.timeCs ?? Infinity);
   let results: EventSheet['results'];
@@ -738,15 +738,15 @@ export function sheetFromLenex(l: LenexMeet, eventNo: number, round?: Round): Ev
     results = ranked.length ? [{ category: 'Tous âges', rows: ranked }] : [];
   }
   const sheet: EventSheet = {
-    header: { round: ref.round, eventNo, distance: ref.distance, stroke: ref.stroke, date: ref.date, startTime: ref.startTime },
+    header: { round: ref.round, eventNo, distance: ref.distance, stroke: ref.stroke, date: ref.date, startTime: ref.eventStart },
     heats,
     results,
   };
-  return estimateHeatStarts(sheet, ref.distance);
+  return sheet;
 }
 
 /**
- * Séries (tous les nageurs, ligne, club, engagement, heure estimée) et
+ * Séries (tous les nageurs, ligne, club, engagement, heure publiée) et
  * classement d'une épreuve : fichier LENEX s'il est publié, sinon feuilles PDF.
  * `live` : compétition en cours, relue toutes les 2 minutes au plus.
  * `settled` : résultats définitifs ; le classement est gardé sur l'appareil après la première lecture.
@@ -756,8 +756,8 @@ export function loadEventSheet(liveId: string, eventNo: number, live: boolean, s
   const cached = sheetCache.get(key);
   // En direct : relue au bout de 50 secondes (rafraîchissement de l'écran toutes les minutes)
   if (cached && (!live || Date.now() - cached.at < 50000)) return cached.p;
-  // Copie gardée par manche (les anciennes, qui mêlaient séries et finales, ne sont plus relues)
-  const kept = liveUrl(liveId, `epreuve-${eventNo}-${(round ?? 'tout').toLowerCase()}.json`);
+  // Copie gardée par manche (les anciennes, aux heures de série estimées, ne sont plus relues)
+  const kept = liveUrl(liveId, `epreuve-v2-${eventNo}-${(round ?? 'tout').toLowerCase()}.json`);
   const p = (async () => {
     const saved = settled ? await readFinal(kept) : null;
     if (saved) return (await saved.json()) as EventSheet;
@@ -797,7 +797,7 @@ async function readEventSheet(liveId: string, eventNo: number, live: boolean, se
     ...(result?.provisional ? { provisional: true } : {}),
     ...(file ? { source: liveUrl(liveId, file) } : {}),
   };
-  return header.distance ? estimateHeatStarts(sheet, header.distance) : sheet;
+  return sheet;
 }
 
 function liveMeetReport(m: LiveMeet): ReportMeet | null {

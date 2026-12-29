@@ -9,17 +9,17 @@ const OUT = { DSQ: 'disqualification', DNS: 'forfait', DNF: 'abandon', OK: '' } 
 
 /**
  * Feuille de route du jour, à partager dans le groupe des parents (la veille ou le matin) : l'ordre de
- * passage de l'ESN, épreuve par épreuve, avec l'heure estimée, la série et la ligne de chaque nageur ;
+ * passage de l'ESN, épreuve par épreuve, avec l'heure publiée, la série et la ligne de chaque nageur ;
  * le temps réalisé pour une course déjà nagée.
  */
 export function poolsideText(meet: Pick<Meet, 'name'>, day: string, items: PoolItem[], swimmers: Map<string, Swimmer>): string {
-  const lines = [`${meet.name} · ${formatShortWeekday(day)} ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`, 'Ordre de passage de l’ESN (heures estimées)', ''];
+  const lines = [`${meet.name} · ${formatShortWeekday(day)} ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`, 'Ordre de passage de l’ESN (heures du programme de l’organisateur)', ''];
   for (const group of byEvent(items)) {
     const head = group[0];
     const s = head.swim;
-    const time = head.at ?? head.planned;
+    const time = head.planned;
     lines.push(
-      [time ? `≈ ${time}` : null, s.eventNo != null ? `Ép. ${s.eventNo}` : null, `${eventLabel(s.distance, s.stroke).replace(/ /g, ' ')}${s.round !== 'TIM' ? ` (${ROUND_LABEL[s.round].toLowerCase()})` : ''}`]
+      [time ?? null, s.eventNo != null ? `Ép. ${s.eventNo}` : null, `${eventLabel(s.distance, s.stroke).replace(/ /g, ' ')}${s.round !== 'TIM' ? ` (${ROUND_LABEL[s.round].toLowerCase()})` : ''}`]
         .filter(Boolean)
         .join(' · '),
     );

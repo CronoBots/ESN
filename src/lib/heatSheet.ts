@@ -41,7 +41,7 @@ export interface SheetHeat {
   heat: number;
   total?: number;
   rows: SheetRow[];
-  /** Heure de départ estimée (HH:MM). */
+  /** Heure de départ publiée par l'organisateur (HH:MM), si le fichier en donne une par série. */
   start?: string;
 }
 
@@ -310,6 +310,9 @@ export function parseResultSheet(text: string): EventSheet {
   /** Colonne du temps d'engagement avant celle du temps réalisé ; colonne de la nationalité. */
   let entryFirst = false;
   let country = false;
+  /** Colonnes de passages (« 50m   100m ») annoncées ; temps d'engagement imprimé sans titre de colonne. */
+  let lapColumns = false;
+  let bareEntry = false;
   /** Relais : une ligne par équipe (nom de l'équipe, sans année de naissance), les relayeurs en dessous. */
   const relay = /\d\s*x\s*\d{2,4}\s?m/i.test(titleOf(text) ?? text.slice(0, 400));
   /** Dernière ligne lue, et si son motif de disqualification peut continuer sur la ligne suivante. */
@@ -364,6 +367,7 @@ export function parseResultSheet(text: string): EventSheet {
       const entryAt = line.search(/\bI-TIM|Temps d.engagement|\bEngag/i);
       const swimAt = line.search(/\bS-TIME|\bTemps\b(?! d.engagement)/i);
       entryFirst = entryAt >= 0 && swimAt > entryAt;
+      lapColumns = /\b\d{2,4}\s?m\b/.test(line);
       country = /\bCOUN|\bNAT\b|\bNation|\bPays\b/i.test(line);
       continue;
     }
@@ -516,6 +520,17 @@ export function parseResultSheet(text: string): EventSheet {
       }
       if (time != null) break;
     }
+    // Deux temps puis les points, sans titre de colonne (« 58.82   58.76   508 », Grand Prix de Seraing) : le temps
+    // d'engagement, puis le temps nagé. Un seul temps après le premier n'est jamais un passage (voir splitsOf)
+    if (!entryFirst && time != null && points == null && laps.length === 1 && !lapColumns) {
+      const pts = after.map((x) => /^(\d{1,4})[Q*]?$/.exec(x)?.[1]).filter(Boolean).pop();
+      if (pts) bareEntry = true;
+      if (bareEntry) {
+        entryCs = time;
+        time = laps.pop();
+        if (pts) points = Number(pts);
+      }
+    }
     // Nationalité collée au club (« PERRON BEL ») ; seule dans sa colonne, elle n'a pas été prise
     if (country && club) club = club.replace(/\s+[A-Z]{3}$/, '') || club;
     const row: SheetRow = {
@@ -612,8 +627,25 @@ const toSeconds = (hhmm: string) => {
 const clock = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
 
 /**
- * Heure de départ estimée de chaque série : départ de l'épreuve, puis pour
- * chaque série le temps d'engagement le plus lent + 45 s de mise en place.
+ * Heure publiée d'une épreuve : imprimée sur sa feuille (`printed`), sinon celle du programme. Une épreuve sans
+ * heure propre porte celle de sa session : c'est son heure pour la première seulement, le début de la session
+ * pour les autres. Jamais d'heure calculée.
+ */
+export function officialStart(program: ProgramEvent[] | undefined, no: number, round: Round, printed?: string): { startTime?: string; sessionStart?: string } {
+  if (printed) return { startTime: printed };
+  const lines = program?.filter((e) => e.no === no) ?? [];
+  // Séries et finale d'une épreuve gardent le même numéro : la ligne du même tour, jamais l'heure de l'autre
+  const e = lines.find((x) => x.round === round) ?? (round === 'TIM' || lines.length === 1 ? lines[0] : undefined);
+  if (!e) return {};
+  if (e.time && e.time !== e.sessionTime) return { startTime: e.time };
+  const first = program!.find((x) => x.session === e.session);
+  if (first === e) return { startTime: e.time ?? e.sessionTime };
+  return e.sessionTime ? { sessionStart: e.sessionTime } : {};
+}
+
+/**
+ * Moment où chaque série devrait partir : départ de l'épreuve, puis pour chaque série le temps d'engagement le
+ * plus lent + 45 s de mise en place. Sert seulement à choisir le moment d'un rappel : jamais affiché.
  */
 export function estimateHeatStarts(sheet: EventSheet, distance: number): EventSheet {
   const start = sheet.header.startTime;

@@ -64,10 +64,9 @@ describe('programme : séances et filtre des épreuves de l’ESN', () => {
     expect(s[0].first.no).toBe(27);
   });
 
-  it('heure de chaque épreuve : recalée le jour même, sinon celle du programme ; heure de séance pour la première seulement', () => {
+  it('heure de chaque épreuve : celle du programme de l’organisateur ; heure de séance pour la première seulement', () => {
     const [s1] = programSessions(events);
     expect(programTime(events[1], s1)).toBe('09:47');
-    expect(programTime(events[1], s1, '09:58')).toBe('09:58');
     // Pas d'heure propre : rien (sauf la première épreuve, qui commence avec la séance)
     expect(programTime(events[2], s1)).toBeUndefined();
     expect(programTime(ev(1), { time: '09:00', first: ev(1) })).toBeUndefined();
@@ -154,7 +153,7 @@ describe('programme : une ligne par nageur de l’ESN', () => {
   const html = (swims: Swim[], pbs = new Map<string, { isPB: boolean }>()) =>
     renderToStaticMarkup(createElement(ProgramSwims, { swims, round: 'TIM', names, pbs }));
 
-  it('avant la course : série, ligne et heure de passage de sa série, pour chaque nageur (pas de « +N »)', () => {
+  it('avant la course : série et ligne, sans heure calculée, pour chaque nageur (pas de « +N »)', () => {
     const out = html([
       swim('a', { heat: 5, lane: 3, startTime: '09:52' }),
       swim('b', { heat: 6, lane: 2, startTime: '09:54' }),
@@ -166,9 +165,8 @@ describe('programme : une ligne par nageur de l’ESN', () => {
     expect(out).not.toContain('program-more');
     expect(out).toContain('Alice E.');
     expect(out).toContain('série 5 · ligne 3');
-    expect(out).toContain('09:52');
-    expect(out).toContain('aria-label="vers 09:56"');
-    // Série pas encore publiée : son temps d'engagement, colonne d'heure vide (alignement)
+    expect(out).not.toContain('09:52');
+    // Série pas encore publiée : son temps d'engagement
     expect(out).toContain('engagement 42.10');
     expect(out).not.toContain('program-place');
   });

@@ -31,8 +31,10 @@ export interface NotifyEntry {
   stroke: Stroke;
   round: Round;
   date: string;
-  /** Heure estimée (HH:MM). */
+  /** Heure publiée par l'organisateur (HH:MM), la seule écrite dans une notification. */
   startTime?: string;
+  /** Moment attendu d'après l'avancement : choisit l'heure d'envoi du rappel et l'ordre, jamais écrit. */
+  due?: string;
   heat?: number;
   lane?: number;
   entryCs?: number;
@@ -76,9 +78,9 @@ function headline(r: NotifyResult, short = false): string {
   return [formatTime(r.timeCs), place].filter(Boolean).join(' · ');
 }
 
-/** « Ensuite : 200 m Papillon vers 11:43 · série 2, couloir 4 » ; un autre jour : « dim. 6/12 vers 08:53 ». */
+/** « Ensuite : 200 m Papillon à 11:43 · série 2, couloir 4 » ; un autre jour : « dim. 6/12 à 08:53 ». */
 export function nextLine(e: NotifyEntry, today: string): string {
-  const when = [e.date !== today ? dayLabel(e.date) : null, e.startTime ? `vers ${e.startTime}` : null].filter(Boolean).join(' ');
+  const when = [e.date !== today ? dayLabel(e.date) : null, e.startTime ? `à ${e.startTime}` : null].filter(Boolean).join(' ');
   const where = e.heat ? `série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null;
   return `Ensuite : ${[`${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${when ? ` ${when}` : ''}`, where].filter(Boolean).join(' · ')}`;
 }
@@ -95,7 +97,7 @@ function dayLine(day: { pb: boolean; medal: boolean }[]): string | null {
 
 /**
  * Un résultat : « Hugo FICTIF » / « 100 m Brasse · 1:27.37 · 3e place » / comparaison au record / course
- * suivante (heure recalée sur l'avancement) ou, après sa dernière course du jour, son bilan.
+ * suivante (heure publiée) ou, après sa dernière course du jour, son bilan.
  */
 export function resultMessage(
   name: string,
@@ -123,22 +125,16 @@ export function resultsMessage(name: string, list: { r: NotifyResult; best: numb
   return { title: name, body: lines.join('\n') };
 }
 
-/** Retard sur l'horaire estimé, dit simplement. */
-export function delayText(min: number): string {
-  if (Math.abs(min) < 5) return 'dans les temps';
-  return min > 0 ? `${min} min de retard sur l’horaire estimé` : `${-min} min d’avance sur l’horaire estimé`;
-}
-
 /**
- * Rappel juste avant une course : « Hugo FICTIF » / « Bientôt dans l'eau : 200 m Papillon vers 11:43 » /
- * série, couloir, engagement / avancement de la compétition (épreuve en cours, retard ou avance).
+ * Rappel juste avant une course : « Hugo FICTIF » / « Bientôt dans l'eau : 200 m Papillon, prévu à 11:43 » /
+ * série, couloir, engagement / épreuve en cours. L'heure est celle du programme de l'organisateur.
  */
 export function soonMessage(name: string, e: NotifyEntry, progress?: MeetProgress): Message {
   const lines = [
-    `Bientôt dans l’eau : ${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? ` vers ${e.startTime}` : ''}`,
+    `Bientôt dans l’eau : ${eventLabel(e.distance, e.stroke)}${roundTag(e.round)}${e.startTime ? `, prévu à ${e.startTime}` : ''}`,
     [e.heat ? `Série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null, e.entryCs ? `engagé en ${formatTime(e.entryCs)}` : null].filter(Boolean).join(' · ') || null,
     progress && progress.date === e.date && progress.next != null
-      ? `${e.eventNo != null ? `Épreuve ${e.eventNo} · ` : ''}${progress.next === e.eventNo ? 'c’est l’épreuve suivante' : `en cours : épreuve ${progress.next}`} · ${delayText(progress.delayMin)}`
+      ? `${e.eventNo != null ? `Épreuve ${e.eventNo} · ` : ''}${progress.next === e.eventNo ? 'c’est l’épreuve suivante' : `en cours : épreuve ${progress.next}`}`
       : null,
   ];
   return { title: name, body: lines.filter(Boolean).join('\n') };
@@ -147,10 +143,10 @@ export function soonMessage(name: string, e: NotifyEntry, progress?: MeetProgres
 /**
  * Plusieurs nageurs suivis bientôt dans l'eau en même temps (téléphone d'un entraîneur, d'une famille) :
  * un seul rappel « à l'appel », une ligne courte par nageur dans l'ordre de passage (« 10:42 · Lina E. ·
- * S3 L4 · 50 BR »), le retard en titre s'il compte.
+ * S3 L4 · 50 BR »).
  */
-export function callMessage(list: { name: string; e: NotifyEntry }[], progress?: MeetProgress): Message {
-  const key = (e: NotifyEntry) => `${e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')} ${String(e.heat ?? 0).padStart(3, '0')}`;
+export function callMessage(list: { name: string; e: NotifyEntry }[]): Message {
+  const key = (e: NotifyEntry) => `${e.due ?? e.startTime ?? '99:99'} ${String(e.eventNo ?? 999).padStart(3, '0')} ${String(e.heat ?? 0).padStart(3, '0')}`;
   const sorted = [...list].sort((a, b) => key(a.e).localeCompare(key(b.e)));
   const shown = sorted.length > 4 ? sorted.slice(0, 3) : sorted;
   const lines = shown.map(({ name, e }) =>
@@ -164,14 +160,13 @@ export function callMessage(list: { name: string; e: NotifyEntry }[], progress?:
       .join(' · '),
   );
   if (sorted.length > shown.length) lines.push(`+ ${sorted.length - shown.length} autres nageurs`);
-  const late = progress && progress.date === sorted[0].e.date && progress.delayMin >= 5 ? ` · ${progress.delayMin} min de retard` : '';
-  return { title: `À l’appel : ${sorted.length} nageurs${late}`, body: lines.join('\n') };
+  return { title: `À l’appel : ${sorted.length} nageurs`, body: lines.join('\n') };
 }
 
-/** Programme publié : une ligne par épreuve (jour, heure estimée, série, couloir). */
+/** Programme publié : une ligne par épreuve (jour, heure publiée, série, couloir). */
 export function entryLine(e: NotifyEntry): string {
   return [
-    `${dayLabel(e.date)}${e.startTime ? ` vers ${e.startTime}` : ''}`,
+    `${dayLabel(e.date)}${e.startTime ? ` à ${e.startTime}` : ''}`,
     eventLabel(e.distance, e.stroke) + roundTag(e.round),
     e.heat ? `série ${e.heat}${e.lane != null ? `, couloir ${e.lane}` : ''}` : null,
   ]

@@ -121,7 +121,7 @@ export function SwimDetail({ id }: { id: string }) {
                     <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
                       <div className="tile-label">Points</div>
                       <div className="tile-value">{pts ?? '—'}</div>
-                      <div className="tile-sub">{swim.points != null ? 'officiels' : 'estimés'}</div>
+                      <div className="tile-sub">{swim.points != null ? 'officiels' : 'barème World Aquatics'}</div>
                     </div>
                     {swim.distance > 50 && (
                       <div className="tile" style={{ background: 'var(--fill)', boxShadow: 'none' }}>
@@ -207,7 +207,7 @@ export function SwimDetail({ id }: { id: string }) {
           right={
             <Section title="Détails">
               <div className="list">
-                <Row title="Date" value={`${swimDate(swim)}${swim.startTime ? ` · ${swim.startTime}` : ''}`} />
+                <Row title="Date" value={`${swimDate(swim)}${swim.startTime && t == null && swim.status === 'OK' ? ` · ${swim.startTime}` : ''}`} />
                 {swim.context === 'competition' ? (
                   <Row
                     title="Compétition"

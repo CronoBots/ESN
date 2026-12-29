@@ -253,14 +253,14 @@ describe('programme des championnats : jour et heure de passage de chaque course
     site['/7301/StartList_33.pdf'] = START_33;
   });
 
-  it('chaque course a son jour (dimanche compris) et l’heure estimée de sa série', async () => {
+  it('chaque course a son jour (dimanche compris) et l’heure publiée, sinon le début de la session', async () => {
     const r = (await (await fresh()).readMeetPdfs(meet, [alice], /seraing|\besn\b/i))!;
-    const swims = r.found.get('a1')!.map((s) => [s.eventNo, s.date, s.startTime, s.heat]);
-    // Épreuve 2 à 08:34, sa série 2 après la série 1 (1:30.00 + 45 s)
+    const swims = r.found.get('a1')!.map((s) => [s.eventNo, s.date, s.startTime, s.sessionStart, s.heat]);
+    // Épreuve 2 : l'organisateur ne donne que le début de la session, aucune heure n'est calculée
     expect(swims).toEqual([
-      [2, '2026-12-05', '08:36', 2],
-      [32, '2026-12-06', '14:00', 1],
-      [33, '2026-12-06', '15:10', 1],
+      [2, '2026-12-05', undefined, '08:30', 2],
+      [32, '2026-12-06', '14:00', undefined, 1],
+      [33, '2026-12-06', '15:10', undefined, 1],
     ]);
   });
 
@@ -275,13 +275,13 @@ describe('programme des championnats : jour et heure de passage de chaque course
     expect(r.complete).toBe(false);
   });
 
-  it('résultats des premières épreuves publiés : les suivantes de la session gardent leur heure', async () => {
+  it('résultats des premières épreuves publiés : aucune heure calculée pour les suivantes', async () => {
     // L'épreuve 1 est classée ; sa liste des séries reste en ligne à côté des résultats
     site['/7301/'] = PAGE.replace('<a href="StartList_1.pdf" target="_blank">Séries</a>', '<a href="StartList_1.pdf" target="_blank">Séries</a> <a href="ResultList_1.pdf" target="_blank">Résultats</a>');
     site['/7301/ResultList_1.pdf'] = 'Epreuve 1   Garçons, 100m Libre   11 - 12 ans\n05/12/2026   Liste des résultats\n1. MOREAU, Tom   14   CLUBC   1:04.10';
     const r = (await (await fresh()).readMeetPdfs({ ...meet, status: 'live' }, [alice], /seraing|\besn\b/i))!;
     expect(r.found.get('a1')!.map((s) => [s.eventNo, s.startTime])).toEqual([
-      [2, '08:36'],
+      [2, undefined],
       [32, '14:00'],
       [33, '15:10'],
     ]);
@@ -295,7 +295,7 @@ describe('programme des championnats : jour et heure de passage de chaque course
     ]);
   });
 
-  it('jour même : heure de passage recalée sur la fin de la dernière épreuve terminée', async () => {
+  it('jour même : avancement recalé pour les rappels, sans toucher aux heures affichées', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       // Épreuve 1 (8:30 → 8:34 prévus) classée ; page actualisée à 8:41 : 7 minutes de retard
@@ -308,9 +308,9 @@ describe('programme des championnats : jour et heure de passage de chaque course
       const app = await fresh();
       const live = { ...meet, status: 'live' as const };
       const r = (await app.readMeetPdfs(live, [alice], /seraing|\besn\b/i))!;
-      // Série 2 de l'épreuve 2 prévue à 8:36 → 8:43 ; dimanche inchangé
+      // Jamais d'heure recalée sur les courses
       expect(r.found.get('a1')!.map((s) => [s.eventNo, s.startTime])).toEqual([
-        [2, '08:43'],
+        [2, undefined],
         [32, '14:00'],
         [33, '15:10'],
       ]);

@@ -32,6 +32,11 @@ export const RELEASES: Release[] = [
         to: '/resultats?vue=mine',
       },
       {
+        icon: 'check',
+        title: 'Uniquement des données officielles',
+        text: 'Plus de 3 800 courses complétées avec leurs temps de passage publiés, et seules les heures données par l’organisateur sont affichées.',
+      },
+      {
         icon: 'pool',
         title: 'Course simulée',
         text: 'Votre nageur face aux records du club et aux niveaux FFBN.',

@@ -119,11 +119,10 @@ export function programDayStart(events: { date?: string }[], focus: number, toda
 }
 
 /**
- * Heure d'une épreuve du programme : l'heure recalée du jour (`estimated`), sinon celle de l'organisateur. Une
+ * Heure d'une épreuve du programme, publiée par l'organisateur. Une
  * épreuve sans heure propre porte celle de sa séance dans le fichier : affichée pour la première seulement.
  */
-export function programTime(e: MeetEvent, s: Pick<ProgramSession, 'time' | 'first'>, estimated?: string): string | undefined {
-  if (estimated) return estimated;
+export function programTime(e: MeetEvent, s: Pick<ProgramSession, 'time' | 'first'>): string | undefined {
   if (e.time && (e.time !== s.time || e === s.first)) return e.time;
   return e === s.first ? s.time : undefined;
 }

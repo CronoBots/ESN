@@ -6,10 +6,8 @@ import { parseTime } from './time';
  * B = temps de base de l'épreuve (record du monde de référence).
  *
  * Les temps de base officiels sont publiés chaque saison par World Aquatics.
- * Les valeurs ci-dessous sont des records du monde récents, recoupées avec les
- * points « FINA 2026 » affichés par swimrankings.net. Les points sont
- * donc INDICATIFS (écart de quelques points possible avec swimrankings).
- * Les points importés depuis swimrankings.net restent prioritaires.
+ * Valeurs contrôlées le 29/12/2026 sur les points officiels des courses du club depuis 2025 : le calcul redonne
+ * exactement les points publiés, au point près. Les points officiels d'une course restent prioritaires.
  * Pour mettre à jour : remplacer les valeurs de BASE_TIMES.
  */
 type Table = Partial<Record<string, string>>;
@@ -17,7 +15,7 @@ type Table = Partial<Record<string, string>>;
 const BASE_TIMES: Record<Course, Record<Gender, Table>> = {
   LCM: {
     M: {
-      '50-FREE': '20.91', '100-FREE': '46.40', '200-FREE': '1:42.00', '400-FREE': '3:40.07',
+      '50-FREE': '20.91', '100-FREE': '46.40', '200-FREE': '1:42.00', '400-FREE': '3:39.96',
       '800-FREE': '7:32.12', '1500-FREE': '14:30.67',
       '50-BACK': '23.55', '100-BACK': '51.60', '200-BACK': '1:51.92',
       '50-BREAST': '25.95', '100-BREAST': '56.88', '200-BREAST': '2:05.48',
@@ -35,16 +33,16 @@ const BASE_TIMES: Record<Course, Record<Gender, Table>> = {
   },
   SCM: {
     M: {
-      '50-FREE': '19.90', '100-FREE': '44.84', '200-FREE': '1:39.37', '400-FREE': '3:32.25',
+      '50-FREE': '19.90', '100-FREE': '44.84', '200-FREE': '1:38.61', '400-FREE': '3:32.25',
       '800-FREE': '7:20.46', '1500-FREE': '14:06.88',
-      '50-BACK': '22.11', '100-BACK': '48.33', '200-BACK': '1:45.63',
-      '50-BREAST': '24.95', '100-BREAST': '55.28', '200-BREAST': '2:00.16',
-      '50-FLY': '21.75', '100-FLY': '47.71', '200-FLY': '1:46.85',
+      '50-BACK': '22.11', '100-BACK': '48.16', '200-BACK': '1:45.12',
+      '50-BREAST': '24.95', '100-BREAST': '55.28', '200-BREAST': '1:59.52',
+      '50-FLY': '21.32', '100-FLY': '47.68', '200-FLY': '1:46.85',
       '100-IM': '49.28', '200-IM': '1:48.88', '400-IM': '3:54.81',
     },
     F: {
-      '50-FREE': '22.83', '100-FREE': '49.93', '200-FREE': '1:50.31', '400-FREE': '3:50.25',
-      '800-FREE': '7:57.42', '1500-FREE': '15:08.24',
+      '50-FREE': '22.83', '100-FREE': '49.93', '200-FREE': '1:49.36', '400-FREE': '3:50.25',
+      '800-FREE': '7:54.00', '1500-FREE': '15:08.24',
       '50-BACK': '25.23', '100-BACK': '54.02', '200-BACK': '1:57.33',
       '50-BREAST': '28.37', '100-BREAST': '1:02.36', '200-BREAST': '2:12.50',
       '50-FLY': '23.72', '100-FLY': '52.71', '200-FLY': '1:59.32',

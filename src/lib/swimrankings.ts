@@ -268,15 +268,20 @@ export function roundFromText(s: string | undefined): Round | undefined {
   return 'TIM';
 }
 
-/** « 32.10 1:08.20 1:45.33 » → temps de passage cumulés, gardés seulement s'ils tombent juste (tous les 50 ou 25 m). */
+/**
+ * « 32.10 1:08.20 1:45.33 » → temps de passage cumulés, gardés seulement s'ils tombent juste (tous les 50 ou 25 m).
+ * « 32.10 - 1:45.33 » : passage aux 100 m non publié par l'organisateur (un trou, jamais une valeur calculée).
+ */
 export function splitsFromText(s: string | undefined, distance: number, timeCs: number): { splits: number[]; splitEvery: 25 | 50 } | undefined {
-  const list = tokenize(s ?? '')
-    .filter((t): t is Extract<Token, { t: 'TIME' }> => t.t === 'TIME')
-    .map((t) => t.cs);
-  if (!list.length || list.some((v, i) => v >= timeCs || (i > 0 && v <= list[i - 1]))) return undefined;
+  const list = (s ?? '')
+    .trim()
+    .split(/\s+-(?=\s|$)|^-(?=\s)/)
+    .flatMap((part, i) => [...(i ? [undefined] : []), ...tokenize(part).filter((t): t is Extract<Token, { t: 'TIME' }> => t.t === 'TIME').map((t) => t.cs)]);
+  const known = list.filter((v): v is number => v != null);
+  if (!known.length || known.some((v, i) => v >= timeCs || (i > 0 && v <= known[i - 1]))) return undefined;
   const legs = list.length + 1;
   const every = distance / legs === 50 ? 50 : distance / legs === 25 ? 25 : null;
-  return every ? { splits: list, splitEvery: every } : undefined;
+  return every ? { splits: list as number[], splitEvery: every } : undefined;
 }
 
 export function parseSwimrankings(text: string): ParseResult {
