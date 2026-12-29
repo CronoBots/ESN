@@ -257,7 +257,7 @@ describe('écran d’ouverture et barre d’état', () => {
 
   it('barre d’état « default » : heure foncée ; en défilant, le contenu passe sous l’heure dans le flou d’iOS', () => {
     expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
-    expect(html).toMatch(/name="theme-color" content="#1f4fc4"/);
+    expect(html).toMatch(/name="theme-color" content="#1a3170"/);
     const strip = css.slice(css.indexOf('html.pwa body::before {'));
     expect(strip).toMatch(/^html\.pwa body::before \{[^}]*position: fixed;[^}]*height: var\(--safe-top\);[^}]*background: transparent;/);
     expect(css).toMatch(/html\.pwa:not\(\.past-head\):not\(\.wco\):has\(\.page-head:not\(\.plain\)\) body::before \{\s*opacity: 0;/);

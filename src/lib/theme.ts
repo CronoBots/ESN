@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { reducedMotion } from './motion';
 
 /**
- * Thème de l'application : clair (blanc), foncé (pour le soir) ou automatique (foncé quand le téléphone est
- * en mode sombre, souvent programmé au coucher du soleil). Choix gardé sur l'appareil ; le premier affichage
+ * Thème de l'application : foncé (bleu nuit, par défaut), clair (blanc) ou automatique (comme le téléphone,
+ * souvent foncé à partir du coucher du soleil). Choix gardé sur l'appareil ; le premier affichage
  * le lit déjà dans index.html (aucun éclair blanc à l'ouverture le soir).
  */
 export type ThemePref = 'auto' | 'light' | 'dark';
@@ -26,9 +26,9 @@ function darkQuery(): MediaQueryList | null {
 export function themePref(): ThemePref {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' ? v : 'auto';
+    return v === 'light' || v === 'auto' ? v : 'dark';
   } catch {
-    return 'auto';
+    return 'dark';
   }
 }
 
@@ -66,8 +66,7 @@ type TransitionDoc = Document & { startViewTransition?: (cb: () => void) => { fi
 /** Nouveau choix : appliqué tout de suite, avec un fondu d'un thème à l'autre (sauf animations réduites). */
 export function setThemePref(pref: ThemePref) {
   try {
-    if (pref === 'auto') localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, pref);
+    localStorage.setItem(KEY, pref);
   } catch {
     /* stockage refusé : le choix vaut jusqu'à la fermeture */
   }
@@ -97,7 +96,7 @@ function subscribe(cb: () => void) {
 
 /** Choix du réglage (Automatique, Clair, Foncé). */
 export function useThemePref(): ThemePref {
-  return useSyncExternalStore(subscribe, snapshot, () => 'auto');
+  return useSyncExternalStore(subscribe, snapshot, () => 'dark');
 }
 
 /** Thème affiché en ce moment (suit le téléphone en automatique). */

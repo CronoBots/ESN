@@ -9,8 +9,8 @@
   "id": "/ESN/",
   "display": "standalone",
   "display_override": ["window-controls-overlay"],
-  "background_color": "#ffffff",
-  "theme_color": "#1f4fc4",
+  "background_color": "#0a1020",
+  "theme_color": "#1a3170",
   "categories": [
     "sports",
     "health",

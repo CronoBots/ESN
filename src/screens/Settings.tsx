@@ -689,7 +689,7 @@ function NotificationsSection() {
   );
 }
 
-/** Thème : automatique (foncé quand le téléphone est en mode sombre, souvent le soir), clair ou foncé. */
+/** Thème : foncé (par défaut), clair ou automatique (comme le téléphone). */
 function ThemeField() {
   const pref = useThemePref();
   return (
@@ -701,9 +701,9 @@ function ThemeField() {
           value={pref}
           onChange={setThemePref}
           options={[
-            { id: 'auto', label: 'Auto' },
-            { id: 'light', label: 'Clair' },
             { id: 'dark', label: 'Foncé' },
+            { id: 'light', label: 'Clair' },
+            { id: 'auto', label: 'Auto' },
           ]}
         />
       </div>

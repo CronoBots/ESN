@@ -30,6 +30,8 @@ interface Ghost {
   id: string;
   /** « Requin », « Club 12 ans ». */
   label: string;
+  /** Nom complet dans la liste, avec la catégorie du record. */
+  title: string;
   /** Lettre(s) dans la pastille. */
   mark: string;
   detail: string;
@@ -116,14 +118,14 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     const out: Ghost[] = [];
     if (!reference) return { ghosts: out, levelInfo: null };
     const status = levelStatus(reference, course, distance, stroke, levelYear());
-    for (const l of status?.levels ?? []) out.push({ id: l.level, label: l.level, mark: l.level[0], detail: `niveau FFBN, ${gridLabel(status!.gender, status!.age)}`, cs: l.cs });
+    for (const l of status?.levels ?? []) out.push({ id: l.level, label: l.level, title: `${l.level}, ${gridLabel(status!.gender, status!.age).replace(' de ', ' ')}`, mark: l.level[0], detail: `niveau FFBN, ${gridLabel(status!.gender, status!.age)}`, cs: l.cs });
     clubRecordLines(data, reference, course, distance, stroke).forEach((r) => {
-      const all = r.label === 'tous âges';
       out.push({
-        id: all ? 'club-all' : 'club-age',
-        label: `Club ${r.label.replace(/^à /, '')}`,
+        id: r.absolute ? 'club-all' : 'club-age',
+        label: r.absolute ? `Club absolu${r.age ? ` (${r.age} ans)` : ''}` : `Club ${r.label}`,
+        title: r.absolute ? 'Record absolu du club' : `Record du club, ${r.label}`,
         mark: 'ESN',
-        detail: [r.who, r.year, r.pool ? `en bassin de ${r.pool}` : null].filter(Boolean).join(', '),
+        detail: [r.absolute ? r.label : null, r.who, r.age ? `à ${r.age} ans` : null, r.year, r.pool ? `en bassin de ${r.pool}` : null].filter(Boolean).join(', '),
         cs: r.timeCs,
         swim: r.swim,
       });
@@ -289,7 +291,7 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
                       {g.mark}
                     </span>
                     <div className="row-body">
-                      <div className="row-title">{g.label.replace(/^Club/, 'Record du club,')}</div>
+                      <div className="row-title">{g.title}</div>
                       <div className="row-sub">
                         {gap == null ? g.detail : gap > 0 ? `${reference.firstName} : encore ${gapLabel(gap)} à gagner` : `${reference.firstName} : ${gap === 0 && g.id.startsWith('club') ? 'record détenu ou égalé' : 'temps atteint'}`}
                       </div>

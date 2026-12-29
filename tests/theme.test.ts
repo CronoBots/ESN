@@ -54,8 +54,9 @@ describe('thème foncé : réglage et premier affichage', () => {
     expect(dark('bg')).toBe(THEME_BG.dark);
   });
 
-  it('sans navigateur : « Automatique » par défaut, clair, et aucun plantage', () => {
-    expect(themePref()).toBe('auto');
+  it('foncé par défaut, sans choix enregistré, et aucun plantage', () => {
+    expect(themePref()).toBe('dark');
+    expect(html).toContain("pref === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : pref !== 'light'");
     expect(resolveTheme('auto')).toBe('light');
     expect(resolveTheme('dark')).toBe('dark');
     expect(resolveTheme('light')).toBe('light');

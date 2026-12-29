@@ -7,8 +7,12 @@ import { listName } from './text';
 
 /** Ligne « Record du club » d'une épreuve : temps relevé ou record de la liste officielle du club. */
 export interface ClubRecordLine {
-  /** « à 12 ans », « tous âges ». */
+  /** Catégorie du record : « filles 12 ans », « filles, tous âges ». */
   label: string;
+  /** Record toutes catégories d'âge (« absolu ») : souvent nagé par un nageur plus âgé. */
+  absolute: boolean;
+  /** Âge du détenteur l'année du record, s'il est connu. */
+  age?: number;
   key: string;
   timeCs: number;
   who: string;
@@ -34,24 +38,28 @@ export function clubRecordLines(
   const band = bandForAge(ageAt({ date: `${new Date().getFullYear()}-01-01` }, swimmer));
   const k = recordKey(distance, stroke);
   // Record de la liste officielle du club s'il est plus rapide que les temps relevés (tous bassins, comme la liste)
-  const pick = (bandId: string, rec: ClubRecord | undefined): Omit<ClubRecordLine, 'label'> | undefined => {
+  const pick = (bandId: string, rec: ClubRecord | undefined): Omit<ClubRecordLine, 'label' | 'absolute'> | undefined => {
     const off = officialBest(data.officialRecords, swimmer.gender, bandId, distance, stroke);
-    if (off && (!rec || off.timeCs < rec.swim.timeCs))
+    if (off && (!rec || off.timeCs < rec.swim.timeCs)) {
+      const holder = holderSwimmer(off, data.swimmers);
       return {
         key: `liste-${bandId}`,
         timeCs: off.timeCs,
-        who: holderSwimmer(off, data.swimmers) ? fullName(holderSwimmer(off, data.swimmers)!) : listName(off.holder),
+        who: holder ? fullName(holder) : listName(off.holder),
+        age: holder && off.date ? ageAt({ date: off.date }, holder) : undefined,
         year: off.date?.slice(0, 4),
         pool: off.course && off.course !== course ? courseLabel(off.course) : undefined,
-        own: holderSwimmer(off, data.swimmers)?.id === swimmer.id,
+        own: holder?.id === swimmer.id,
         to: `/club-records?vue=liste&sexe=${swimmer.gender}&cat=${off.section}&epreuve=${distance}-${stroke}`,
       };
+    }
     return rec
       ? {
           key: rec.swim.id,
           swim: rec.swim,
           timeCs: rec.swim.timeCs,
           who: fullName(rec.swimmer),
+          age: rec.age,
           year: rec.swim.date.slice(0, 4),
           own: rec.swimmer.id === swimmer.id,
           to: `/club-records?vue=${course}&sexe=${swimmer.gender}&age=${bandId}&epreuve=${distance}-${stroke}`,
@@ -59,9 +67,10 @@ export function clubRecordLines(
       : undefined;
   };
   const out: ClubRecordLine[] = [];
+  const who = swimmer.gender === 'F' ? 'filles' : 'garçons';
   const atAge = band ? pick(band.id, clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender, band }).get(k)) : undefined;
-  if (band && atAge) out.push({ label: `à ${band.label}`, ...atAge });
+  if (band && atAge) out.push({ label: `${who} ${band.label}`, absolute: false, ...atAge });
   const all = pick('all', clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender }).get(k));
-  if (all && all.key !== atAge?.key) out.push({ label: 'tous âges', ...all });
+  if (all && all.key !== atAge?.key) out.push({ label: `${who}, tous âges`, absolute: true, ...all });
   return out;
 }

@@ -168,7 +168,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
 
               {clubRecs.length > 0 && (
                 <div className="club-record-lines links">
-                  {clubRecs.map(({ label, timeCs, who, year, pool, own, key, to }) => {
+                  {clubRecs.map(({ label, absolute, age, timeCs, who, year, pool, own, key, to }) => {
                     const gap = best?.timeCs != null ? best.timeCs - timeCs : 0;
                     const official = key.startsWith('liste-');
                     // Chaque ligne ouvre sa liste : la catégorie d'âge du record, pas « toutes catégories »
@@ -176,12 +176,13 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
                       <button key={label} className="club-record-line" onClick={() => navigate(to)}>
                         <Icon name="trophy" aria-hidden="true" />
                         <span>
-                          {official || recordComplete(course, distance, stroke) ? 'Record du club' : 'Meilleur temps connu à l’ESN'} {label} :{' '}
+                          {official || recordComplete(course, distance, stroke) ? (absolute ? 'Record absolu du club' : 'Record du club') : 'Meilleur temps connu à l’ESN'}, {label} :{' '}
                           {own ? (
                             <b>{swimmer.firstName} le détient ({formatTime(timeCs)})</b>
                           ) : (
                             <>
                               <b className="tnum">{formatTime(timeCs)}</b> · {who}
+                              {age ? `, à ${age}\u00a0ans` : ''}
                               {year ? `, ${year}` : ''}
                               {pool ? ` (${pool})` : ''}
                               {gap > 0 ? <span className="muted tnum"> · encore {formatTime(gap)}</span> : null}
