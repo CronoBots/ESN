@@ -174,13 +174,37 @@ function useSheet(meet: Meet, swim: Swim) {
   return { sheet, live };
 }
 
+/** Morceaux de la fiche d'une série, dans l'ordre d'une colonne : résumé, bassin (grand écran), séries, classement. */
+export interface HeatParts {
+  summary?: ReactNode;
+  pool?: ReactNode;
+  heats?: ReactNode;
+  ranking?: ReactNode;
+}
+
 /**
  * Pendant et après une compétition : la série du nageur ou toutes les séries
  * de l'épreuve (lignes, clubs, temps d'engagement, heure si elle est publiée), son
  * record personnel, puis le classement final dès que les résultats sont
  * publiés : général (toutes catégories) ou par catégorie.
  */
-export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim; swimmer: Swimmer; pb?: Swim }) {
+export function HeatPanel({
+  meet,
+  swim,
+  swimmer,
+  pb,
+  stage,
+  layout,
+}: {
+  meet: Meet;
+  swim: Swim;
+  swimmer: Swimmer;
+  pb?: Swim;
+  /** Grand écran : le bassin est un morceau à part (toute la largeur), pas ouvert dans la liste de la série. */
+  stage?: boolean;
+  /** Disposition des morceaux choisie par la page ; appelée aussi sans série. */
+  layout?: (parts: HeatParts) => ReactNode;
+}) {
   const { sheet, live } = useSheet(meet, swim);
   /** Série en train d'être revue dans le bassin. */
   const [replay, setReplay] = useState<number | null>(null);
@@ -252,16 +276,17 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
     .filter(Boolean)
     .join(', ');
 
-  if (!meet.liveId || !swim.eventNo) return null;
+  const only = (summary: ReactNode) => (layout ? layout({ summary }) : summary);
+  if (!meet.liveId || !swim.eventNo) return only(null);
   if (sheet === undefined) {
-    return live ? <div className="section-foot center" style={{ marginTop: 18 }}>Chargement de la série…</div> : null;
+    return only(live ? <div className="section-foot center" style={{ marginTop: 18 }}>Chargement de la série…</div> : null);
   }
   if (sheet === null || (!heat && !groups.length && !sheet.unreadable)) {
-    return live ? (
+    return only(live ? (
       <div className="section-foot center" style={{ marginTop: 18 }}>
         La liste des séries de cette épreuve n’est pas encore publiée par l’organisateur.
       </div>
-    ) : null;
+    ) : null);
   }
 
   const entry = swim.entryCs ?? heat?.rows.find((r) => isSwimmer(r, swimmer))?.entryCs;
@@ -274,7 +299,8 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
   const relay = !!sheet.header.distance && sheet.header.distance !== swim.distance;
   // Médailles : classement d'une finale ou d'une finale directe (pas celui des séries)
   const medals = swim.round === 'TIM' || swim.round === 'FINAL';
-  return (
+  const replayed = heats.find((h) => h.heat === replay && canReplay(h, relay));
+  const summary = (
     <>
       <div className="tiles three heat-summary">
         <div className="tile">
@@ -300,6 +326,10 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
       {/* Engagement plus rapide que le record connu : d'où vient ce temps, et lequel compte */}
       {!swum && entryNote(entry, pb?.timeCs) && <div className="section-foot heat-note">{entryNote(entry, pb?.timeCs)}</div>}
 
+    </>
+  );
+  const heatList = (
+    <>
       {heats.length > 0 && (
         <Section
           title={showAllHeats ? `${units.charAt(0).toUpperCase()}${units.slice(1)} · ${heats.length}` : `${unit} ${heat!.heat}${heat!.total ? ` sur ${heat!.total}` : ''}`}
@@ -332,7 +362,7 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
                   <Icon name={replay === h.heat ? 'close' : 'play'} /> {replay === h.heat ? 'Fermer le bassin' : 'Revoir la course'}
                 </button>
               )}
-              {replay === h.heat && canReplay(h, relay) && <HeatReplay heat={h} swim={swim} swimmer={swimmer} />}
+              {!stage && replayed === h && <HeatReplay heat={h} swim={swim} swimmer={swimmer} />}
               <div className="list">
                 {h.rows.map((r, i) => (
                   <RankRow key={i} row={r} distance={sheet.header.distance} mine={isSwimmer(r, swimmer)} lead={r.lane ?? '–'} sub={rowSub(r)} recordCs={recordOf(r)} />
@@ -348,6 +378,10 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
         </Section>
       )}
 
+    </>
+  );
+  const ranking = (
+    <>
       {unreadable ? (
         <Section title={swim.round === 'HEAT' ? 'Classement des séries' : swim.round === 'SEMI' ? 'Classement des demi-finales' : 'Classement final'}>
           <div className="section-foot">{UNREADABLE_NOTE}</div>
@@ -422,6 +456,24 @@ export function HeatPanel({ meet, swim, swimmer, pb }: { meet: Meet; swim: Swim;
           <Icon name="chevronRight" />
         </a>
       </div>
+    </>
+  );
+  if (layout)
+    return layout({
+      summary,
+      pool: stage && replayed && (
+        <Section title={`${unit} ${replayed.heat}${replayed.total ? ` sur ${replayed.total}` : ''} dans le bassin`} action={<button className="link-btn" onClick={() => setReplay(null)}>Fermer</button>}>
+          <HeatReplay key={replayed.heat} heat={replayed} swim={swim} swimmer={swimmer} />
+        </Section>
+      ),
+      heats: heatList,
+      ranking,
+    });
+  return (
+    <>
+      {summary}
+      {heatList}
+      {ranking}
     </>
   );
 }

@@ -10420,14 +10420,14 @@ html.wco body::before {
 html.wco .titlebar {
   position: fixed;
   top: env(titlebar-area-y, 0px);
-  left: env(titlebar-area-x, 0px);
+  left: 0;
+  right: 0;
   z-index: 52;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: env(titlebar-area-width, calc(100% - 140px));
   height: env(titlebar-area-height, 33px);
-  padding: 0 14px;
+  padding: 0 14px 0 calc(14px + env(titlebar-area-x, 0px));
   box-sizing: border-box;
   color: #fff;
   font-size: 13px;
@@ -10435,14 +10435,23 @@ html.wco .titlebar {
   letter-spacing: 0.01em;
   white-space: nowrap;
   user-select: none;
-  /* Reflets de l'eau sur toute la barre, de la barre latérale à l'en-tête ; ils s'estompent avant les boutons
-     de la fenêtre (zone peinte par Edge) */
-  background: var(--waves) var(--waves-x) 0 / 160px 34px repeat-x;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
-  mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
+  /* Fond uni porté par la barre elle-même : la page ne se voit jamais au travers en défilant */
+  background: var(--status-bar);
   /* Toute la barre sert à déplacer la fenêtre (double-clic : agrandir) */
   -webkit-app-region: drag;
   app-region: drag;
+}
+/* Reflets de l'eau sur toute la barre, de la barre latérale à l'en-tête ; ils s'estompent avant les boutons
+   de la fenêtre (zone peinte par Edge) */
+html.wco .titlebar::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 env(titlebar-area-x, 0px);
+  width: env(titlebar-area-width, calc(100% - 140px));
+  background: var(--waves) var(--waves-x) 0 / 160px 34px repeat-x;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 180px), transparent calc(100% - 20px));
+  pointer-events: none;
 }
 html.wco .titlebar img {
   width: 18px;
@@ -10704,6 +10713,55 @@ html.scroll-lock body {
 
 .heat-replay .race-card {
   margin-top: 0;
+}
+
+/* Ordinateur : bassin sur toute la largeur de la page, couloirs plus hauts si la fenêtre l'est, commandes sur une ligne */
+@media (min-width: 1240px) {
+  .page.wide .heat-replay .race-card {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .page.wide .heat-replay .race-card > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .page.wide .heat-replay .race-card > .race-controls {
+    grid-column: 1;
+  }
+  .page.wide .heat-replay .race-card > .race-quick {
+    grid-column: 2;
+    align-self: center;
+    justify-self: end;
+    margin-top: 0;
+  }
+  .page.wide .heat-replay .race-head {
+    font-size: 15px;
+  }
+}
+@media (min-width: 1240px) and (min-height: 860px) {
+  .page.wide .heat-replay .race-lane {
+    padding: 6px 12px 9px;
+  }
+  .page.wide .heat-replay .race-track {
+    height: 34px;
+    margin-right: 34px;
+  }
+  .page.wide .heat-replay .race-track::before {
+    left: 17px;
+    right: -17px;
+  }
+  .page.wide .heat-replay .race-dot {
+    width: 34px;
+    height: 34px;
+  }
+  .page.wide .heat-replay .race-dot::before {
+    top: 10px;
+    width: 64px;
+  }
+  .page.wide .heat-replay .race-mark {
+    font-size: 13px;
+  }
 }
 
 .race-scale {

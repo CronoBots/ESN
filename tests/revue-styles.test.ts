@@ -291,7 +291,8 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(css).toMatch(/html\.wco \{\s*--safe-top: env\(titlebar-area-height, 33px\);/);
     expect(css).toMatch(/html\.wco body::before \{\s*background: var\(--status-bar\);/);
     expect(css).toMatch(/html\.pwa:not\(\.past-head\):not\(\.wco\):has\(\.page-head:not\(\.plain\)\) body::before/);
-    expect(css).toMatch(/html\.wco \.titlebar \{[^}]*background: var\(--waves\) var\(--waves-x\) 0 \/ 160px 34px repeat-x;[^}]*mask-image: linear-gradient\(to right/);
+    expect(css).toMatch(/html\.wco \.titlebar \{[^}]*background: var\(--status-bar\);/);
+    expect(css).toMatch(/html\.wco \.titlebar::before \{[^}]*background: var\(--waves\) var\(--waves-x\) 0 \/ 160px 34px repeat-x;[^}]*mask-image: linear-gradient\(to right/);
     expect(css).toMatch(/html\.wco \.titlebar \{[^}]*app-region: drag;/);
     expect(css).toMatch(/html\.wco \.sheet,[^{]*\{[^}]*app-region: no-drag;/);
     for (const f of ['src/lib/push.ts', 'src/lib/usage.ts', 'src/screens/Install.tsx']) {
