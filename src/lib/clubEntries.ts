@@ -4,7 +4,7 @@ import type { Course, EntryRecords, Gender, Stroke } from '../store/types';
  * Inscriptions du club à une compétition (fichier « inscription_ESN_pour_… » envoyé par le club, logiciel
  * du club) : programme de la compétition (épreuves par session), et pour chaque nageur engagé ses épreuves,
  * son temps d'engagement et les records officiels de son âge (club, club toutes catégories, district,
- * francophone, Belgique). Lu depuis le texte du PDF (pdftotext -layout), publié chiffré
+ * francophone, Belgique). Lu depuis le texte du PDF (pdftotext -table ou -layout), publié chiffré
  * (public/data/club-entries.json), puis ajouté comme programme dans l'application.
  */
 
@@ -94,7 +94,7 @@ function parseProgramme(lines: string[]): Map<number, { date?: string; time?: st
   for (const line of lines) {
     if (/ESN\/|R-Club|^\f?[A-ZÀ-Þ'’-]{2,}\s/.test(line)) continue;
     const heads = [...line.matchAll(DAY)];
-    if (heads.length && /session|matin|apr[eè]s/i.test(line)) {
+    if (heads.length && (/session|matin|apr[eè]s/i.test(line) || /^\s*(?:lun|mar|mercre|jeu|vendre|same)di\s|^\s*dimanche\s/i.test(line))) {
       // Nouvelle rangée de sessions : une colonne par jour
       cols = heads.map((h) => ({ start: h.index ?? 0, date: isoDay(h[2], h[3], h[4]) }));
       continue;
@@ -136,12 +136,14 @@ export function parseClubEntries(text: string): ClubEntriesMeet {
 
   const athletes: ClubEntriesAthlete[] = [];
   let athlete: ClubEntriesAthlete | null = null;
+  /** Engagement dont la ligne suivante donne les records « toutes catégories » et francophone. */
+  let open: ClubEntry | null = null;
   let pending: { best50?: string; records: EntryRecords; time?: string } | null = null;
   for (const raw of lines) {
     const line = raw.replace(/\f/g, '');
     // « NOM Prénom    ESN/392239/15    11 ans »
-    // (un nom long touche le numéro de licence : une seule espace)
-    const a = /^\s*(\S.*?)\s+[A-Z]{2,8}\/\d+\/(\d{2})\s+(\d{1,2})\s+ans\b/.exec(line);
+    // (un nom long touche le numéro de licence : une seule espace, ou aucune)
+    const a = /^\s*(\S.*?(?:\s|[a-zà-ÿ]))\s*[A-Z]{2,8}\/\d+\/(\d{2})\s+(\d{1,2})\s+ans\b/.exec(line);
     if (a) {
       const words = a[1].trim().split(/\s+/);
       const upper = (w: string) => w === w.toUpperCase() && /[A-ZÀ-Þ]/.test(w);
@@ -151,17 +153,28 @@ export function parseClubEntries(text: string): ClubEntriesMeet {
       athlete = { lastName: words.slice(0, Math.max(1, k)).join(' '), firstName: words.slice(Math.max(1, k)).join(' '), birthYear: 2000 + yy, entries: [] };
       athletes.push(athlete);
       pending = null;
+      open = null;
       continue;
     }
     if (!athlete) continue;
+    // « 11 100m Nage Libre   01:22,17 25m … »
+    const e = /^\s*(\d{1,3})\s+(\d{2,4})m\s+(.+?)\s+(\d{1,2}:\d{2}[,.]\d{2})\s+(Fic|25m|50m)\b(.*)$/i.exec(line);
     // Ligne des records : « 50m : 00:45,49 (24/01/26)   R-Club : 00:34,59   R-Dis : …   R-BEL : … »
-    if (/\b50m\s*:/.test(line) && /R-Club\s*:/.test(line)) {
+    if (!e && /\b50m\s*:/.test(line) && /R-Club\s*:/.test(line)) {
       const rec = (k: string) => entryTime(new RegExp(`${k}\\s*:\\s*([\\d:,]+)`).exec(line)?.[1]);
       pending = { records: { club: rec('R-Club'), district: rec('R-Dis'), belgian: rec('R-BEL') }, time: /^\s*(\d{1,2}:\d{2})\s{2,}/.exec(line)?.[1] };
       continue;
     }
-    // Ligne de l'engagement : « 11 100m Nage Libre   01:22,17 25m   25m : 01:22,17 (13/11/26)   R-ClubTC : … R-Fran : … »
-    const e = /^\s*(\d{1,3})\s+(\d{2,4})m\s+(.+?)\s+(\d{1,2}:\d{2}[,.]\d{2})\s+(Fic|25m|50m)\b(.*)$/i.exec(line);
+    const rec = (k: string, from: string) => entryTime(new RegExp(`${k}\\s*:\\s*([\\d:,]+)`).exec(from)?.[1]);
+    // Autre présentation : l'engagement et R-Club sur une ligne, R-ClubTC et R-Fran sur la suivante
+    if (!e && open && /R-ClubTC\s*:/.test(line)) {
+      const clubAll = rec('R-ClubTC', line);
+      const francophone = rec('R-Fran', line);
+      if (clubAll != null || francophone != null) open.records = { ...open.records, ...(clubAll != null ? { clubAll } : {}), ...(francophone != null ? { francophone } : {}) };
+      open = null;
+      continue;
+    }
+    // Ligne de l'engagement, suivie de « 25m : 01:22,17 (13/11/26)   R-ClubTC : … R-Fran : … »
     if (!e || /\d\s*x\s*\d/i.test(e[3])) continue;
     const stroke = strokeOf(e[3]);
     if (!stroke) continue;
@@ -173,9 +186,12 @@ export function parseClubEntries(text: string): ClubEntriesMeet {
       e[3]
         .replace(/[-–]?\s*\d{1,2}:\d{2}/g, '')
         .replace(/nage libre|libre|4 nages|dos|brasse|papillon/gi, '')
-        .trim() || undefined;
-    const rec = (k: string) => entryTime(new RegExp(`${k}\\s*:\\s*([\\d:,]+)`).exec(e[6])?.[1]);
-    const records: EntryRecords = { ...pending?.records, clubAll: rec('R-ClubTC'), francophone: rec('R-Fran') };
+        .replace(/[-–]\s*(?:s[ée]ries?|finales?)(?=\s|$)/gi, '')
+        .replace(/^[\s–-]+|[\s–-]+$/g, '') || undefined;
+    const oneRow = /R-Club\s*:/.test(e[6]);
+    const records: EntryRecords = oneRow
+      ? { club: rec('R-Club', e[6]), district: rec('R-Dis', e[6]), belgian: rec('R-BEL', e[6]) }
+      : { ...pending?.records, clubAll: rec('R-ClubTC', e[6]), francophone: rec('R-Fran', e[6]) };
     for (const k of Object.keys(records) as (keyof EntryRecords)[]) if (records[k] == null) delete records[k];
     const entryCs = e[5].toLowerCase() === 'fic' ? undefined : entryTime(e[4]);
     athlete.entries.push({
@@ -188,6 +204,7 @@ export function parseClubEntries(text: string): ClubEntriesMeet {
       ...(entryCs != null ? { entryCs, entryCourse: e[5].toLowerCase() === '50m' ? 'LCM' : 'SCM' } : {}),
       ...(Object.keys(records).length ? { records } : {}),
     });
+    open = oneRow ? athlete.entries[athlete.entries.length - 1] : null;
     // Sexe d'après le programme, sauf épreuves d'une catégorie (« Canetons ») : mixtes, même numérotées « Dames »
     if (prog?.gender && !category && !athlete.gender) athlete.gender = prog.gender;
     pending = null;

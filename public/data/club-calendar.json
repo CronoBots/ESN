@@ -3,7 +3,7 @@
   "season": "2026-2027",
   "version": "2026-12-15",
   "until": "2027-06-30",
-  "infosUpdated": "2026-12-23",
+  "infosUpdated": "2026-12-29",
   "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Sinclair" },
   "note": "Calendrier de base de la saison : il peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. La deuxième partie de la saison est consacrée aux compétitions en 50\u00a0m (nouvelles règles FRBN). Le calendrier du groupe C n’est pas encore parvenu au club. Après mai, la suite sera précisée plus tard : il n’y a plus de championnats en juillet. Les sélections se font comme pour les championnats de Belgique 25\u00a0m de Bastogne.",
   "weekly": {
@@ -105,8 +105,10 @@
         "Temps limites d’engagement, les mêmes pour les filles, les garçons et toutes les catégories. 100\u00a0m : libre\u00a01:30, dos\u00a01:40, papillon\u00a01:45, brasse\u00a01:50.",
         "200\u00a0m : libre\u00a02:45, dos\u00a03:05, papillon\u00a03:20, brasse\u00a03:25, 4\u00a0nages\u00a03:35. Pas de temps limite au 50\u00a0m.",
         "Engagement avec le meilleur temps nagé en 25 ou 50\u00a0m depuis le 1er\u00a0septembre 2024 : un temps plus lent que la limite, ou l’absence de temps, est refusé.",
-        "200\u00a0m libre, dos, brasse et papillon : finale\u00a0A pour les 8 meilleurs, finale\u00a0B pour les 8 suivants s’il y a au moins 24 nageurs."
+        "200\u00a0m libre, dos, brasse et papillon : finale\u00a0A pour les 8 meilleurs, finale\u00a0B pour les 8 suivants s’il y a au moins 24 nageurs.",
+        "Inscriptions du club provisoires (liste du 29\u00a0décembre) : le programme de chaque nageur peut encore changer."
       ],
+      "absenceBy": "2027-01-20T18:00",
       "infoUrl": "https://www.esn-seraing.be/janus"
     },
     {
@@ -248,6 +250,16 @@
     ]
   },
   "notices": [
+    {
+      "title": "Janus : réunion le 5 janvier et officiels",
+      "kind": "competition",
+      "date": "2026-12-29",
+      "from": "2026-12-29",
+      "until": "2027-01-05",
+      "text": "Réunion de préparation du Janus le mardi 5\u00a0janvier 2027 à 18\u00a0h\u00a030, à l’Espace ESN : le club organise la compétition et compte sur vous. Il faut un maximum d’officiels, surtout pour les finales de l’après-midi. Les inscriptions provisoires sont dans l’application. Parent pas encore officiel : signalez-vous au secrétariat du club, qui envoie les documents.",
+      "to": "/agenda",
+      "toLabel": "Voir l’Agenda"
+    },
     {
       "title": "Entraînements des fêtes au Blanc Gravier",
       "kind": "horaires",

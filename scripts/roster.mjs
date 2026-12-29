@@ -307,11 +307,29 @@ if (cmd === 'code') {
   const [file, given] = args;
   if (!file) throw new Error('Fichier d’inscriptions manquant');
   const code = clubCode(given);
-  // PDF : texte mis en page par pdftotext (colonnes du programme conservées)
-  const text = /\.pdf$/i.test(file) ? execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
-  const meet = parseClubEntries(text);
-  const starts = meet.athletes.reduce((n, a) => n + a.entries.length, 0);
-  const announced = announcedTotals(text);
+  // PDF : texte de pdftotext, en tableau (xpdf, colonnes bien alignées) puis mis en page (poppler) ; on garde la
+  // première lecture qui donne le nombre de nageurs et de départs annoncé
+  const texts = /\.pdf$/i.test(file)
+    ? ['-table', '-layout'].flatMap((mode) => {
+        try {
+          return [execFileSync('pdftotext', ['-enc', 'UTF-8', mode, file, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })];
+        } catch {
+          return [];
+        }
+      })
+    : [readFileSync(file, 'utf8')];
+  if (!texts.length) throw new Error('pdftotext introuvable ou PDF illisible');
+  const read = texts.flatMap((text) => {
+    try {
+      const m = parseClubEntries(text);
+      return [{ meet: m, starts: m.athletes.reduce((n, a) => n + a.entries.length, 0), announced: announcedTotals(text) }];
+    } catch (err) {
+      if (texts.length === 1) throw err;
+      return [];
+    }
+  });
+  if (!read.length) throw new Error('Compétition ou engagements non reconnus');
+  const { meet, starts, announced } = read.find((r) => r.announced && r.announced.swimmers === r.meet.athletes.length && r.announced.starts === r.starts) ?? read[0];
   if (announced && (announced.swimmers !== meet.athletes.length || announced.starts !== starts))
     throw new Error(`Lecture incomplète : ${meet.athletes.length} nageurs et ${starts} départs lus, ${announced.swimmers} et ${announced.starts} annoncés`);
   const roster = await decryptRoster(JSON.parse(readFileSync(OUT, 'utf8')), code);

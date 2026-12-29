@@ -107,6 +107,51 @@ describe('inscriptions du club : lecture du fichier', () => {
   });
 });
 
+/** Autre présentation du club (séries et finales, texte pdftotext -table) : engagement et R-Club sur la même ligne. */
+const TABLE = `                      Meeting fictif
+
+                      TST - Testville (50m) - Du samedi    23   janvier 2027 au dimanche    24    janvier   2027
+
+Samedi  23 Janvier 2027 Samedi 23/01/2          Dimanche 24 Janvier 2027 Dimanche 24/01/2                    Entraîneurs
+06:30   Echauffement                            06:30  Echauffement                                          a designer
+08:00   1   50m Nage Libre Dames - Séries       08:00  14  50m Nage Libre Messieurs - Séries
+        5   100m Dos Dames - Séries                    18  100m Dos Messieurs - Séries                       Officiels
+Samedi  23 Janvier 2027 Samedi 23/01/2          Dimanche 24 Janvier 2027 Dimanche 24/01/2
+14:30   1   50m Nage Libre Dames - Finale       14:30  14  50m Nage Libre Messieurs - Finale
+        5   100m Dos Dames - Finale                    18  100m Dos Messieurs - Finale
+
+DUPONT MARTIN CassandrESN/100001/15                       12 ans
+1 50m Nage Libre - Séries -     08:00  08:00 00:34,50   25m  50m  :  ()                R-Club : 00:30,11    R-Dis :  00:28,25
+                                                             25m  :  00:34,50 (12/12/26)    R-ClubTC : 00:27,44  R-Fran   : 00:28,20
+5 100m Dos - Séries                          01:26,45   25m  50m  :  ()                R-Club : 01:12,02    R-Dis :  01:07,18    R-BEL  :  01:05,93
+                                                             25m  :  01:26,45 (12/12/26)    R-ClubTC : 01:04,62  R-Fran   : 01:07,84
+DURAND   Tom                  ESN/100002/12          15 ans
+18 100m Dos - Séries                         01:08,33   25m  50m  :  01:11,94  (20/03/26)  R-Club : 01:00,36    R-Dis :  00:57,44
+                                                             25m  :  01:08,33 (05/12/26)    R-ClubTC : 00:55,65  R-Fran   : 00:57,40
+
+                                                                        2 nageurs          -  3  départs
+`;
+
+describe('inscriptions du club : présentation avec séries et finales', () => {
+  const meet = parseClubEntries(TABLE);
+  it('nageurs, jours et heures des séries (pas des finales), aucune catégorie inventée', () => {
+    expect(announcedTotals(TABLE)).toEqual({ swimmers: 2, starts: 3 });
+    expect(meet).toMatchObject({ city: 'Testville', course: 'LCM', startDate: '2027-01-23', endDate: '2027-01-24' });
+    expect(meet.athletes.map((a) => [a.lastName, a.firstName, a.gender])).toEqual([['DUPONT MARTIN', 'Cassandr', 'F'], ['DURAND', 'Tom', 'M']]);
+    expect(meet.athletes.flatMap((a) => a.entries).map((e) => [e.eventNo, e.stroke, e.date, e.startTime, e.entryCs, e.entryCourse, e.category])).toEqual([
+      [1, 'FREE', '2027-01-23', '08:00', 3450, 'SCM', undefined],
+      [5, 'BACK', '2027-01-23', '08:00', 8645, 'SCM', undefined],
+      [18, 'BACK', '2027-01-24', '08:00', 6833, 'SCM', undefined],
+    ]);
+  });
+  it('records répartis sur deux lignes, chacun avec sa course', () => {
+    expect(meet.athletes[0].entries.map((e) => e.records)).toEqual([
+      { club: 3011, district: 2825, clubAll: 2744, francophone: 2820 },
+      { club: 7202, district: 6718, belgian: 6593, clubAll: 6462, francophone: 6784 },
+    ]);
+  });
+});
+
 describe('temps à viser sur une épreuve du programme', () => {
   const data = parseQualifying({
     updated: 'x',
