@@ -8,8 +8,8 @@ import { openComparePicker, type CompareCandidate } from '../components/CompareP
 import { gapLabel, levelYear } from '../components/Levels';
 import { COURSES, STROKES, courseLabel, distancesFor, eventLabel, isValidEvent } from '../lib/events';
 import { chronoCompare, countsForRecords } from '../lib/stats';
-import { gridLabel, levelStatus } from '../lib/levels';
-import { clubRecordLines } from '../lib/clubRecordLines';
+import { gridLabel } from '../lib/levels';
+import { raceGhosts } from '../lib/raceGhosts';
 import { RacePool, type RaceLane as Lane } from '../components/RacePool';
 import { buildRace, hasMarks, measuredMarks, passages } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
@@ -20,19 +20,6 @@ import type { Course, Stroke, Swim, Swimmer } from '../store/types';
 const MAX_LANES = 4;
 const COLORS = ['#ffd23f', '#ff7a4d', '#4ff0a8', '#ff9bd2'];
 const NB = '\u00a0';
-/** Repère transparent : un temps à battre qui nage dans son propre couloir. */
-interface Ghost {
-  id: string;
-  /** « Requin », « Club 12 ans ». */
-  label: string;
-  /** Nom complet dans la liste, avec la catégorie du record. */
-  title: string;
-  /** Lettre(s) dans la pastille. */
-  mark: string;
-  detail: string;
-  cs: number;
-  swim?: Swim;
-}
 
 function parseQuery(query: URLSearchParams) {
   const m = /^(\d+)-(FREE|BACK|BREAST|FLY|IM)$/.exec(query.get('epreuve') ?? '');
@@ -104,24 +91,10 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
   const reference = swimmers.find((s) => s.id === refId) ?? swimmers[0];
 
   // Temps à battre pour le nageur de référence : niveaux FFBN de son âge, records du club
-  const { ghosts, levelInfo } = useMemo(() => {
-    const out: Ghost[] = [];
-    if (!reference) return { ghosts: out, levelInfo: null };
-    const status = levelStatus(reference, course, distance, stroke, levelYear());
-    for (const l of status?.levels ?? []) out.push({ id: l.level, label: l.level, title: `${l.level}, ${gridLabel(status!.gender, status!.age).replace(' de ', ' ')}`, mark: l.level[0], detail: `niveau FFBN, ${gridLabel(status!.gender, status!.age)}`, cs: l.cs });
-    clubRecordLines(data, reference, course, distance, stroke).forEach((r) => {
-      out.push({
-        id: r.absolute ? 'club-all' : 'club-age',
-        label: r.absolute ? `Club absolu${r.age ? ` (${r.age} ans)` : ''}` : `Club ${r.label}`,
-        title: r.absolute ? 'Record absolu du club' : `Record du club, ${r.label}`,
-        mark: 'ESN',
-        detail: [r.absolute ? r.label : null, r.who, r.age ? `à ${r.age} ans` : null, r.year, r.pool ? `en bassin de ${r.pool}` : null].filter(Boolean).join(', '),
-        cs: r.timeCs,
-        swim: r.swim,
-      });
-    });
-    return { ghosts: out, levelInfo: status };
-  }, [data, reference, course, distance, stroke]);
+  const { ghosts, levelInfo } = useMemo(
+    () => (reference ? raceGhosts(data, reference, { course, distance, stroke }, levelYear()) : { ghosts: [], levelInfo: null }),
+    [data, reference, course, distance, stroke],
+  );
 
   const lanes = useMemo<Lane[]>(() => {
     const out: Lane[] = [];

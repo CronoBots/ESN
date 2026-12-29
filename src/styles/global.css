@@ -10677,6 +10677,41 @@ html.scroll-lock body {
   font-weight: 500;
 }
 
+.race-pool.compact .race-lane.ghost .race-dot {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Temps à battre choisis pour une série rejouée : le temps, son détenteur et l'écart du nageur */
+.race-targets {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.race-targets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--separator);
+  font-size: 15px;
+}
+
+.race-targets li > span:last-child {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.race-targets b {
+  font-weight: 600;
+}
+
+.race-targets small {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
 /* Temps enregistré avant la course : même ligne, point vide et transparent, sous le nageur */
 .race-mover.before .race-dot {
   border-style: dashed;
@@ -10715,25 +10750,10 @@ html.scroll-lock body {
   margin-top: 0;
 }
 
-/* Ordinateur : bassin sur toute la largeur de la page, couloirs plus hauts si la fenêtre l'est, commandes sur une ligne */
+/* Ordinateur : bassin sur toute la largeur de la page, couloirs plus hauts si la fenêtre l'est, commandes groupées à gauche */
 @media (min-width: 1240px) {
-  .page.wide .heat-replay .race-card {
-    display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
-    column-gap: 24px;
-  }
-  .page.wide .heat-replay .race-card > * {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-  .page.wide .heat-replay .race-card > .race-controls {
-    grid-column: 1;
-  }
-  .page.wide .heat-replay .race-card > .race-quick {
-    grid-column: 2;
-    align-self: center;
-    justify-self: end;
-    margin-top: 0;
+  .page.wide .heat-replay .race-controls {
+    max-width: 560px;
   }
   .page.wide .heat-replay .race-head {
     font-size: 15px;

@@ -26,16 +26,17 @@ export interface ClubRecordLine {
   swim?: Swim;
 }
 
-/** Records du club sur une épreuve pour un nageur : à son âge cette année, puis tous âges. */
+/** Records du club sur une épreuve pour un nageur : à son âge l'année donnée (cette année par défaut), puis tous âges. */
 export function clubRecordLines(
   data: Pick<AppData, 'swims' | 'swimmers' | 'officialRecords'>,
   swimmer: Swimmer,
   course: Course,
   distance: number,
   stroke: Stroke,
+  year = new Date().getFullYear(),
 ): ClubRecordLine[] {
   if (!swimmer.member || !hasClubMembers(data.swimmers)) return [];
-  const band = bandForAge(ageAt({ date: `${new Date().getFullYear()}-01-01` }, swimmer));
+  const band = bandForAge(ageAt({ date: `${year}-01-01` }, swimmer));
   const k = recordKey(distance, stroke);
   // Record de la liste officielle du club s'il est plus rapide que les temps relevés (tous bassins, comme la liste)
   const pick = (bandId: string, rec: ClubRecord | undefined): Omit<ClubRecordLine, 'label' | 'absolute'> | undefined => {

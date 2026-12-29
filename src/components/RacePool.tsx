@@ -66,10 +66,10 @@ export function RacePool({
       bar.current.setAttribute('aria-valuetext', formatTime(Math.floor(t)));
     }
     const states = lanes.map((l) => raceAt(l.race, t));
-    const ranked = lanes.filter((l) => !l.unranked);
+    const ranked = lanes.filter((l) => !l.unranked && !l.ghost);
     // Place à l'arrivée (temps officiels) ; en cours de course, celle du dernier passage publié pour tous
     const rankOf = (l: RaceLane, done: boolean) => {
-      if (!ranks || l.unranked || t === 0) return '';
+      if (!ranks || l.unranked || l.ghost || t === 0) return '';
       const at = done ? { place: 1 + ranked.filter((x) => x.race.totalCs < l.race.totalCs).length, m: 0 } : placeAt(ranked.map((x) => x.race), ranked.indexOf(l), t);
       return at ? `${at.place}${at.place === 1 ? 'er' : 'e'}${at.m ? ` au ${at.m}${NB}m` : ''} · ` : '';
     };
