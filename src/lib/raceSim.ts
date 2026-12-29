@@ -135,6 +135,20 @@ export function buildRace(swim: Pick<Swim, 'distance' | 'stroke' | 'timeCs' | 's
   return { distance, pool: poolOf(course), totalCs: total, points: [points[0], ...shown], laps };
 }
 
+/**
+ * La même course nagée en `cs` centièmes (temps d'engagement, temps précédent) : même répartition de l'effort,
+ * pour que l'écart affiché en cours de course vienne du temps, pas d'une autre estimation des passages.
+ */
+export function scaleRace(race: Race, cs: number): Race {
+  const k = cs / race.totalCs;
+  return {
+    ...race,
+    totalCs: cs,
+    points: race.points.map((p) => ({ ...p, cs: p.m === race.distance ? cs : p.cs * k, measured: false })),
+    laps: race.laps.map((l) => ({ ...l, cs: l.cs * k, speed: l.speed / k, measured: false })),
+  };
+}
+
 export interface RaceState {
   /** Distance parcourue (m). */
   m: number;

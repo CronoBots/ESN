@@ -20,6 +20,8 @@ export interface RaceLane {
   /** Pastille : photo du nageur, ou quelques lettres. */
   mark: ReactNode;
   color?: string;
+  /** Temps enregistré avant la course (engagement, temps précédent) : un second point, transparent, dans sa ligne. */
+  before?: Race;
   /** Temps à battre, en transparent. */
   ghost?: boolean;
   /** Nageur de la page, mis en valeur dans une série. */
@@ -32,6 +34,7 @@ export function RacePool({
   distance,
   course,
   ranks,
+  beforeLabel = '',
   children,
 }: {
   lanes: RaceLane[];
@@ -39,6 +42,8 @@ export function RacePool({
   course: Course;
   /** Série d'une compétition : couloirs plus fins, place de chacun pendant la course et à l'arrivée. */
   ranks?: boolean;
+  /** Nom du temps d'avant la course, affiché au départ : « engagé ». */
+  beforeLabel?: string;
   children?: ReactNode;
 }) {
   const [playing, setPlaying] = useState(false);
@@ -66,11 +71,20 @@ export function RacePool({
       const row = box.current?.children[i] as HTMLElement | undefined;
       if (!row) return;
       const s = states[i];
-      const mover = row.querySelector<HTMLElement>('.race-mover');
+      const mover = row.querySelector<HTMLElement>('.race-mover:not(.before)');
       if (mover) {
         mover.style.transform = `translate3d(${(s.x * 100).toFixed(3)}%, 0, 0)`;
         mover.dataset.dir = s.dir === 1 ? 'out' : 'back';
         mover.dataset.moving = String(t > 0 && !s.done);
+      }
+      const old = row.querySelector<HTMLElement>('.race-mover.before');
+      if (old && l.before) old.style.transform = `translate3d(${(raceAt(l.before, t).x * 100).toFixed(3)}%, 0, 0)`;
+      // Avance (−) ou retard (+) sur ce temps, à la distance où il en est
+      const diff = row.querySelector<HTMLElement>('.race-diff');
+      if (diff && l.before) {
+        const gain = Math.round((Math.min(t, l.race.totalCs) / l.race.totalCs) * (l.race.totalCs - l.before.totalCs));
+        diff.textContent = t > 0 ? formatDelta(gain) : '';
+        diff.dataset.ahead = String(gain < 0);
       }
       const info = row.querySelector<HTMLElement>('.race-info');
       if (info) {
@@ -80,7 +94,9 @@ export function RacePool({
         info.textContent = s.done
           ? `${rank}${formatTime(l.race.totalCs)}${!l.ghost && gap > 0 ? ` (${formatDelta(gap)})` : ''}`
           : t === 0
-            ? formatTime(l.race.totalCs)
+            ? l.before && beforeLabel
+              ? `${beforeLabel} ${formatTime(l.before.totalCs)}`
+              : formatTime(l.race.totalCs)
             : `${rank}${Math.floor(s.m)}${NB}m · ${mps(s.speed)}`;
       }
     });
@@ -136,9 +152,15 @@ export function RacePool({
           <div key={l.id} className={`race-lane${l.ghost ? ' ghost' : ''}${l.me ? ' me' : ''}`}>
             <div className="race-head">
               <span className="race-name">{l.name}</span>
+              {l.before && <span className="race-diff tnum" />}
               <span className="race-info tnum" />
             </div>
             <div className="race-track">
+              {l.before && (
+                <div className="race-mover before">
+                  <span className="race-dot" style={l.color ? { borderColor: l.color } : undefined} />
+                </div>
+              )}
               <div className="race-mover">
                 <span className="race-dot" style={l.color ? { borderColor: l.color, color: l.color } : undefined}>
                   {typeof l.mark === 'string' ? <span className="race-mark">{l.mark}</span> : l.mark}

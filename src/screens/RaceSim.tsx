@@ -7,11 +7,11 @@ import { Icon } from '../components/Icon';
 import { openComparePicker, type CompareCandidate } from '../components/ComparePicker';
 import { gapLabel, levelYear } from '../components/Levels';
 import { COURSES, STROKES, courseLabel, distancesFor, eventLabel, isValidEvent } from '../lib/events';
-import { countsForRecords } from '../lib/stats';
+import { chronoCompare, countsForRecords } from '../lib/stats';
 import { gridLabel, levelStatus } from '../lib/levels';
 import { clubRecordLines } from '../lib/clubRecordLines';
 import { RacePool, type RaceLane as Lane } from '../components/RacePool';
-import { buildRace, clubPacing, groupLaps, measuredMarks } from '../lib/raceSim';
+import { buildRace, clubPacing, groupLaps, measuredMarks, scaleRace } from '../lib/raceSim';
 import { swimDate } from '../lib/dates';
 import { formatNumber, formatTime } from '../lib/time';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
@@ -69,6 +69,8 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
   /** Course choisie pour un nageur (sinon son meilleur temps). */
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [ghostIds, setGhostIds] = useState<string[]>([]);
+  /** Temps précédent de chaque nageur, en transparent dans sa ligne. */
+  const [previous, setPrevious] = useState(false);
   const [refId, setRefId] = useState<string | undefined>(undefined);
 
   const setEvent = (c: Course, d: number, st: Stroke) => {
@@ -97,6 +99,9 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     const list = bySwimmer.get(id);
     return list?.find((s) => s.id === picked[id]) ?? list?.[0];
   };
+  /** Dernier temps enregistré avant la course choisie. */
+  const previousOf = (s: Swim) =>
+    (bySwimmer.get(s.swimmerId) ?? []).reduce<Swim | undefined>((a, x) => (x.id !== s.id && chronoCompare(x, s) < 0 && (!a || chronoCompare(x, a) > 0) ? x : a), undefined);
   const reference = swimmers.find((s) => s.id === refId) ?? swimmers[0];
 
   // Temps à battre pour le nageur de référence : niveaux FFBN de son âge, records du club
@@ -124,7 +129,8 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     swimmers.forEach((sw, i) => {
       const s = swimOf(sw.id);
       const race = s && buildRace(s, course, pacing);
-      if (race) out.push({ id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
+      const old = race && previous ? previousOf(s) : undefined;
+      if (race) out.push({ before: old ? scaleRace(race, old.timeCs!) : undefined, id: sw.id, name: sw.firstName, race, color: COLORS[i], mark: <Avatar swimmer={sw} size={26} /> });
     });
     for (const g of ghosts) {
       if (!ghostIds.includes(g.id)) continue;
@@ -133,7 +139,7 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, picked, bySwimmer, pacing, ghosts, ghostIds, course, distance, stroke, data.swimmers]);
+  }, [previous, ids, picked, bySwimmer, pacing, ghosts, ghostIds, course, distance, stroke, data.swimmers]);
 
   const toggleGhost = (id: string) => setGhostIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const pick = () => {
@@ -189,11 +195,16 @@ export function RaceSim({ query }: { query: URLSearchParams }) {
         </div>
 
         {lanes.length > 0 ? (
-          <RacePool key={`${course}-${distance}-${stroke}`} lanes={lanes} distance={distance} course={course}>
+          <RacePool key={`${course}-${distance}-${stroke}`} lanes={lanes} distance={distance} course={course} beforeLabel="avant">
             <div className="chips wrap race-quick" role="group" aria-label="Dans le bassin">
               <button className="chip" onClick={pick}>
                 <Icon name="plus" /> Nageur
               </button>
+              {swimmers.some((sw) => swimOf(sw.id) && previousOf(swimOf(sw.id)!)) && (
+                <button className={`chip${previous ? ' active' : ''}`} aria-pressed={previous} onClick={() => setPrevious((p) => !p)}>
+                  Temps précédent
+                </button>
+              )}
               {ghosts.map((g) => (
                 <button key={g.id} className={`chip${ghostIds.includes(g.id) ? ' active' : ''}`} aria-pressed={ghostIds.includes(g.id)} onClick={() => toggleGhost(g.id)}>
                   {g.label}

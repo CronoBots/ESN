@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRace, clubPacing, groupLaps, measuredMarks, raceAt } from '../src/lib/raceSim';
+import { buildRace, clubPacing, groupLaps, measuredMarks, raceAt, scaleRace } from '../src/lib/raceSim';
 import type { Swim } from '../src/store/types';
 
 const swim = (p: Partial<Swim>): Swim =>
@@ -62,5 +62,17 @@ describe('course simulée', () => {
       expect(rows.reduce((n, l) => n + l.cs, 0)).toBeCloseTo(distance * 80);
       expect(raceAt(r, distance * 80).done).toBe(true);
     }
+  });
+});
+
+describe('temps enregistré avant la course', () => {
+  it('même course, étirée au temps d’avant : écart régulier jusqu’à l’arrivée', () => {
+    const now = buildRace({ distance: 100, stroke: 'FREE', timeCs: 7000, splits: [3300], splitEvery: 50 }, 'LCM')!;
+    const old = scaleRace(now, 7700);
+    expect(old.totalCs).toBe(7700);
+    expect(old.laps[0].cs).toBeCloseTo(3630);
+    expect(raceAt(old, 3630).m).toBeCloseTo(50);
+    expect(raceAt(now, 3630).m).toBeGreaterThan(50);
+    expect(raceAt(old, 7700).done).toBe(true);
   });
 });
