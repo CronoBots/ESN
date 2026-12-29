@@ -46,10 +46,10 @@ describe('thème foncé : réglage et premier affichage', () => {
     expect(inline).toBeLessThan(html.indexOf('<div id="splash"'));
     expect(html).toContain("matchMedia('(prefers-color-scheme: dark)')");
     expect(html).toContain('<meta name="color-scheme" content="light dark" />');
-    // Fond et écran d'ouverture foncés, logo éclairci
+    // Fond et écran d'ouverture foncés (de la zone de l'heure au fond de l'application), logo blanc
     expect(html).toMatch(/html\[data-theme='dark'\] \{ background: #0a1020; \}/);
-    expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: #0a1020; \}/);
-    expect(html).toContain('./brand/esn-competition-dark.png');
+    expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: linear-gradient\(180deg, #1a3170, #0a1020\); \}/);
+    expect(html).toContain('./brand/esn-competition-blanc.png');
     expect(THEME_BG.dark).toBe('#0a1020');
     expect(dark('bg')).toBe(THEME_BG.dark);
   });

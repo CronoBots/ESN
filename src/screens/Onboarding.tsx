@@ -1,7 +1,6 @@
 import { Icon, type IconName } from '../components/Icon';
 import { ClubPitch, DemoInvite } from '../components/Demo';
 import { navigate } from '../router';
-import { BrandLogo } from '../components/ui';
 import { clubProblem, ensureClub } from './Club';
 import { ClubKeyPrompt } from '../components/ClubKey';
 import { useEffect, useState } from 'react';
@@ -40,10 +39,7 @@ export function Onboarding() {
       {/* Même bande que les onglets (bleu du bassin, reflets, ligne d'eau) ; logo blanc de l'icône de l'application */}
       <header className="page-head onboard-head">
         <div className="onboard-in">
-          <div className="onboard-logo">
-            <BrandLogo height={66} variant="mark" />
-            <span aria-hidden="true">Compétition</span>
-          </div>
+          <img className="onboard-logo" src="./brand/esn-competition-blanc.png" alt="ESN Compétition" width={168} height={104} />
           <h1>Chaque centième compte.</h1>
           <p className="lead">L’application compétition des nageurs de l’ESN Seraing : résultats officiels, records et progression.</p>
           <span className="onboard-tag">
