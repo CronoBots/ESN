@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon';
 import { haptic } from '../lib/motion';
@@ -790,7 +790,8 @@ export function Row({
   sub?: ReactNode;
   value?: ReactNode;
   chevron?: boolean;
-  onClick?: () => void;
+  /** Avec `href` : appelé au toucher du lien (il peut l'empêcher, pour proposer un choix sur téléphone). */
+  onClick?: (e?: MouseEvent) => void;
   href?: string;
   external?: boolean;
   danger?: boolean;
@@ -819,13 +820,13 @@ export function Row({
   );
   if (href)
     return (
-      <a className={cls} href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+      <a className={cls} href={href} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} onClick={onClick}>
         {content}
       </a>
     );
   if (onClick)
     return (
-      <button className={cls} onClick={onClick} type="button">
+      <button className={cls} onClick={() => onClick()} type="button">
         {content}
       </button>
     );

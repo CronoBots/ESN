@@ -13,6 +13,7 @@ import {
   weeklyByGroup,
   weekdaysLabel,
   groupsLabel,
+  placeFor,
   type ClubCalendar,
   type ClubEquipment,
   type ClubNotice,
@@ -30,6 +31,7 @@ import { useData } from '../store/store';
 import type { Swimmer } from '../store/types';
 import { GroupsBadge, deadlineLabel, nowClock, openClubEvent, useClubCalendar } from './ClubCalendar';
 import { DateBlock } from './MeetTimeline';
+import { addStageToCalendar, openMap, subscribeGroupCalendar } from './CalendarActions';
 import { openClubSection } from './HeadActions';
 import { overlay, Row, Section, Segmented } from './ui';
 import { Icon, type IconName } from './Icon';
@@ -166,7 +168,8 @@ export function openGroupSchedule(group: string) {
 function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalendar; mine: Map<string, string[]>; today: string }) {
   const pause = nextWeeklyBreak(cal, today);
   const paused = !!weeklyBreakOn(cal, today);
-  const intro = [w.from > today ? `À partir du ${formatLongDay(w.from)}` : null, w.place].filter(Boolean).join(' · ');
+  const intro = w.from > today ? `À partir du ${formatLongDay(w.from)}` : '';
+  const place = placeFor(cal, w.place);
   const weekday = !paused && today >= w.from ? isoWeekday(today) : 0;
   const blocks = weeklyByGroup(w).map((b) => ({ ...b, names: mine.get(b.group) ?? [] }));
   const [picked, setPicked] = useState<string | null>(() => requestedGroup);
@@ -211,6 +214,20 @@ function WeeklyCard({ w, cal, mine, today }: { w: WeeklySchedule; cal: ClubCalen
           </ul>
         </section>
       )}
+      {place && (
+        <button className="club-news-link" onClick={() => openMap(place)}>
+          <Icon name="pin" />
+          {place.name} · itinéraire
+          <Icon name="chevronRight" />
+        </button>
+      )}
+      {shown && (
+        <button className="club-news-link" onClick={() => subscribeGroupCalendar(cal, shown.group)}>
+          <Icon name="calendar" />
+          Ajouter le groupe {shown.group} à mon calendrier
+          <Icon name="chevronRight" />
+        </button>
+      )}
       <TrainingReminderLink />
     </article>
   );
@@ -234,6 +251,11 @@ function StageCard({ st, cal, today }: { st: ClubStage; cal: ClubCalendar; today
         </div>
       </div>
       {st.note && <p className="club-news-text">{frSpaces(st.note)}</p>}
+      <button className="club-news-link" onClick={() => addStageToCalendar(st, cal)}>
+        <Icon name="calendar" />
+        Ajouter à mon calendrier
+        <Icon name="chevronRight" />
+      </button>
     </article>
   );
 }

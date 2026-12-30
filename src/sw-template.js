@@ -57,6 +57,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Calendriers à ajouter à l'agenda (agenda/*.ics) : laissés au navigateur, qui propose de les ajouter au
+  // calendrier ; jamais pris pour la page de l'application (ni servis à sa place, ni gardés comme elle)
+  if (url.pathname.includes('/agenda/')) return;
+
   // Navigation : réseau d'abord (pour recevoir les mises à jour), cache en secours.
   // Réseau très lent (une barre de signal à la piscine) : la copie en cache s'affiche après NAV_TIMEOUT,
   // et la réponse du réseau, quand elle arrive, met le cache à jour pour le lancement suivant.

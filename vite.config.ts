@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
@@ -52,6 +52,27 @@ function serviceWorkerPlugin(): Plugin {
 }
 
 /**
+ * Calendriers à ajouter à l'agenda (agenda/*.ics, src/lib/agendaFile.ts) : un par groupe (entraînements,
+ * compétitions et stages, auquel on s'abonne), un par compétition et par stage du calendrier du club. Écrits
+ * après le service worker : ni mis en cache par l'application, ni comptés dans sa version (ce sont des données).
+ */
+function agendaPlugin(): Plugin {
+  return {
+    name: 'esn-agenda',
+    apply: 'build',
+    async generateBundle() {
+      // Code de l'application (TypeScript) chargé par Vite lui-même : les mêmes règles que dans l'application
+      const { module: lib } = await runnerImport<typeof import('./src/lib/agendaFile') & typeof import('./src/lib/clubCalendar')>('./src/lib/agendaBuild.ts');
+      const { parseClubCalendar, agendaFiles } = lib;
+      const raw: unknown = JSON.parse(readFileSync(join(process.cwd(), 'public', 'data', 'club-calendar.json'), 'utf8'));
+      const cal = parseClubCalendar(raw);
+      if (!cal) throw new Error('club-calendar.json illisible : calendriers agenda/ non créés');
+      for (const f of agendaFiles(cal)) this.emitFile({ type: 'asset', fileName: f.fileName, source: f.source });
+    },
+  };
+}
+
+/**
  * Polices du premier écran annoncées dans la page (preload) : téléchargées en même temps que le code, au lieu
  * d'attendre qu'il démarre. L'application les attend sous l'écran d'ouverture : le texte ne se décale pas ensuite.
  */
@@ -76,7 +97,7 @@ export default defineConfig({
   base: './',
   // Date de la version (bas des Réglages) : pour vérifier qu'un téléphone a bien la dernière
   define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
-  plugins: [react(), fontPreloadPlugin(), serviceWorkerPlugin()],
+  plugins: [react(), fontPreloadPlugin(), serviceWorkerPlugin(), agendaPlugin()],
   build: {
     target: 'es2020',
     sourcemap: false,

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { absenceOpen, eventAsMeet, groupsLabel, groupsShort, hasPractical, mapsUrl, parseClubCalendar, type ClubCalendar, type ClubEvent } from '../lib/clubCalendar';
+import { absenceOpen, groupsLabel, groupsShort, hasPractical, parseClubCalendar, placeFor, type ClubCalendar, type ClubEvent } from '../lib/clubCalendar';
 import { courseLabel } from '../lib/events';
 import { formatDate, formatLongDay, formatRange, ongoingBadge, relativeDay, todayISO } from '../lib/dates';
-import { buildMeetCalendar, downloadFile, slug } from '../lib/ics';
 import { capitalize, frSpaces } from '../lib/text';
 import { DateBlock } from './MeetTimeline';
 import { overlay, Row, SheetLayout } from './ui';
 import { Icon } from './Icon';
 import { onAppRefresh } from '../lib/refreshEvent';
+import { addCompetitionToCalendar, PlaceRow } from './CalendarActions';
 
 const CALENDAR_URL = './data/club-calendar.json';
 const COPY_KEY = 'esn-calendrier-club';
@@ -85,13 +85,15 @@ export const nowClock = (d = new Date()) => ({ date: todayISO(), time: `${String
  * itinéraire, absence à signaler, horaires et catégories, lien vers l'invitation officielle.
  */
 export function ClubEventPractical({ ev }: { ev: ClubEvent }) {
+  const cal = useClubCalendar();
   if (!hasPractical(ev)) return null;
   const open = absenceOpen(ev, nowClock());
+  const place = placeFor(cal, ev.venue);
   return (
     <div className="club-practical">
-      {(ev.venue || open) && (
+      {(place || open) && (
         <div className="list">
-          {ev.venue && <Row icon="pin" iconBg="var(--accent)" title={ev.venue} sub="Itinéraire" href={mapsUrl(ev.venue)} external />}
+          {place && <PlaceRow place={place} />}
           {open && (
             <Row
               icon="bell"
@@ -122,10 +124,6 @@ const where = (ev: ClubEvent) => [ev.dates ? `${formatRange(ev.start, ev.end)} (
 
 function DetailSheet({ ev, cal, close }: { ev: ClubEvent; cal: ClubCalendar; close: () => void }) {
   const today = todayISO();
-  const addToAgenda = () => {
-    const meet = eventAsMeet(ev);
-    downloadFile(`${slug(ev.name)}.ics`, buildMeetCalendar(meet, [], []), 'text/calendar');
-  };
   return (
     <SheetLayout title="Calendrier du club" onCancel={close} cancelLabel="Fermer">
       <div className="club-event">
@@ -161,8 +159,8 @@ function DetailSheet({ ev, cal, close }: { ev: ClubEvent; cal: ClubCalendar; clo
           Le programme de chaque nageur (épreuves, séries, lignes et heures de passage) s’affichera ici dès que l’organisateur publie
           les listes de départ, en général quelques jours avant la compétition.
         </p>
-        <button className="btn ghost block" onClick={addToAgenda}>
-          <Icon name="calendar" /> Ajouter à mon agenda
+        <button className="btn ghost block" onClick={() => addCompetitionToCalendar(ev, cal)}>
+          <Icon name="calendar" /> Ajouter à mon calendrier
         </button>
         <div className="section-foot">
           {cal.title}, version du {formatDate(cal.version)}. {frSpaces(cal.note ?? '')}

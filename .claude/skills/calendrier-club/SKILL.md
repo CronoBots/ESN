@@ -80,6 +80,23 @@ Le calendrier annonce les compétitions **avant** que les organisateurs publient
   `infos-club`) : `venue` (piscine et adresse, lien Itinéraire), `practical` (lignes courtes : horaires, catégories,
   règles du public, paiement), `absenceBy` (délai d'absence de la convocation, rappel sur l’Accueil jusqu'à cette
   heure), `infoUrl` (https). Elles s'affichent dans la fiche de la compétition, puis sur sa page une fois publiée.
+- `places` (piscines connues, avec point GPS) : chaque `venue` et chaque `place` des entraînements commence par le
+  `name` d'une piscine de la liste, écrit de la même façon (« Piscine olympique Hélios, rue de Montigny 103, … »).
+  L'application en tire l'adresse et le point exact (itinéraire Plans, Google Maps, Waze ; lieu et carte dans le
+  calendrier ajouté au téléphone) :
+  ```json
+  "places": [
+    { "name": "Piscine olympique de Seraing", "address": "Avenue des Puddleurs 51, 4100 Seraing", "geo": [50.58043, 5.48548] }
+  ]
+  ```
+  Nouvelle piscine : adresse d'une source officielle (invitation, site de la commune ou de la piscine), point GPS
+  d'OpenStreetMap (nominatim.openstreetmap.org, une requête par seconde au plus, objet `sports_centre` ou
+  `swimming_pool`), 5 décimales. Jamais de lieu deviné : « Lieu à confirmer » reste dans `city`, sans `venue`.
+  Le test `tests/agendaFile.test.ts` vérifie que chaque compétition à venir avec un lieu a sa piscine connue.
+- Calendriers à ajouter au téléphone (rien à écrire) : la construction du site publie `agenda/groupe-a.ics` (b, c :
+  entraînements habituels sans les congés, séances des infos « horaires », compétitions et stages du groupe ; les
+  agendas abonnés se mettent à jour tout seuls) et un fichier par compétition et par stage
+  (`agenda/AAAA-MM-JJ-nom.ics`), d'après ce fichier (`src/lib/agendaFile.ts`).
 
 ## Stages et infos du club (onglet Club, « Infos du club »)
 

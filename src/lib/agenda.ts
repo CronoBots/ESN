@@ -18,6 +18,8 @@ export interface AgendaItem {
   city?: string;
   /** « 18 h – 20 h » (entraînement). */
   time?: string;
+  /** Piscine de l'entraînement (fiche : itinéraire). */
+  place?: string;
   groups: string[];
   /** Compétition publiée (page de la compétition)… */
   meet?: Meet;
@@ -52,7 +54,7 @@ export function agendaItems(
   for (const s of [...(cal?.notices ?? []).flatMap((n) => n.sessions ?? []), ...weeklySessions(cal, from, to)])
     if (trains(s))
       // Lieu seulement s'il change de la piscine habituelle (sinon répété sur chaque séance)
-      add({ key: `t-${s.date}-${s.time ?? ''}-${s.label ?? ''}-${s.groups.join('')}`, kind: 'training', start: s.date, end: s.date, title: s.label ?? 'Entraînement', city: s.place && s.place !== cal?.weekly?.place ? s.place : undefined, time: s.time ?? (s.label ? 'horaire à préciser' : undefined), groups: who?.group ? [who.group] : s.groups });
+      add({ key: `t-${s.date}-${s.time ?? ''}-${s.label ?? ''}-${s.groups.join('')}`, kind: 'training', start: s.date, end: s.date, title: s.label ?? 'Entraînement', city: s.place && s.place !== cal?.weekly?.place ? s.place : undefined, time: s.time ?? (s.label ? 'horaire à préciser' : undefined), ...(s.place ? { place: s.place } : {}), groups: who?.group ? [who.group] : s.groups });
   return out.sort((a, b) => a.start.localeCompare(b.start) || RANK[a.kind] - RANK[b.kind] || (sessionStart(a.time) ?? 0) - (sessionStart(b.time) ?? 0));
 }
 

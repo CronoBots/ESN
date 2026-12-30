@@ -9,6 +9,7 @@ import { navigate } from '../router';
 import { FollowButton, groupName, isFollowed } from '../screens/Club';
 import { useClubCalendar } from './ClubCalendar';
 import { openGroupSchedule } from './ClubNews';
+import { subscribeGroupCalendar } from './CalendarActions';
 import { Icon } from './Icon';
 import { Avatar, overlay, SheetLayout } from './ui';
 
@@ -64,6 +65,11 @@ function GroupSheet({ group, from, close }: { group: string; from?: string; clos
           >
             Pauses, rappels et autres groupes <Icon name="chevronRight" />
           </button>
+          {cal && (
+            <button type="button" className="section-more group-sheet-more" onClick={() => subscribeGroupCalendar(cal, group)}>
+              <Icon name="calendar" /> Ajouter à mon calendrier <Icon name="chevronRight" />
+            </button>
+          )}
         </section>
       )}
       <section className="group-sheet-block" aria-label="Nageurs du groupe">

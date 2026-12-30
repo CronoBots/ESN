@@ -34,7 +34,7 @@ de la clé du club (le robot la lit lui-même dans Supabase pour trier les infos
    | Calendrier des compétitions (PDF) | skill `calendrier-club` (`events`) |
    | Fichier d'inscriptions « inscription_ESN_pour_… » | skill `inscriptions-club` |
    | Convocation à une compétition | `absenceBy` de la compétition (heure limite), lignes utiles dans `practical` |
-   | « Informations utiles » de l'organisateur, invitation | `venue`, `practical` (horaires, accès, paiement, public), `infoUrl` |
+   | « Informations utiles » de l'organisateur, invitation | `venue` (commence par le nom d'une piscine de `places` ; nouvelle piscine : l'ajouter à `places` avec son point GPS, skill `calendrier-club`), `practical` (horaires, accès, paiement, public), `infoUrl` |
    | Horaires changés, piscine fermée, séances des vacances | `notices` : `kind: "horaires"`, `from`/`until`, `sessions` par groupe (`date`, `time` « 18 h – 20 h », `groups`) : chaque séance déclenche aussi le rappel des entraînements (la veille vers 18 h ou le jour même 3 heures avant, choix de Réglages › Notifications ; robot `.github/workflows/trainings.yml`), d'où l'heure de début à recopier telle quelle |
    | Horaires habituels des groupes (début de saison, de trimestre) | `weekly` (format : skill `calendrier-club`) : un créneau par jour et par heure (`day` 1 = lundi … 7 = dimanche, `time`, `groups`), `from`/`until`, `breaks` pour les congés sans entraînement ; rappel des entraînements chaque semaine. Les séances datées d'une info « horaires » remplacent les créneaux habituels de leur première à leur dernière séance |
    | Stage (lieu, dates, conditions) | `stages` (avec `date`), jamais dans `events` |

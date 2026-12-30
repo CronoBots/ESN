@@ -8,6 +8,7 @@ import { capitalize, deName, frSpaces } from '../lib/text';
 import { useSwipePages } from '../lib/swipe';
 import { navigate } from '../router';
 import { GroupsBadge, openClubEvent } from './ClubCalendar';
+import { openStage, openTraining } from './AgendaSheets';
 import { Icon } from './Icon';
 import { Section, Segmented } from './ui';
 
@@ -186,7 +187,17 @@ function Item({ it, cal }: { it: AgendaItem; cal: ClubCalendar | null }) {
   const sub = [it.time?.replace(/ – /g, `${NB}–\u2060${NB}`), it.kind === 'training' ? null : formatRange(it.start, it.end), it.city, course ? courseLabel(course) : null]
     .filter(Boolean)
     .join(`${NB}· `);
-  const open = it.meet ? () => navigate(`/meet/${it.meet!.id}`) : it.event && cal ? () => openClubEvent(it.event!, cal) : undefined;
+  const open = it.meet
+    ? () => navigate(`/meet/${it.meet!.id}`)
+    : !cal
+      ? undefined
+      : it.event
+        ? () => openClubEvent(it.event!, cal)
+        : it.stage
+          ? () => openStage(it.stage!, cal)
+          : it.kind === 'training'
+            ? () => openTraining(it, cal)
+            : undefined;
   const body = (
     <>
       <i className={`agenda-key ${it.kind}`} aria-hidden="true" />

@@ -6,6 +6,13 @@
   "infosUpdated": "2026-12-29",
   "groupNames": { "A": "Guillaume", "B": "Emilie", "C": "Sinclair" },
   "note": "Calendrier de base de la saison : il peut évoluer (suppressions, ajouts) selon les invitations reçues par le club. La deuxième partie de la saison est consacrée aux compétitions en 50\u00a0m (nouvelles règles FRBN). Le calendrier du groupe C n’est pas encore parvenu au club. Après mai, la suite sera précisée plus tard : il n’y a plus de championnats en juillet. Les sélections se font comme pour les championnats de Belgique 25\u00a0m de Bastogne.",
+  "places": [
+    { "name": "Piscine olympique de Seraing", "address": "Avenue des Puddleurs 51, 4100\u00a0Seraing", "geo": [50.58043, 5.48548] },
+    { "name": "Piscine olympique Hélios", "address": "Rue de Montigny 103, 6000\u00a0Charleroi", "geo": [50.40602, 4.44842] },
+    { "name": "Piscine du Centre sportif de Bastogne", "address": "Rue Gustave Delperdange 5A, 6600\u00a0Bastogne", "geo": [50.006, 5.72611] },
+    { "name": "Piscine d’Embourg", "address": "Au Chession 8, 4053\u00a0Embourg", "geo": [50.58364, 5.61137] },
+    { "name": "Piscine olympique du Wezenberg", "address": "Desguinlei 17-19, 2018\u00a0Anvers", "geo": [51.19287, 4.40591] }
+  ],
   "weekly": {
     "title": "Entraînements de la semaine",
     "from": "2027-01-04",
@@ -118,7 +125,8 @@
       "city": "Seraing",
       "name": "Championnats FFBN Jeunes",
       "groups": ["A", "B"],
-      "note": "Temps limites"
+      "note": "Temps limites",
+      "venue": "Piscine olympique de Seraing, avenue des Puddleurs 51, 4100\u00a0Seraing"
     },
     {
       "start": "2027-02-13",
@@ -126,7 +134,8 @@
       "city": "Charleroi",
       "name": "Championnats FFBN Open",
       "groups": ["A"],
-      "note": "Temps limites"
+      "note": "Temps limites",
+      "venue": "Piscine olympique Hélios, rue de Montigny 103, 6000\u00a0Charleroi"
     },
     {
       "start": "2027-03-19",
@@ -152,7 +161,8 @@
       "city": "Bastogne",
       "name": "Grand Prix de la Ville de Bastogne",
       "groups": ["A", "B", "C"],
-      "note": "Sous réserve de décision"
+      "note": "Sous réserve de décision",
+      "venue": "Piscine du Centre sportif de Bastogne, rue Gustave Delperdange 5A, 6600\u00a0Bastogne"
     },
     {
       "start": "2027-04-17",
@@ -160,7 +170,8 @@
       "city": "Embourg",
       "name": "Euromeet",
       "groups": ["B", "C"],
-      "note": "Sous réserve de décision"
+      "note": "Sous réserve de décision",
+      "venue": "Piscine d’Embourg, au Chession 8, 4053\u00a0Embourg"
     },
     {
       "start": "2027-05-14",
@@ -177,7 +188,8 @@
       "name": "Championnats de Belgique Jeunes 50\u00a0m 11-16\u00a0ans",
       "course": "LCM",
       "groups": ["A", "B"],
-      "note": "Sélection identique à celle des championnats de Belgique 25\u00a0m de Bastogne ; ouverts aussi aux 15-16\u00a0ans (FRBN)"
+      "note": "Sélection identique à celle des championnats de Belgique 25\u00a0m de Bastogne ; ouverts aussi aux 15-16\u00a0ans (FRBN)",
+      "venue": "Piscine olympique du Wezenberg, Desguinlei 17-19, 2018\u00a0Anvers"
     },
     {
       "start": "2027-06-26",

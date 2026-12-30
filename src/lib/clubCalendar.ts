@@ -1,5 +1,6 @@
 import type { Course, Meet } from '../store/types';
 import { addDays, daysBetween } from './dates';
+import { parsePlaces, placeOf, type Place } from './places';
 
 /**
  * Calendrier des compétitions du club (public/data/club-calendar.json), tel que les entraîneurs le
@@ -159,6 +160,8 @@ export interface ClubCalendar {
   weekly?: WeeklySchedule;
   /** Équipement du club (facultatif). */
   equipment?: ClubEquipment;
+  /** Piscines des compétitions et des entraînements : adresse et point GPS (facultatif). */
+  places?: Place[];
   /** Dernière lecture des courriels du club (AAAA-MM-JJ). */
   infosUpdated?: string;
 }
@@ -182,7 +185,13 @@ function parseNotice(n: unknown): ClubNotice | null {
   const sessions = Array.isArray(r.sessions)
     ? r.sessions
         .filter((x): x is ClubSession => !!x && isDate(x.date) && isGroups(x.groups) && (x.time == null || typeof x.time === 'string'))
-        .map((x) => ({ date: x.date, groups: x.groups, ...(isText(x.time) ? { time: x.time } : {}), ...(isText(x.place) ? { place: x.place } : {}) }))
+        .map((x) => ({
+          date: x.date,
+          groups: x.groups,
+          ...(isText(x.time) ? { time: x.time } : {}),
+          ...(isText(x.place) ? { place: x.place } : {}),
+          ...(isText(x.label) ? { label: x.label } : {}),
+        }))
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     : undefined;
   const url = typeof r.url === 'string' && /^https:\/\//.test(r.url) ? r.url : undefined;
@@ -311,6 +320,7 @@ export function parseClubCalendar(raw: unknown): ClubCalendar | null {
     notices: (Array.isArray(r.notices) ? r.notices : []).map(parseNotice).filter((n): n is ClubNotice => !!n),
     ...(parseWeekly(r.weekly) ? { weekly: parseWeekly(r.weekly) } : {}),
     ...(parseEquipment(r.equipment) ? { equipment: parseEquipment(r.equipment) } : {}),
+    ...(parsePlaces(r.places).length ? { places: parsePlaces(r.places) } : {}),
     ...(isDate(r.infosUpdated) ? { infosUpdated: r.infosUpdated } : {}),
   };
 }
@@ -323,8 +333,8 @@ export const isNewInfo = (date: string | undefined, today: string) => !!date && 
 /** Concerne ce groupe (sans groupe indiqué : tout le monde). */
 const forGroup = (groups: string[] | undefined, group: string | undefined) => !groups?.length || (!!group && groups.includes(group));
 
-/** Recherche Google Maps (itinéraire) d'une piscine. */
-export const mapsUrl = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+/** Piscine d'une compétition ou d'un entraînement (« Piscine olympique de Seraing… ») : adresse et point GPS connus. */
+export const placeFor = (cal: ClubCalendar | null | undefined, text: string | undefined): Place | undefined => placeOf(cal?.places, text);
 
 /** Entrée du calendrier du club qui correspond à une compétition publiée (infos pratiques). */
 export function clubEventOf(cal: ClubCalendar | null, meet: Meet): ClubEvent | undefined {

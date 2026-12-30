@@ -24,7 +24,8 @@ import { ClubEventPractical, ClubEventRow, GroupsBadge, useClubCalendar } from '
 import { liveSections, MeetOverviewSections, MeetProgram, useMeetLive } from '../components/MeetOverview';
 import { ClubMeetRecap, ClubMeetSwimmers, FollowedMeetResults } from '../components/MeetRecap';
 import { meetSummaries } from '../lib/meetRecap';
-import { clubEventFor, clubEventOf, hasPractical, mapsUrl, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
+import { clubEventFor, clubEventOf, hasPractical, placeFor, publishedMeet, upcomingClubEvents, type ClubEvent } from '../lib/clubCalendar';
+import { PlaceRow } from '../components/CalendarActions';
 import { entryTargets } from '../lib/entryTargets';
 import { memoLast } from '../lib/memo';
 import { disqualificationReason } from '../lib/swimNotes';
@@ -873,7 +874,13 @@ export function MeetDetail({ id }: { id: string }) {
             <Row title="Bassin" value={courseLabel(meet.course)} />
             {meet.city && <Row title="Localité" value={[meet.city, meet.nation].filter(Boolean).join('\u00a0· ')} />}
             {meet.organizer && <Row title="Organisateur" value={meet.organizer} />}
-            {(clubEv?.venue || meet.city) && <Row title="Itinéraire" sub={clubEv?.venue} href={mapsUrl(clubEv?.venue ?? `piscine ${meet.city}`)} external />}
+            {(clubEv?.venue || meet.city) && (
+              <PlaceRow
+                title="Itinéraire"
+                place={placeFor(cal, clubEv?.venue) ?? { name: `Piscine, ${meet.city}`, address: '' }}
+                sub={clubEv?.venue ? undefined : `Piscine de la compétition, ${meet.city}`}
+              />
+            )}
           </div>
           {/* Pendant et après la compétition : les infos pratiques du club restent ici */}
           {hasPractical(clubEv) && meet.startDate <= today && (

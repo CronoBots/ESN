@@ -11255,3 +11255,12 @@ html.scroll-lock body {
     padding-right: 6px;
   }
 }
+
+/* Horaires des groupes : itinéraire, calendrier et rappel, un lien par ligne */
+.club-weekly .club-news-link {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-right: 0;
+  text-align: left;
+}
