@@ -29,6 +29,8 @@
       );
       // Ordinateur (application installée dans Edge ou Chrome) : barre de titre de la fenêtre au bleu du club
       var setWco = function () { document.documentElement.classList.toggle('wco', wco.matches); };
+      // Android : la zone de la barre de navigation (en bas de l'écran) prend la couleur du fond de la page
+      if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
       setWco();
       if (wco.addEventListener) wco.addEventListener('change', setWco);
       // Thème foncé par défaut, clair ou automatique (comme le téléphone) au choix, posé avant le premier affichage : pas
@@ -47,6 +49,10 @@
       /* Écran d'ouverture affiché : iPhone prolonge cette couleur sous l'heure */
       html:has(#splash) { background: #1f4fc4; }
       html[data-theme='dark']:has(#splash) { background: #1a3170; }
+      /* Android : la barre de navigation montre le fond de la page sous l'écran d'ouverture ; même bleu que le bas du
+         dégradé, sans bande plus claire en bas pendant le chargement (la barre d'état suit theme-color) */
+      html.android:has(#splash) { background: #14348a; }
+      html.android[data-theme='dark']:has(#splash) { background: #0a1020; }
       /* Écran d'ouverture, comme l'icône : logo du club en blanc sur le bleu du bassin (en haut : la couleur de la zone
          de l'heure), ligne d'eau qui se déroule le temps que l'application démarre */
       #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: linear-gradient(180deg, #1f4fc4, #14348a); transition: opacity 0.35s ease; }

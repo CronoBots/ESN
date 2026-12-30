@@ -261,6 +261,14 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(html).toMatch(/html\[data-theme='dark'\]:has\(#splash\) \{ background: #1a3170; \}/);
   });
 
+  it('Android : sous l’écran d’ouverture, le bas de l’écran (barre de navigation) prend le bleu du bas du dégradé', () => {
+    expect(html).toContain("if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');");
+    expect(html).toMatch(/#splash \{[^}]*background: linear-gradient\(180deg, #1f4fc4, #14348a\);/);
+    expect(html).toMatch(/html\.android:has\(#splash\) \{ background: #14348a; \}/);
+    expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: linear-gradient\(180deg, #1a3170, #0a1020\); \}/);
+    expect(html).toMatch(/html\.android\[data-theme='dark'\]:has\(#splash\) \{ background: #0a1020; \}/);
+  });
+
   it('barre d’état « default » : heure foncée ; en défilant, le contenu passe sous l’heure dans le flou d’iOS', () => {
     expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style" content="default"/);
     expect(html).toMatch(/name="theme-color" content="#1a3170"/);
