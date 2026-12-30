@@ -31,6 +31,8 @@
       var setWco = function () { document.documentElement.classList.toggle('wco', wco.matches); };
       // Android : la zone de la barre de navigation (en bas de l'écran) prend la couleur du fond de la page
       if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');
+      // Écran d'ouverture affiché : fond de la page assorti (classe retirée par main.tsx dès le début du fondu)
+      document.documentElement.classList.add('splash');
       setWco();
       if (wco.addEventListener) wco.addEventListener('change', setWco);
       // Thème foncé par défaut, clair ou automatique (comme le téléphone) au choix, posé avant le premier affichage : pas
@@ -46,13 +48,15 @@
     <style>
       html { background: #f4f4f5; }
       html[data-theme='dark'] { background: #0a1020; }
-      /* Écran d'ouverture affiché : iPhone prolonge cette couleur sous l'heure */
-      html:has(#splash) { background: #1f4fc4; }
-      html[data-theme='dark']:has(#splash) { background: #1a3170; }
+      /* Écran d'ouverture affiché : iPhone prolonge cette couleur sous l'heure. Classe html.splash (retirée au début
+         du fondu) et non html:has(#splash) : l'iPhone gardait ce bleu quelques secondes après le retrait de l'écran
+         d'ouverture, sur toute la page. !important : passe avant le fond de l'application, déjà affichée dessous */
+      html.splash { background: #1f4fc4 !important; }
+      html.splash[data-theme='dark'] { background: #1a3170 !important; }
       /* Android : la barre de navigation montre le fond de la page sous l'écran d'ouverture ; même bleu que le bas du
          dégradé, sans bande plus claire en bas pendant le chargement (la barre d'état suit theme-color) */
-      html.android:has(#splash) { background: #14348a; }
-      html.android[data-theme='dark']:has(#splash) { background: #0a1020; }
+      html.splash.android { background: #14348a !important; }
+      html.splash.android[data-theme='dark'] { background: #0a1020 !important; }
       /* Écran d'ouverture, comme l'icône : logo du club en blanc sur le bleu du bassin (en haut : la couleur de la zone
          de l'heure), ligne d'eau qui se déroule le temps que l'application démarre */
       #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: linear-gradient(180deg, #1f4fc4, #14348a); transition: opacity 0.35s ease; }

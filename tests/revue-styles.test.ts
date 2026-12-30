@@ -258,15 +258,27 @@ describe('écran d’ouverture et barre d’état', () => {
   it('iPhone : en haut de page, la zone de l’heure prend le bleu de l’en-tête (fond de html, body transparent)', () => {
     expect(css).toMatch(/html:not\(\.wco\) body \{\s*background: transparent;/);
     expect(css).toMatch(/html:not\(\.wco\):not\(\.past-head\):has\(\.page-head:not\(\.plain\)\) \{\s*background: linear-gradient\(var\(--bg-solid\), var\(--bg-solid\)\) var\(--status-bar\);/);
-    expect(html).toMatch(/html\[data-theme='dark'\]:has\(#splash\) \{ background: #1a3170; \}/);
+    expect(html).toMatch(/html\.splash\[data-theme='dark'\] \{ background: #1a3170 !important; \}/);
+  });
+
+  it('fond de l’écran d’ouverture : classe posée avant l’affichage, retirée par l’application au début du fondu', () => {
+    // Pas de html:has(#splash) : l'iPhone gardait ce fond quelques secondes après le retrait de l'écran d'ouverture
+    expect(html).not.toMatch(/:has\(#splash\)\s*\{/);
+    const add = html.indexOf("document.documentElement.classList.add('splash');");
+    expect(add).toBeGreaterThan(0);
+    expect(add).toBeLessThan(html.indexOf('<div id="splash"'));
+    const main = readFileSync('src/main.tsx', 'utf8');
+    const hide = main.slice(main.indexOf('function hideSplash()'), main.indexOf('// Thème (déjà posé'));
+    expect(hide).toMatch(/splash\.classList\.add\('hide'\);\s*\/\/[^\n]*\n\s*document\.documentElement\.classList\.remove\('splash'\);/);
+    expect(hide).toContain("if (!splash) return document.documentElement.classList.remove('splash');");
   });
 
   it('Android : sous l’écran d’ouverture, le bas de l’écran (barre de navigation) prend le bleu du bas du dégradé', () => {
     expect(html).toContain("if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');");
     expect(html).toMatch(/#splash \{[^}]*background: linear-gradient\(180deg, #1f4fc4, #14348a\);/);
-    expect(html).toMatch(/html\.android:has\(#splash\) \{ background: #14348a; \}/);
+    expect(html).toMatch(/html\.splash\.android \{ background: #14348a !important; \}/);
     expect(html).toMatch(/html\[data-theme='dark'\] #splash \{ background: linear-gradient\(180deg, #1a3170, #0a1020\); \}/);
-    expect(html).toMatch(/html\.android\[data-theme='dark'\]:has\(#splash\) \{ background: #0a1020; \}/);
+    expect(html).toMatch(/html\.splash\.android\[data-theme='dark'\] \{ background: #0a1020 !important; \}/);
   });
 
   it('barre d’état « default » : heure foncée ; en défilant, le contenu passe sous l’heure dans le flou d’iOS', () => {

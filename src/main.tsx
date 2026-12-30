@@ -18,10 +18,12 @@ import './styles/global.css';
 // déjà sur le téléphone) 0,4 s seulement, l'application est prête plus tôt
 function hideSplash() {
   const splash = document.getElementById('splash');
-  if (!splash) return;
+  if (!splash) return document.documentElement.classList.remove('splash');
   const min = getState().swimmers.length ? 400 : 900;
   setTimeout(() => {
     splash.classList.add('hide');
+    // Fond de la page : celui de l'application dès le début du fondu (posé par index.html pour l'écran d'ouverture)
+    document.documentElement.classList.remove('splash');
     setTimeout(() => splash.remove(), 400);
   }, Math.max(0, min - performance.now()));
 }
