@@ -273,6 +273,11 @@ describe('écran d’ouverture et barre d’état', () => {
     expect(hide).toContain("if (!splash) return document.documentElement.classList.remove('splash');");
   });
 
+  it('fondu de l’écran d’ouverture : plus fixé, l’iPhone laisse voir l’en-tête et ses vagues sous l’heure', () => {
+    expect(html).toMatch(/#splash \{ position: fixed; inset: 0;/);
+    expect(html).toMatch(/#splash\.hide \{ position: absolute; opacity: 0; pointer-events: none; \}/);
+  });
+
   it('Android : sous l’écran d’ouverture, le bas de l’écran (barre de navigation) prend le bleu du bas du dégradé', () => {
     expect(html).toContain("if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add('android');");
     expect(html).toMatch(/#splash \{[^}]*background: linear-gradient\(180deg, #1f4fc4, #14348a\);/);

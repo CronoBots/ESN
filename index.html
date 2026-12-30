@@ -63,7 +63,9 @@
       #splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60vmax 44vmax at 50% 46%, rgba(79, 134, 255, 0.4), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cpath d='M0 17 Q20 9 40 17 T80 17 T120 17 T160 17' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.2'/%3E%3C/svg%3E"); }
       #splash img { position: relative; width: min(56vw, 250px); height: auto; animation: splash-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
       #splash i { position: relative; width: 187px; height: 8px; border-radius: 4px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22)), repeating-linear-gradient(90deg, transparent 0 9.5px, #0c2264 9.5px 11px), linear-gradient(90deg, #e0263c 0 33px, #f4f7ff 33px 55px, #2f6df6 55px 77px, #f4f7ff 77px 110px, #2f6df6 110px 132px, #f4f7ff 132px 154px, #e0263c 154px); animation: splash-rope 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
-      #splash.hide { opacity: 0; pointer-events: none; }
+      /* Fondu : écran d'ouverture plus « fixé » (même place, page en haut). iOS peint la zone de l'heure d'un bleu uni
+         tant qu'un élément fixe couvre le haut de l'écran, au lieu d'y laisser voir l'en-tête et ses vagues */
+      #splash.hide { position: absolute; opacity: 0; pointer-events: none; }
       html[data-theme='dark'] #splash { background: linear-gradient(180deg, #1a3170, #0a1020); }
       @keyframes splash-rope { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
       @keyframes splash-in { from { opacity: 0; transform: scale(0.94); } }
