@@ -22,6 +22,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import webpush from 'web-push';
+import { inParallel, sendPush } from './push-send';
 import { decryptRoster } from '../src/lib/roster';
 // @ts-expect-error script Node sans types
 import { robotClubKey } from './club-key.mjs';
@@ -129,24 +130,14 @@ async function send(messages: Message[], groupOf: Map<string, string>, ttl: numb
     if (!(await rpc<boolean>('esn_robot_claim', { p_token: TOKEN, p_key: createHash('sha1').update(n.key).digest('hex') }))) continue;
     claimed++;
     const tag = `club-${createHash('sha1').update(n.key).digest('hex').slice(0, 12)}`;
-    for (const s of subs) {
-      if (dropped.has(s.endpoint) || !(s.kinds ?? []).includes(n.kind) || !reaches(s, n.groups)) continue;
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: n.title, body: n.body, tag, url: n.url }),
-          { TTL: ttl, urgency: 'normal' },
-        );
-        sent++;
-      } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        // Abonnement expiré ou supprimé sur le téléphone : retiré de la base
-        if (code === 404 || code === 410) {
-          dropped.add(s.endpoint);
-          await rpc('esn_robot_drop', { p_token: TOKEN, p_endpoint: s.endpoint }).catch(() => undefined);
-        } else console.warn(`Envoi refusé (${code ?? (e as Error).message})`);
-      }
-    }
+    await inParallel(subs, async (s) => {
+      if (dropped.has(s.endpoint) || !(s.kinds ?? []).includes(n.kind) || !reaches(s, n.groups)) return;
+      const outcome = await sendPush(s, { title: n.title, body: n.body, tag, url: n.url }, { TTL: ttl, urgency: 'normal' });
+      if (outcome === 'sent') sent++;
+      if (outcome === 'gone' || outcome === 'dead') dropped.add(s.endpoint);
+      // Abonnement expiré ou supprimé sur le téléphone : retiré de la base
+      if (outcome === 'gone') await rpc('esn_robot_drop', { p_token: TOKEN, p_endpoint: s.endpoint }).catch(() => undefined);
+    });
   }
   return { sent, claimed, subs: subs.filter((s) => messages.some((n) => (s.kinds ?? []).includes(n.kind))).length };
 }
@@ -197,10 +188,16 @@ async function message() {
   const toSend = (key: string): Message[] => [{ key, title: m!.title, body: m!.body, groups: [], kind: 'club', url: './#/' }];
   if (DRY) return console.log(`[essai] message ${m.id} : ${messagePhase(m.sendAt, Date.now())}`);
   if (m.test) {
-    const { sent, claimed } = await send(toSend(`message|${m.id}|essai`), new Map(), 6 * 3600, m.test);
-    // « ::notice » : résultat lisible sur la page du passage (nombre seulement)
-    if (claimed && !sent) throw new Error('essai refusé par le service de notifications du téléphone');
-    if (claimed) console.log(`::notice::Essai accepté par le service de notifications (${sent} appareil).`);
+    try {
+      const { sent, claimed } = await send(toSend(`message|${m.id}|essai`), new Map(), 6 * 3600, m.test);
+      // « ::notice » : résultat lisible sur la page du passage (nombre seulement)
+      if (claimed && !sent) throw new Error('essai refusé par le service de notifications du téléphone');
+      if (claimed) console.log(`::notice::Essai accepté par le service de notifications (${sent} appareil).`);
+    } catch (e) {
+      // L'heure de l'envoi à tous est arrivée : un essai impossible (abonnement renouvelé) ne le bloque pas
+      if (messagePhase(m.sendAt, Date.now()) === 'wait') throw e;
+      console.warn(`::warning::Essai impossible : ${(e as Error).message}`);
+    }
   }
   if (messagePhase(m.sendAt, Date.now()) === 'wait') {
     await sleep(Math.max(0, Date.parse(m.sendAt) - Date.now()) + 1000);

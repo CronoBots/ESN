@@ -48,7 +48,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aliasesText, decryptEntries, rekeyEncrypted, WrongCodeError, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, mergePublishedPlaces, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
+import { aliasesText, decryptEntries, rekeyEncrypted, WrongCodeError, decryptHistory, decryptRankings, decryptRoster, encryptEntries, encryptHistory, encryptOfficialRecords, encryptRankings, encryptRoster, generateCode, KEY_LENGTH, normalizeCode, historyHeader, isSwimmerFile, keepClubRaces, keepsOtherClubs, memberKey, mergePublishedPlaces, meetsWithoutPlace, parseRosterCsv, validateRoster } from '../src/lib/roster.ts';
 import { holderMatches, parseOfficialRecordsText } from '../src/lib/officialRecordsList.ts';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -120,6 +120,7 @@ if (cmd === 'code') {
 } else if (cmd === 'nouvelle-cle') {
   const next = args[0];
   if (!next) throw new Error('Usage : ESN_CODE=ancienne node scripts/roster.mjs nouvelle-cle NOUVELLE');
+  if (normalizeCode(next).length < KEY_LENGTH) throw new Error(`Clé trop courte : ${KEY_LENGTH} signes au moins après « ESN » (« node scripts/roster.mjs code » en propose une).`);
   const old = clubCode();
   for (const file of [OUT, HISTORY, RANKINGS, ENTRIES, OFFICIAL]) {
     if (!existsSync(file)) continue;

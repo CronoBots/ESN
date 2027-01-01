@@ -69,12 +69,12 @@ export function bestRelay(cands: RelayCandidate[], kind: RelayKind, gender: Rela
     return { legs, totalCs: legs.reduce((n, l) => n + l.timeCs, 0) };
   }
   // 4 nages : toutes les répartitions des plus rapides de chaque nage, chaque nageur une seule fois
-  const tops = MEDLEY_ORDER.map((st) =>
-    pool
-      .filter((c) => c.best[st] != null)
-      .sort((a, b) => a.best[st]! - b.best[st]!)
-      .slice(0, TOP),
-  );
+  // (relais mixte : les plus rapides de chaque sexe, sinon les 8 premiers peuvent être tous des garçons)
+  const tops = MEDLEY_ORDER.map((st) => {
+    const ranked = pool.filter((c) => c.best[st] != null).sort((a, b) => a.best[st]! - b.best[st]!);
+    if (gender !== 'X') return ranked.slice(0, TOP);
+    return (['F', 'M'] as const).flatMap((g) => ranked.filter((c) => c.gender === g).slice(0, TOP)).sort((a, b) => a.best[st]! - b.best[st]!);
+  });
   if (tops.some((t) => !t.length)) return null;
   let best: { team: RelayCandidate[]; total: number } | null = null;
   const pick: RelayCandidate[] = [];

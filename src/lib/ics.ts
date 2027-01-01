@@ -14,7 +14,10 @@ export function buildMeetCalendar(meet: Meet, swims: Swim[], swimmers: Swimmer[]
   const place = [meet.city, meet.nation].filter(Boolean).join(', ');
 
   const timed = swims.filter((s) => s.startTime);
-  if (!timed.length) {
+  const untimed = swims.filter((s) => !s.startTime);
+  if (!timed.length || untimed.length) {
+    // Aucune heure connue, ou courses dont l'heure manque (listées dedans)
+    const list = untimed.map((s) => `${byId.get(s.swimmerId)?.firstName ?? ''} ${eventLabel(s.distance, s.stroke)}`.trim());
     // Événement « journée entière »
     const end = new Date(`${meet.endDate ?? meet.startDate}T00:00:00`);
     end.setDate(end.getDate() + 1);
@@ -26,6 +29,7 @@ export function buildMeetCalendar(meet: Meet, swims: Swim[], swimmers: Swimmer[]
       `DTSTART;VALUE=DATE:${meet.startDate.replace(/-/g, '')}`,
       `DTEND;VALUE=DATE:${endStr}`,
       `SUMMARY:${esc(`🏊 ${meet.name}`)}`,
+      list.length ? `DESCRIPTION:${esc(`Heure pas encore connue :\n${list.join('\n')}`)}` : '',
       place ? `LOCATION:${esc(place)}` : '',
       'END:VEVENT',
     );

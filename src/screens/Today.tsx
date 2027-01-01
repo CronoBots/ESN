@@ -246,7 +246,7 @@ function LastResults({ swimmers, skip }: { swimmers: Swimmer[]; skip?: string })
   const today = todayISO();
   const cards = useMemo(() => {
     const byMeet = new Map<string, { swimmer: Swimmer; entry: TimelineEntry }[]>();
-    for (const swimmer of swimmers.slice(0, 4)) {
+    for (const swimmer of swimmers) {
       const timeline = meetTimeline(swimsOf(data.swims, swimmer.id), data.meets, swimmer, pbFlags);
       const entry = [...timeline].reverse().find((e) => e.startDate <= today && (!skip || e.meet?.id !== skip) && e.swims.some(isValidResult));
       if (entry) byMeet.set(entry.key, [...(byMeet.get(entry.key) ?? []), { swimmer, entry }]);

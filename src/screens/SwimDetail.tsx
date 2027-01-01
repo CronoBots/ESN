@@ -51,6 +51,8 @@ export function SwimDetail({ id }: { id: string }) {
       prev = x;
     }
   }
+  // Moitiés comparées seulement si le passage à mi-course est publié
+  const halfCs = laps.find((l) => l.to === swim.distance / 2) && t != null ? laps.filter((l) => l.to <= swim.distance / 2).reduce((a, l) => a + l.cs, 0) : undefined;
   const fastestLap = laps.length ? Math.min(...laps.map((l) => l.cs / (l.to - l.from))) : 0;
 
   const share = async () => {
@@ -172,13 +174,10 @@ export function SwimDetail({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
-      {laps.length >= 2 && (
+      {halfCs != null && (
         <div className="section-foot">
           {(() => {
-            const half = Math.floor(laps.length / 2);
-            const first = laps.slice(0, half).reduce((a, l) => a + l.cs, 0);
-            const second = laps.slice(laps.length - half).reduce((a, l) => a + l.cs, 0);
-            const diff = second - first;
+            const diff = t! - 2 * halfCs;
             return diff < 0
               ? `Split négatif : 2e moitié plus rapide de ${formatTime(-diff)}. Belle gestion de course !`
               : `2e moitié plus lente de ${formatTime(diff)}.`;

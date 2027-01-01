@@ -4,7 +4,7 @@ import { fullName, mySwimmers, sortSwimmers } from '../store/hooks';
 import { Avatar, NavBar, Row, Section, Segmented, SheetLayout, Toggle, overlay } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { navigate } from '../router';
-import { groupName, isFollowed, openFollow } from './Club';
+import { ensureClub, groupName, isFollowed, openFollow } from './Club';
 import { downloadFile } from '../lib/ics';
 import { formatDate, relativeDay, toISO, todayISO } from '../lib/dates';
 import { COURSES, eventLabel, ROUND_LABEL, STATUS_LABEL } from '../lib/events';
@@ -18,6 +18,7 @@ import { AppContact } from '../components/AppContact';
 import { openClubRequest, openFeedback } from '../components/Feedback';
 import { setUsageOff, usageOff } from '../lib/usage';
 import { syncLive } from '../lib/liveResults';
+import { resultsMessage } from './autoResults';
 import { useEffect, useRef, useState } from 'react';
 import { byPointer, DeskPair, useWide } from '../components/Desk';
 import { RefreshButton } from '../components/Refresh';
@@ -222,7 +223,8 @@ export function Settings() {
                         destructive: true,
                       });
                       if (ok) {
-                        actions.resetAll();
+                        actions.resetAll(true);
+                        void ensureClub();
                         navigate('/', { replace: true });
                       }
                     }}
@@ -353,7 +355,7 @@ function SyncNowRow() {
                 const before = new Set(getState().swims.filter(swum).map((x) => x.id));
                 const r = await syncLive({ force: true, onProgress: (p) => p.total && setBusy(`Lecture des résultats… ${p.done}/${p.total}`) });
                 if (r.added) {
-                  overlay.toast(`${r.added} nouveaux résultats ajoutés`, '🏊');
+                  overlay.toast(resultsMessage(r, 'nouveau'), '🏊');
                   if (r.pbs && followedRecord(before)) overlay.celebrate();
                 } else overlay.toast('Tout est à jour', '✓');
               } catch {

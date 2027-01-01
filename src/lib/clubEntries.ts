@@ -150,7 +150,7 @@ export function parseClubEntries(text: string): ClubEntriesMeet {
       let k = 0;
       while (k < words.length - 1 && upper(words[k])) k++;
       const yy = Number(a[2]);
-      athlete = { lastName: words.slice(0, Math.max(1, k)).join(' '), firstName: words.slice(Math.max(1, k)).join(' '), birthYear: 2000 + yy, entries: [] };
+      athlete = { lastName: words.slice(0, Math.max(1, k)).join(' '), firstName: words.slice(Math.max(1, k)).join(' '), birthYear: (yy < 40 ? 2000 : 1900) + yy, entries: [] };
       athletes.push(athlete);
       pending = null;
       open = null;

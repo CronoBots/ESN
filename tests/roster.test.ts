@@ -43,9 +43,9 @@ describe('liste des membres', () => {
 
   it('génère des codes lisibles', () => {
     const code = generateCode();
-    expect(code).toMatch(/^ESN-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(code).toMatch(/^ESN(-[A-Z2-9]{4}){4}$/);
     expect(code.slice(4)).not.toMatch(/[01ILO]/);
-    expect(normalizeCode(code)).toHaveLength(8);
+    expect(normalizeCode(code)).toHaveLength(16);
   });
 
   it('reconnaît un membre malgré accents et majuscules', () => {

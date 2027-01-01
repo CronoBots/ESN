@@ -125,7 +125,7 @@ export function LevelsScreen() {
                 <button key={`${r.distance}-${r.stroke}`} className="lv-row" onClick={() => navigate(`/event/${swimmer.id}/${c}/${r.distance}/${r.stroke}`)}>
                   <span className="lv-event">
                     <span className="lv-name">{eventLabel(r.distance, r.stroke)}</span>
-                    <span className="lv-best">{r.bestCs != null ? `record ${formatTime(r.bestCs)}` : `pas encore nagé en ${year}`}</span>
+                    <span className="lv-best">{r.bestCs != null ? `${formatTime(r.bestCs)} en ${year}` : `pas encore nagé en ${year}`}</span>
                   </span>
                   {columns.map((l) => (
                     <LevelCell key={l} status={r.status} level={l} />
@@ -181,8 +181,7 @@ export function LevelsScreen() {
         <span className="muted">2:33.66 temps à viser</span>
       </div>
       <div className="section-foot">
-        Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au record de chaque
-        épreuve. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
+        Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au meilleur temps de {year} en compétition. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
         <a href={FFBN_GRID_URL} target="_blank" rel="noreferrer">
           Voir la grille
         </a>

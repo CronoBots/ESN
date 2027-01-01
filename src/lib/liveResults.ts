@@ -1,3 +1,4 @@
+import { fetchSoon } from './net';
 import { CLUB } from '../club';
 import { isDemo } from './demo';
 import { reportLiveMeet } from './push';
@@ -153,7 +154,7 @@ export function parseMeetList(html: string): LiveMeet[] {
 export const liveNationsKey = (nations: readonly string[] = CLUB.liveNations) => nations.join(',');
 
 async function listNationMeets(nation: string): Promise<LiveMeet[]> {
-  const res = await fetch(`${LIVE_BASE}/?nation=${encodeURIComponent(nation)}`, { cache: 'no-cache' });
+  const res = await fetchSoon(`${LIVE_BASE}/?nation=${encodeURIComponent(nation)}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Liste des compétitions indisponible (${res.status})`);
   return parseMeetList(await res.text());
 }
@@ -182,7 +183,7 @@ function statusOn(m: Pick<LiveMeet, 'startDate' | 'endDate'>, today: string): Li
 /** Compétitions dont le livetiming est copié avec le site (live/meets.json). */
 export async function listMirroredMeets(today = todayISO()): Promise<LiveMeet[]> {
   try {
-    const res = await fetch('./live/meets.json', { cache: 'no-cache' });
+    const res = await fetchSoon('./live/meets.json', { cache: 'no-cache' });
     if (!res.ok) return [];
     const data = (await res.json()) as { meets?: Omit<LiveMeet, 'status'>[] };
     return (data.meets ?? []).filter((m) => isMirrored(m.id) && m.name).map((m) => ({ ...m, status: statusOn(m, today) }));
@@ -263,7 +264,7 @@ const versionsCache = new Map<string, { at: number; p: Promise<Record<string, st
 function mirroredVersions(id: string, maxAge = 50000): Promise<Record<string, string> | null> {
   const c = versionsCache.get(id);
   if (c && Date.now() - c.at < maxAge) return c.p;
-  const p = fetch(liveUrl(id, 'files.json'), { cache: 'no-cache' })
+  const p = fetchSoon(liveUrl(id, 'files.json'), { cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<{ files?: Record<string, string> }>) : null))
     .then((d) => d?.files ?? null)
     .catch(() => null);
@@ -306,7 +307,7 @@ async function loadMeetDocs(id: string, fresh: boolean): Promise<(MeetDocs & { v
     if (!versions) return null;
     return { ...parseMeetDocs(Object.keys(versions).map((f) => `href="${f}"`).join(' ')), versions };
   }
-  const res = await fetch(liveUrl(id), { cache: fresh ? 'no-cache' : 'default' });
+  const res = await fetchSoon(liveUrl(id), { cache: fresh ? 'no-cache' : 'default' });
   if (!res.ok) return null;
   return parseMeetDocs(await res.text());
 }
@@ -325,6 +326,8 @@ function meetDocs(id: string, fresh: boolean): ReturnType<typeof loadMeetDocs> {
 /** Actualisation demandée : la page de chaque compétition sera relue, pas reprise de la dernière minute. */
 export function forgetMeetDocs(): void {
   docsMemo.clear();
+  lenexCache.clear();
+  sheetCache.clear();
 }
 
 /**
@@ -402,7 +405,7 @@ function fetchMirroredLenex(id: string): Promise<LenexMeet | null> {
     let p = lenexCache.get(key);
     if (!p) {
       p = (async () => {
-        const res = await fetch(`${liveUrl(id, 'results.lxf')}?v=${version}`);
+        const res = await fetchSoon(`${liveUrl(id, 'results.lxf')}?v=${version}`);
         if (!res.ok) return null;
         const buf = await res.arrayBuffer();
         const b = new Uint8Array(buf);
@@ -432,7 +435,7 @@ export function fetchLiveResults(id: string, live = false, settled = false): Pro
       let buf: ArrayBuffer;
       if (kept) buf = await kept.arrayBuffer();
       else {
-        const res = await fetch(url, { cache: live ? 'no-cache' : 'default' });
+        const res = await fetchSoon(url, { cache: live ? 'no-cache' : 'default' });
         if (!res.ok) return null;
         buf = await res.arrayBuffer();
       }
@@ -441,7 +444,8 @@ export function fetchLiveResults(id: string, live = false, settled = false): Pro
       if (settled && !kept) void keepFinal(url, buf.slice(0));
       return parseLenex(await unzipFirst(buf));
     })();
-    p.catch(() => lenexCache.delete(key));
+    // Pas encore publié, ou site en panne : relu la prochaine fois
+    p.then((r) => !r && lenexCache.get(key) === p && lenexCache.delete(key)).catch(() => lenexCache.delete(key));
     // Une seule lecture en direct gardée par compétition : les précédentes (toutes les 5 minutes) sont oubliées
     for (const k of lenexCache.keys()) if (k !== key && k.startsWith(`${id}@`)) lenexCache.delete(k);
     lenexCache.set(key, p);
@@ -499,7 +503,7 @@ export async function pdfText(url: string, fresh: boolean, keep = false, version
   const key = version ? `${url}?v=${version}&texte` : `${url}?texte`;
   const kept = keep || version ? await readFinal(key) : null;
   if (kept) return kept.text();
-  const res = await fetch(version ? `${url}?v=${version}` : url, { cache: fresh && !version ? 'no-cache' : 'default' });
+  const res = await fetchSoon(version ? `${url}?v=${version}` : url, { cache: fresh && !version ? 'no-cache' : 'default' });
   if (!res.ok) return '';
   // Version de la feuille : pendant une compétition, seules les feuilles modifiées sont relues
   const tag = [res.headers.get('etag'), res.headers.get('last-modified'), res.headers.get('content-length')].filter(Boolean).join(' ');
@@ -767,7 +771,7 @@ export function loadEventSheet(liveId: string, eventNo: number, live: boolean, s
     return sheet;
   })();
   sheetCache.set(key, { at: Date.now(), p });
-  p.catch(() => sheetCache.delete(key));
+  p.then((r) => !r && sheetCache.get(key)?.p === p && sheetCache.delete(key)).catch(() => sheetCache.delete(key));
   return p;
 }
 

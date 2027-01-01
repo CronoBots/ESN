@@ -557,7 +557,8 @@ html.pwa .large-brand {
 @media (prefers-reduced-motion: reduce) {
   .refresh-btn.busy svg,
   .ptr.holding svg {
-    animation-duration: 2.5s;
+    animation-duration: 2.5s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
@@ -2540,6 +2541,7 @@ textarea.textinput {
 }
 
 .search-clear {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2551,6 +2553,13 @@ textarea.textinput {
   border-radius: 50%;
   background: none;
   color: var(--text-2);
+}
+
+/* Zone tactile de 44 px autour de la croix */
+.search-clear::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .search-clear svg {
@@ -4119,6 +4128,7 @@ textarea.textinput {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -9126,6 +9136,11 @@ button.agenda-item:active {
   color: #fff;
 }
 
+.whats-new-close:focus-visible,
+.pcard-head .follow-btn:focus-visible {
+  outline-color: #fff;
+}
+
 .whats-new-close svg {
   width: 22px;
   height: 22px;
@@ -10701,7 +10716,7 @@ html.scroll-lock body {
 
 /* Le nageur de la page : son couloir éclairé */
 .race-lane.me {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .race-pool.compact .race-lane.me .race-name {
@@ -10713,19 +10728,19 @@ html.scroll-lock body {
    nom, qui reste blanc et lisible */
 .race-lane[data-medal] {
   --medal: #ffc21a;
-  --medal-glow: #d99a00;
+  --medal-glow: #a87400;
   --medal-ink: #3d2b00;
 }
 
 .race-lane[data-medal='2'] {
   --medal: #dfe6ee;
-  --medal-glow: #9aa8b8;
+  --medal-glow: #6f7e90;
   --medal-ink: #1d2733;
 }
 
 .race-lane[data-medal='3'] {
   --medal: #e08a45;
-  --medal-glow: #b8652a;
+  --medal-glow: #a2541d;
   --medal-ink: #2e1600;
 }
 

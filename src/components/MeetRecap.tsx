@@ -333,7 +333,7 @@ export function FollowedMeetResults({ meet, onJump }: { meet: Meet; onJump?: (sw
           </div>
         ))}
       </div>
-      <div className="section-foot">Résultats, temps d’engagement et séries réunis ici pour tes nageurs suivis, qu’ils nagent pour l’ESN ou un autre club.</div>
+      <div className="section-foot">Résultats, temps d’engagement et séries réunis ici pour vos nageurs suivis, qu’ils nagent pour l’ESN ou un autre club.</div>
     </Section>
   );
 }

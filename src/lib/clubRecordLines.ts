@@ -72,6 +72,9 @@ export function clubRecordLines(
   const atAge = band ? pick(band.id, clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender, band }).get(k)) : undefined;
   if (band && atAge) out.push({ label: `${who} ${band.label}`, absolute: false, ...atAge });
   const all = pick('all', clubRecords(data.swims, data.swimmers, { course, gender: swimmer.gender }).get(k));
+  // Record absolu détenu dans cette catégorie (« 18 ans et plus ») : une seule ligne, « tous âges »
+  const same = (a: typeof all, b: typeof all) => !!a && !!b && (a.key === b.key || (!a.swim && !b.swim && a.timeCs === b.timeCs && a.who === b.who && a.year === b.year));
+  if (band && atAge && all && all.key !== atAge.key && same(all, atAge)) out.pop();
   if (all && all.key !== atAge?.key) out.push({ label: `${who}, tous âges`, absolute: true, ...all });
   return out;
 }

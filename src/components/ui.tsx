@@ -78,6 +78,9 @@ bindLayers({
   },
 });
 
+/** Durée d'un message : le temps de le lire (2,6 s au moins, 9 s au plus). */
+export const toastMs = (text: string) => Math.min(9000, Math.max(2600, 1200 + text.length * 60));
+
 export const overlay = {
   /** Ouvre une feuille modale ; renvoie une fonction de fermeture. */
   sheet(render: (close: () => void) => ReactNode): () => void {
@@ -107,7 +110,7 @@ export const overlay = {
     setUi({ toast: { id, text, icon } });
     setTimeout(() => {
       if (ui.toast?.id === id) setUi({ toast: null });
-    }, 2600);
+    }, toastMs(text));
   },
 
   celebrate() {

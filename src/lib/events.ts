@@ -38,7 +38,7 @@ const DISTANCES: Record<Stroke, number[]> = {
 };
 
 export function distancesFor(stroke: Stroke, course: Course): number[] {
-  const list = DISTANCES[stroke];
+  const list = DISTANCES[stroke] ?? []; // adresse mal formée : nage inconnue
   if (stroke === 'IM' && course === 'LCM') return list.filter((d) => d !== 100);
   if (course === 'LCM') return list.filter((d) => d !== 25);
   return list;

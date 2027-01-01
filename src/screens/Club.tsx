@@ -1,3 +1,4 @@
+import { fetchSoon } from '../lib/net';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { isDemo } from '../lib/demo';
 import { compareFrBase } from '../lib/text';
@@ -70,7 +71,7 @@ export const applyClubHistory = oneAtATime(runClubHistory);
 async function runClubRankings(): Promise<number> {
   const club = getState().settings.club;
   if (!club || club.expired) return 0;
-  const res = await fetch(RANKINGS_URL, { cache: 'no-cache' }).catch(() => null);
+  const res = await fetchSoon(RANKINGS_URL, { cache: 'no-cache' }).catch(() => null);
   if (!res?.ok) return 0;
   const enc: unknown = await res.json().catch(() => null);
   if (!isEncryptedRoster(enc, 'esn-rankings') || enc.iv === club.rankingsVersion) return 0;
@@ -97,7 +98,7 @@ const ENTRIES_PARSER = 2;
 async function runClubEntries(): Promise<number> {
   const club = getState().settings.club;
   if (!club || club.expired) return 0;
-  const res = await fetch(ENTRIES_URL, { cache: 'no-cache' }).catch(() => null);
+  const res = await fetchSoon(ENTRIES_URL, { cache: 'no-cache' }).catch(() => null);
   if (!res?.ok) return 0;
   const enc: unknown = await res.json().catch(() => null);
   if (!isEncryptedRoster(enc, 'esn-entries')) return 0;
@@ -140,7 +141,7 @@ export const applyClubEntries = oneAtATime(runClubEntries);
 async function runOfficialRecords(): Promise<number> {
   const club = getState().settings.club;
   if (!club || club.expired) return 0;
-  const res = await fetch(RECORDS_URL, { cache: 'no-cache' }).catch(() => null);
+  const res = await fetchSoon(RECORDS_URL, { cache: 'no-cache' }).catch(() => null);
   if (!res?.ok) return 0;
   const enc: unknown = await res.json().catch(() => null);
   if (!isEncryptedRoster(enc, 'esn-records') || enc.iv === club.officialRecordsVersion) return 0;
@@ -154,7 +155,7 @@ export const applyOfficialRecords = oneAtATime(runOfficialRecords);
 async function runClubHistory(): Promise<number> {
   const club = getState().settings.club;
   if (!club || club.expired) return 0;
-  const res = await fetch(HISTORY_URL, { cache: 'no-cache' }).catch(() => null);
+  const res = await fetchSoon(HISTORY_URL, { cache: 'no-cache' }, 120000).catch(() => null);
   if (!res?.ok) return 0;
   const enc: unknown = await res.json().catch(() => null);
   if (!isEncryptedRoster(enc, 'esn-history')) return 0;
@@ -270,7 +271,7 @@ export function groupName(groups: RosterGroup[], id?: string): string | undefine
 }
 
 async function fetchRoster(): Promise<EncryptedRoster | null> {
-  const res = await fetch(ROSTER_URL, { cache: 'no-cache' });
+  const res = await fetchSoon(ROSTER_URL, { cache: 'no-cache' });
   if (!res.ok) return null;
   const json: unknown = await res.json().catch(() => null);
   return isEncryptedRoster(json) ? json : null;
@@ -471,9 +472,11 @@ const byYearName = (a: Swimmer, b: Swimmer) =>
 export function matches(sw: Swimmer, q: string) {
   if (!q) return true;
   const hay = normName(`${sw.firstName}${sw.lastName}`);
-  return normName(q)
+  // Découpé avant d'être normalisé (qui retire les espaces) : « nom prénom » comme « prénom nom » ; chiffres : année de naissance
+  return q
+    .trim()
     .split(/\s+/)
-    .every((t) => hay.includes(t));
+    .every((t) => (/^\d+$/.test(t) ? String(sw.birthYear ?? '').startsWith(t) : hay.includes(normName(t))));
 }
 
 /** Sections par année de naissance, de la plus récente à la plus ancienne (année inconnue à la fin). */

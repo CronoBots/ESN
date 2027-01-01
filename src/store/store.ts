@@ -381,10 +381,11 @@ if (typeof window !== 'undefined') {
   channel?.addEventListener('message', () => {
     // Modification de cet onglet pas encore enregistrée : gardée. Son écriture remplacera les données
     // de l'autre onglet, qui les relira à son tour (« saved »)
-    if (!db || writeTimer || writing) return;
+    // (import en cours, `batching` : ses courses ne sont pas encore écrites non plus)
+    if (!db || writeTimer || writing || batching || dirty) return;
     idbGet<unknown>(db, DATA_KEY)
       .then((stored) => {
-        if (!stored || writeTimer || writing) return;
+        if (!stored || writeTimer || writing || batching || dirty) return;
         state = normalizeData(stored);
         notify();
       })
@@ -627,8 +628,13 @@ export const actions = {
     });
   },
 
-  resetAll() {
-    setState(() => emptyData());
+  /** `keepKey` : la clé du club reste sur l'appareil, la liste et les résultats reviennent sans nouveau lien. */
+  resetAll(keepKey = false) {
+    setState((s) => {
+      const code = keepKey ? (s.settings.club?.code ?? s.settings.lockedOut?.code) : undefined;
+      const d = emptyData();
+      return code ? { ...d, settings: { ...d.settings, lockedOut: { code, followed: [] } } } : d;
+    });
   },
 
   /**

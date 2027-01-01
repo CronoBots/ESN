@@ -43,7 +43,7 @@ export function LevelLadder({ status, course }: { status: LevelStatus; course: C
               <div className="row-body">
                 <div className="row-title">{l.level}</div>
                 <div className="row-sub">
-                  {l.reached ? 'Atteint' : l.gapCs != null ? `Encore ${gapLabel(l.gapCs)} à gagner` : 'Pas encore de temps'}
+                  {l.reached ? 'Atteint' : l.gapCs != null ? `Encore ${gapLabel(l.gapCs)} à gagner` : `Pas encore de temps en ${status.year}`}
                 </div>
               </div>
               <span className="row-value tnum">{formatTime(l.cs)}</span>
@@ -52,7 +52,7 @@ export function LevelLadder({ status, course }: { status: LevelStatus; course: C
         })}
       </div>
       <div className="section-foot">
-        Temps de référence de la fédération francophone (grille 2026-2028) des {gridLabel(status.gender, status.age)} en {status.year}, comparés au record en
+        Temps de référence de la fédération francophone (grille 2026-2028) des {gridLabel(status.gender, status.age)} en {status.year}, comparés au meilleur temps de {status.year} en compétition,
         bassin de {courseLabel(course)}.{course === 'SCM' && status.age >= 13 ? ' Le niveau Requin se nage en bassin de 50 m.' : ''}{' '}
         <a href={FFBN_GRID_URL} target="_blank" rel="noreferrer">
           Voir la grille

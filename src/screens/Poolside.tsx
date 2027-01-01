@@ -147,7 +147,11 @@ export function Poolside({ id }: { id: string }) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const meetSwims = useMemo(() => data.swims.filter((s) => s.meetId === id), [data.swims, id]);
   const days = useMemo(() => [...new Set(meetSwims.map((s) => s.date))].sort(), [meetSwims]);
-  const [day, setDay] = useState(() => (days.includes(today) ? today : (days.find((d) => d > today) ?? days[days.length - 1] ?? today)));
+  // Jour choisi à la main, oublié au changement de date ; sinon aujourd'hui, le prochain jour de course ou le dernier
+  const [picked, setPicked] = useState<{ day: string; on: string } | null>(null);
+  const auto = days.includes(today) ? today : (days.find((d) => d > today) ?? days[days.length - 1] ?? today);
+  const day = picked && picked.on === today && days.includes(picked.day) ? picked.day : auto;
+  const setDay = (d: string) => setPicked({ day: d, on: today });
   const live = !!meet && today >= meet.startDate && today <= (meet.endDate ?? meet.startDate);
   const program = useProgram(meet?.liveId, live);
   const watching = live && day === today;

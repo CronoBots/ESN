@@ -1,3 +1,4 @@
+import { Crash } from './components/Crash';
 import { Suspense, lazy, useEffect, useState, type CSSProperties } from 'react';
 import { isDemo } from './lib/demo';
 import { DemoBanner } from './components/Demo';
@@ -277,8 +278,13 @@ export function App() {
     .map((s) => s.id)
     .join(',');
   useEffect(() => {
-    const t = setTimeout(() => void refreshPush(pushTargets(getState())).catch(() => {}), 2500);
-    return () => clearTimeout(t);
+    const run = () => void refreshPush(pushTargets(getState())).catch(() => {});
+    const t = setTimeout(run, 2500);
+    window.addEventListener('online', run);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('online', run);
+    };
   }, [followKey]);
 
   // Compteur anonyme d'utilisation : une fois par jour au plus, sans identifiant (Réglages › À propos)
@@ -298,10 +304,21 @@ export function App() {
 
   // Liste des membres du club : nouvelle version publiée par le club → mise à jour
   useEffect(() => {
-    const t = setTimeout(() => {
+    let last = 0;
+    const run = () => {
+      last = Date.now();
       refreshClubRoster().catch(() => {});
-    }, 800);
-    return () => clearTimeout(t);
+    };
+    const t = setTimeout(run, 800);
+    // Application laissée ouverte, ou lancée hors connexion : relue au retour du réseau et à l'écran (toutes les 30 minutes au plus)
+    const onVisible = () => document.visibilityState === 'visible' && last && Date.now() - last > 30 * 60000 && run();
+    window.addEventListener('online', run);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('online', run);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   // La liste du club se charge toute seule avec la clé du lien d'invitation ou celle gardée sur le
@@ -451,7 +468,9 @@ export function App() {
       <main className="main" id="contenu" key={route.path.join('/') || 'home'}>
         {demo && <DemoBanner />}
         <Suspense fallback={<div className="page" aria-busy="true" />}>
-          <Screen path={route.path} query={route.query} />
+          <Crash pageKey={pageKey}>
+            <Screen path={route.path} query={route.query} />
+          </Crash>
         </Suspense>
       </main>
       <div className="tabbar-fade" aria-hidden="true" />

@@ -266,7 +266,8 @@ export function parseLenex(xml: string): LenexMeet | null {
         const min = +(ag.attrs.agemin ?? -1);
         const max = +(ag.attrs.agemax ?? -1);
         // Classement le plus précis : groupe d'âge le plus étroit
-        const width = min < 0 || max < 0 ? 1000 : max - min;
+        // (« 17 ans et plus » reste plus précis que « toutes catégories »)
+        const width = (max < 0 ? 99 : max) - Math.max(0, min);
         for (const r of walk(ag, 'RANKING')) {
           if (!r.attrs.resultid || !r.attrs.place || +r.attrs.place < 1) continue;
           const prev = places.get(r.attrs.resultid);

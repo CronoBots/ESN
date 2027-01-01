@@ -80,6 +80,9 @@ export interface EncryptedRoster {
 export const ROSTER_ITERATIONS = 310_000;
 
 /** Sans 0/O ni 1/I/L : pas de confusion à la saisie (31 signes). */
+/** Longueur d'une clé du club, sans « ESN » : plus courte, elle pourrait être devinée hors ligne. */
+export const KEY_LENGTH = 16;
+
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** Code tel que saisi → forme canonique (casse, espaces, tirets et préfixe « ESN » ignorés). */
@@ -88,16 +91,16 @@ export function normalizeCode(code: string): string {
   return c.startsWith('ESN') && c.length > 3 ? c.slice(3) : c;
 }
 
-/** Nouveau code du club, par exemple « ESN-7KQ4-M2XP » (environ 40 bits d'aléa). */
+/** Nouveau code du club, par exemple « ESN-7KQ4-M2XP-… » : 16 signes (environ 79 bits d'aléa), les fichiers chiffrés étant publics. */
 export function generateCode(): string {
   let out = '';
-  while (out.length < 8) {
+  while (out.length < KEY_LENGTH) {
     for (const b of crypto.getRandomValues(new Uint8Array(16))) {
       // tirage sans biais : on écarte les octets ≥ 248 (= 8 × 31)
-      if (b < 248 && out.length < 8) out += CODE_ALPHABET[b % 31];
+      if (b < 248 && out.length < KEY_LENGTH) out += CODE_ALPHABET[b % 31];
     }
   }
-  return `ESN-${out.slice(0, 4)}-${out.slice(4)}`;
+  return `ESN-${out.match(/.{4}/g)!.join('-')}`;
 }
 
 export class WrongCodeError extends Error {

@@ -85,7 +85,11 @@ function CompetitionSyncStatus() {
         ? `Dernière recherche de résultats · ${checkedAt}`
         : 'Suivi automatique des résultats activé';
   return (
-    <div className={`meet-sync-status${online ? '' : ' offline'}`} role="status" aria-live="polite">
+    <div className={`meet-sync-status${online ? '' : ' offline'}`}>
+      {/* Lecteurs d'écran : seule la perte de connexion est annoncée, pas chaque étape de la recherche */}
+      <span className="sr-only" role="status">
+        {online ? '' : 'Hors connexion'}
+      </span>
       <span className="live-dot" aria-hidden="true" />
       <span>{label}</span>
       <span className="meet-sync-hint">Actualiser relance aussi la recherche des résultats.</span>

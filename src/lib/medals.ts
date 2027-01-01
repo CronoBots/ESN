@@ -34,13 +34,13 @@ export type MedalSwim = Swim & { timeCs: number; place: 1 | 2 | 3 };
 const eventKey = (s: Swim) => `${s.swimmerId}|${s.meetId ?? s.date}|${s.distance}|${s.stroke}|${s.course}`;
 
 /**
- * Courses médaillées. Une place de série ne compte pas quand le nageur a nagé la finale (ou la
- * demi-finale) de la même épreuve : seule la place de la finale est une médaille.
+ * Courses médaillées. Une place de série ne compte pas quand le nageur est en finale (ou en
+ * demi-finale) de la même épreuve, même pas encore nagée ou disqualifiée : seule la place de la finale est une médaille.
  */
 export function medalSwims(swims: Swim[], swimmerId?: string): MedalSwim[] {
   const mine = swimmerId ? swims.filter((s) => s.swimmerId === swimmerId) : swims;
-  const finals = new Set(mine.filter((s) => s.round === 'FINAL' && isValidResult(s)).map(eventKey));
-  const semis = new Set(mine.filter((s) => s.round === 'SEMI' && isValidResult(s)).map(eventKey));
+  const finals = new Set(mine.filter((s) => s.round === 'FINAL').map(eventKey));
+  const semis = new Set(mine.filter((s) => s.round === 'SEMI').map(eventKey));
   return mine.filter((s): s is MedalSwim => {
     if (s.context !== 'competition' || !isValidResult(s) || s.place == null || s.place < 1 || s.place > 3) return false;
     if (s.round === 'HEAT') return !finals.has(eventKey(s)) && !semis.has(eventKey(s));

@@ -18,7 +18,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Clé fictive des fichiers de test (la vraie clé du club n'est jamais dans le dépôt). */
 const KEY = 'ESN-TEST-7KQ4-M2XP-9ABC';
 /** Vraie clé du club, donnée par l'environnement (ESN_CODE) : sans elle, les contrôles sur les vrais fichiers sont sautés. */
-const REAL_KEY = process.env.ESN_CODE;
+const KEY_FILE = join(ROOT, '.cle-club');
+const REAL_KEY = process.env.ESN_CODE || (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, 'utf8').trim() : undefined);
 const ESN = 'BEL - Ecole Seraing Natation';
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -262,7 +263,7 @@ describe('scripts-1 : aucun nom de membre en clair dans le dépôt public', () =
       .flatMap((m) => [m, ...(m.aliases ?? [])])
       .map((p) => ({ last: words(p.lastName), first: words(p.firstName) }))
       .filter((p) => p.last && p.first);
-    const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'src', 'tests', 'scripts', '.claude', 'README.md'], {
+    const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'src', 'tests', 'scripts', '.claude', 'docs', '.github', 'index.html', 'CLAUDE.md', 'README.md'], {
       cwd: ROOT,
       encoding: 'utf8',
     })

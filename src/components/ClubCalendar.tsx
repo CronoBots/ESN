@@ -1,3 +1,4 @@
+import { fetchSoon } from '../lib/net';
 import { useEffect, useState } from 'react';
 import { absenceOpen, groupsLabel, groupsShort, hasPractical, parseClubCalendar, placeFor, type ClubCalendar, type ClubEvent } from '../lib/clubCalendar';
 import { courseLabel } from '../lib/events';
@@ -28,13 +29,25 @@ let latest: ClubCalendar | null = storedCopy();
 /** Une copie du calendrier est déjà là (pas besoin d'attendre le réseau avant le premier affichage). */
 export const hasClubCalendar = () => latest != null;
 
+/** Calendrier relu au bout de 10 minutes (application laissée ouverte), et dès la demande suivante après un échec. */
+const RELOAD_MS = 10 * 60000;
+let loadedAt = 0;
+
 /** Calendrier du club : réseau d'abord (dernière copie hors connexion, service worker) ; copie gardée ensuite. */
 export function loadClubCalendar(): Promise<ClubCalendar | null> {
-  loading ??= fetch(CALENDAR_URL, { cache: 'no-cache' })
+  if (loadedAt && Date.now() - loadedAt > RELOAD_MS) {
+    loading = null;
+    loadedAt = 0;
+  }
+  loading ??= fetchSoon(CALENDAR_URL, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
     .then((raw: unknown) => {
       const cal = parseClubCalendar(raw);
-      if (!cal) return latest;
+      if (!cal) {
+        loading = null;
+        return latest;
+      }
+      loadedAt = Date.now();
       latest = cal;
       try {
         localStorage.setItem(COPY_KEY, JSON.stringify(raw));
@@ -43,7 +56,10 @@ export function loadClubCalendar(): Promise<ClubCalendar | null> {
       }
       return cal;
     })
-    .catch(() => latest);
+    .catch(() => {
+      loading = null;
+      return latest;
+    });
   return loading;
 }
 

@@ -151,7 +151,8 @@ export function RacePool({
   }, [playing, speed, lanes, total]);
 
   const toggle = () => {
-    if (!playing && now.current >= total) now.current = 0;
+    // Course finie, même si un repère plus lent a été ajouté depuis : on repart du départ
+    if (!playing && (ended || now.current >= total)) now.current = 0;
     setEnded(false);
     setPlaying((p) => !p);
   };
@@ -222,6 +223,15 @@ export function RacePool({
         step={1}
         defaultValue={0}
         aria-label="Avancement de la course"
+        onKeyDown={(e) => {
+          // Flèches : une seconde (le pas de la souris reste le centième)
+          const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 100 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -100 : 0;
+          if (!step) return;
+          e.preventDefault();
+          now.current = Math.min(total, Math.max(0, now.current + step));
+          setEnded(now.current >= total);
+          paint();
+        }}
         onInput={(e) => {
           now.current = Number(e.currentTarget.value);
           setEnded(now.current >= total);

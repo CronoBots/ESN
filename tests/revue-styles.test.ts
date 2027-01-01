@@ -178,7 +178,7 @@ describe('service worker', () => {
     // … mais, plus tard hors connexion, l'icône ouvre toujours l'appli
     net.fetch = offline;
     const res = await sw.request('./', 'navigate').response;
-    expect(res && (await res.text())).toBe('<p>appli</p>');
+    expect(res && (await res.text())).toContain('précache');
   });
 
   it('ouverture avec un réseau qui ne répond pas : la copie en cache s’affiche après 3 s', async () => {
@@ -198,10 +198,10 @@ describe('service worker', () => {
     vi.useRealTimers();
     const res = await Promise.race([ev.response, new Promise((r) => setTimeout(() => r('écran blanc'), 50))]);
     expect(res).toBeInstanceOf(Response);
-    expect(await (res as Response).text()).toBe('<p>appli</p>');
+    expect(await (res as Response).text()).toContain('précache');
   });
 
-  it('ouverture en ligne : la page du réseau reste prioritaire et met à jour la copie', async () => {
+  it('ouverture en ligne : la page du réseau reste prioritaire ; la copie hors connexion reste celle de sa version', async () => {
     const store = new FakeCaches();
     const net = { fetch: (async () => new Response('<p>v1</p>')) as Net };
     const sw = loadSw('v1', store, net);
@@ -217,7 +217,8 @@ describe('service worker', () => {
 
     net.fetch = offline;
     const hors = await sw.request('./', 'navigate').response;
-    expect(hors && (await hors.text())).toBe('<p>v2</p>');
+    // Page v2 sans ses fichiers (pas encore installés) : elle figeait l'écran d'ouverture hors connexion
+    expect(hors && (await hors.text())).toContain('précache');
   });
 
   it('ouverture juste après une mise à jour : la page est redemandée au serveur, jamais l’ancienne copie du navigateur', async () => {

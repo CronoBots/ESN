@@ -1,3 +1,4 @@
+import { fetchSoon } from './net';
 import type { Gender } from '../store/types';
 import { swimmerKey } from './pushKey';
 import { swimmerNames } from './results';
@@ -57,7 +58,7 @@ let loading: Promise<OfficialRanking | null> | null = null;
 
 /** Classement officiel (null s'il n'est pas publié : site en développement, fédération injoignable). */
 export function loadOfficialRanking(): Promise<OfficialRanking | null> {
-  loading ??= fetch(URL_, { cache: 'no-cache' })
+  loading ??= fetchSoon(URL_, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => (j && Number.isInteger(j.edition) && j.swimmers && j.categories ? (j as OfficialRanking) : null))
     .catch(() => null);

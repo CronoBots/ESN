@@ -63,7 +63,7 @@ self.addEventListener('fetch', (event) => {
 
   // Navigation : réseau d'abord (pour recevoir les mises à jour), cache en secours.
   // Réseau très lent (une barre de signal à la piscine) : la copie en cache s'affiche après NAV_TIMEOUT,
-  // et la réponse du réseau, quand elle arrive, met le cache à jour pour le lancement suivant.
+  // et la nouvelle version, s'il y en a une, s'installe pour le lancement suivant.
   if (req.mode === 'navigate') {
     // Lien d'accès éventuel dans l'adresse (?code=…) : jamais envoyé au serveur, la page est la même
     const target = url.search ? `${url.origin}${url.pathname}` : req;
@@ -74,11 +74,8 @@ self.addEventListener('fetch', (event) => {
     const network = fetch(target, { cache: 'no-cache' })
       .catch(() => fetch(target))
       .then((res) => {
-        // Page d'erreur de l'hébergeur (panne) : la copie hors connexion n'est pas remplacée
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
-        }
+        // La copie hors connexion n'est jamais remplacée ici : elle va avec les fichiers de sa version. Une page plus
+        // récente, rangée avant que ses fichiers soient téléchargés, laissait l'écran d'ouverture figé hors connexion.
         return res;
       });
     // Le service worker reste actif jusqu'à la réponse du réseau, même si la copie en cache est déjà affichée
@@ -181,7 +178,8 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {
-        if ('focus' in c) {
+        // (d'autres sites partagent le même domaine : seulement les fenêtres de l'application)
+        if ('focus' in c && c.url.startsWith(self.registration.scope)) {
           if ('navigate' in c) c.navigate(url).catch(() => {});
           return c.focus();
         }

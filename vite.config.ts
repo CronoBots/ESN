@@ -1,5 +1,6 @@
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -93,10 +94,20 @@ function fontPreloadPlugin(): Plugin {
   };
 }
 
+/** Date du dernier commit ; hors d'un dépôt git, celle de la construction. */
+function versionDate(): string {
+  try {
+    return new Date(execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf8' }).trim()).toISOString();
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
 export default defineConfig({
   base: './',
   // Date de la version (bas des Réglages) : pour vérifier qu'un téléphone a bien la dernière
-  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
+  // (date du commit, pas de la construction : un déploiement des données du direct ne change aucun fichier de l'application)
+  define: { __BUILD_TIME__: JSON.stringify(versionDate()) },
   plugins: [react(), fontPreloadPlugin(), serviceWorkerPlugin(), agendaPlugin()],
   build: {
     target: 'es2020',

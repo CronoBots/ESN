@@ -2,7 +2,7 @@ import type { Meet, Swim, Swimmer } from '../store/types';
 import { memoLast } from './memo';
 import { compareFr } from './text';
 import type { OfficialRecordsList } from './officialRecordsList';
-import { isValidResult, type PbLookup } from './stats';
+import { chronoCompare, isValidResult, type PbLookup } from './stats';
 import { medalSwims, type MedalSwim } from './medals';
 import { AGE_BANDS, ageAt, bandForAge, clubRecords, recordComplete, recordKey } from './clubRecords';
 import { limitStatus, type Championship } from './qualifying';
@@ -143,7 +143,8 @@ export function meetRecap(meetId: string, allSwims: Swim[], swimmers: Swimmer[],
   }
 
   // Podiums et finales par nageur (médailles d'abord)
-  const medalList = medalSwims(swims).filter((s) => byId.has(s.swimmerId));
+  // (toute la compétition : une série du samedi n'est pas une médaille quand la finale est nagée le dimanche)
+  const medalList = medalSwims(atMeet).filter((s) => byId.has(s.swimmerId) && (!day || s.date === day));
   const medalIds = new Set(medalList.map((s) => s.id));
   const board: MeetRecap['board'] = [];
   for (const id of new Set([...medalList.map((s) => s.swimmerId), ...finals.map((f) => f.swim.swimmerId)])) {
@@ -197,7 +198,7 @@ export function meetQualifications(
     if (!isValidResult(s)) continue;
     const swimmer = byId.get(s.swimmerId);
     if (!swimmer) continue;
-    const mine = (bySwimmer.get(s.swimmerId) ?? []).filter((x) => x.date <= s.date);
+    const mine = (bySwimmer.get(s.swimmerId) ?? []).filter((x) => x.id === s.id || chronoCompare(x, s) < 0);
     for (const c of championships) {
       if (!c.accepts.includes(s.course) || s.date < c.window.from || s.date > c.window.to) continue;
       const after = limitStatus(c, swimmer, mine, s.distance, s.stroke, s.date);

@@ -96,13 +96,20 @@ const clubDay = (day) => clubDayEvents(JSON.parse(readFileSync(CALENDAR, 'utf8')
 /** Notifications des résultats (robot regroupé dans .notify-build), toutes les 2 minutes au plus. */
 const NOTIFIER = '.notify-build/notify.mjs';
 let lastNotify = 0;
+/** Échecs de suite : une panne qui dure est signalée, le passage finit en erreur (GitHub écrit au propriétaire). */
+let failures = 0;
 function notify() {
   if (!process.env.ESN_PUSH_TOKEN || !existsSync(NOTIFIER) || Date.now() - lastNotify < 110000) return;
   lastNotify = Date.now();
   try {
     execFileSync('node', [NOTIFIER], { stdio: 'inherit', timeout: 150000 });
+    failures = 0;
   } catch (e) {
     console.warn(`Notifications : ${e.message}`);
+    if (++failures === 3) {
+      console.log('::error::Notifications en panne : trois essais de suite ont échoué.');
+      process.exitCode = 1;
+    }
   }
 }
 

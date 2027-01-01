@@ -557,6 +557,7 @@ export function ColumnChart({
       {a && active != null && (
         <div
           className="chart-tip wrap"
+          aria-hidden="true"
           style={{
             left: Math.min(Math.max(cx(active), 95), width - 95),
             top: Math.max(0, sy(a.value) - 92),
@@ -574,6 +575,9 @@ export function ColumnChart({
           ))}
         </div>
       )}
+      <span className="sr-only" role="status">
+        {a ? `${a.title}, ${formatDate(a.date)} : ${a.value} ${unit}` : ''}
+      </span>
       {data.length > n && <div className="chart-note">{n} dernières compétitions</div>}
     </div>
   );

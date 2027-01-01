@@ -20,6 +20,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import webpush from 'web-push';
+import { inParallel, sendPush } from './push-send';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { CLUB } from '../src/club';
 import { decryptHistory, decryptRoster, keepsOtherClubs, type RosterMember } from '../src/lib/roster';
@@ -531,27 +532,17 @@ async function main() {
 
   webpush.setVapidDetails('https://cronobots.github.io/ESN/', VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY ?? '');
   let sent = 0;
-  for (const s of subs) {
+  // Plusieurs téléphones à la fois : un service qui ne répond pas ne retarde que son propre abonnement
+  await inParallel(subs, async (s) => {
     // « Records perso seulement » : la version filtrée des résultats ; sinon tous les résultats
     for (const msg of messagesFor(s.swimmers, new Set<Kind>(s.kinds ?? ['results', 'entries']))) {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: msg.title, body: msg.body, tag: msg.tag, url: msg.url }),
-          { TTL: 6 * 3600, urgency: 'high' },
-        );
-        sent++;
-      } catch (e) {
-        const code = (e as { statusCode?: number }).statusCode;
-        // Abonnement expiré ou supprimé sur le téléphone : retiré de la base
-        if (code === 404 || code === 410) {
-          await rpc('esn_robot_drop', { p_token: TOKEN, p_endpoint: s.endpoint }).catch(() => undefined);
-          break;
-        }
-        console.warn(`Envoi refusé (${code ?? (e as Error).message})`);
-      }
+      const outcome = await sendPush(s, msg, { TTL: 6 * 3600, urgency: 'high' });
+      if (outcome === 'sent') sent++;
+      // Abonnement expiré ou supprimé sur le téléphone : retiré de la base
+      if (outcome === 'gone') await rpc('esn_robot_drop', { p_token: TOKEN, p_endpoint: s.endpoint }).catch(() => undefined);
+      if (outcome === 'gone' || outcome === 'dead') break;
     }
-  }
+  });
   console.log(`Notifications : ${messages.length} message(s), ${sent} envoi(s).`);
 }
 

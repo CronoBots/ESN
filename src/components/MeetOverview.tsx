@@ -538,7 +538,7 @@ export function MeetProgram({ meet, info }: { meet: Meet; info: MeetLive }) {
         </button>
       )}
       <div className="section-foot">
-        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de tes nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve au programme de l’organisateur (vide s’il n’en donne pas) et son numéro. Pour chaque nageur connu : sa série et sa ligne, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
+        {`${onlyEsn ? 'Épreuves où nage l’ESN, et celle en cours. ' : onlyFollowed ? 'Épreuves de vos nageurs suivis, et celle en cours. ' : ''}À gauche, l’heure de l’épreuve au programme de l’organisateur (vide s’il n’en donne pas) et son numéro. Pour chaque nageur connu : sa série et sa ligne, puis sa place et son temps. ${byPointer('Cliquez sur', 'Touchez')} une épreuve pour ${program ? 'son classement complet par catégorie d’âge (ou ses séries avant la course), lu sur les feuilles de l’organisateur' : 'ses séries et son classement complet'}.`}
       </div>
     </Section>
   );

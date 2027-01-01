@@ -8,7 +8,7 @@ import { useWide, byPointer } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { ProgressChart, type ChartSeries } from '../components/Chart';
 import { SwimRow } from '../components/SwimRow';
-import { COURSES, distancesFor, eventLabel, courseLabel, isValidEvent } from '../lib/events';
+import { COURSES, distancesFor, eventLabel, courseLabel, fullEventKey, isValidEvent } from '../lib/events';
 import { countsForRecords, eventHistory, eventStats, pointsFor } from '../lib/stats';
 import { swimDate } from '../lib/dates';
 import { formatDelta, formatTime, pacePer100 } from '../lib/time';
@@ -17,7 +17,7 @@ import type { Course, Stroke } from '../store/types';
 import { findResultsNow } from './autoResults';
 import { addCompare, openComparePicker, type CompareCandidate } from '../components/ComparePicker';
 import { LevelLadder, levelYear } from '../components/Levels';
-import { levelStatus } from '../lib/levels';
+import { levelStatus, officialLevelBests } from '../lib/levels';
 import { QualifyingSection } from '../components/Qualifying';
 import { NationalRankSection } from '../components/NationalRanks';
 
@@ -52,15 +52,15 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
   // Calculés avant le retour « Nageur introuvable » : les hooks restent les mêmes à chaque rendu,
   // même quand la fiche disparaît (doublon réuni par la liste du club, autre onglet).
   const clubRecs = useMemo(() => {
-    return swimmer ? clubRecordLines(data, swimmer, course, distance, stroke) : [];
+    return swimmer && isValidEvent(distance, stroke, course) ? clubRecordLines(data, swimmer, course, distance, stroke) : [];
   }, [data.swims, data.swimmers, data.officialRecords, swimmer, course, distance, stroke]);
 
-  if (!swimmer) {
+  if (!swimmer || !isValidEvent(distance, stroke, course)) {
     return (
       <>
-        <NavBar title={eventLabel(distance, stroke)} back="/records" large={false} />
+        <NavBar title={isValidEvent(distance, stroke, course) ? eventLabel(distance, stroke) : 'Épreuve'} back="/records" large={false} />
         <div className="page">
-          <Empty icon="person" title="Nageur introuvable" />
+          <Empty icon="person" title={swimmer ? 'Épreuve introuvable' : 'Nageur introuvable'} />
         </div>
       </>
     );
@@ -97,8 +97,9 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
       .filter((s): s is ChartSeries => !!s),
   ];
   const best = stats.best;
-  // Niveaux FFBN de l'âge atteint cette année, comparés au record
-  const levels = levelStatus(swimmer, course, distance, stroke, levelYear(), best?.timeCs);
+  // Niveaux FFBN de l'âge atteint cette année : meilleur temps de l'année en compétition (règle de la page Niveaux)
+  const levelBest = officialLevelBests(history, swimmerId, levelYear()).get(fullEventKey(course, distance, stroke));
+  const levels = levelStatus(swimmer, course, distance, stroke, levelYear(), levelBest?.timeCs);
   const bestPts = best ? pointsFor(best, swimmer) : null;
   const otherCourse: Course = course === 'SCM' ? 'LCM' : 'SCM';
   const otherValid = isValidEvent(distance, stroke, otherCourse);

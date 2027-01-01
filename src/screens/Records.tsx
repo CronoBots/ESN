@@ -6,9 +6,9 @@ import { DeskColumns, useWide } from '../components/Desk';
 import { Icon } from '../components/Icon';
 import { SwimmerChips } from '../components/SwimmerChips';
 import { navigate } from '../router';
-import { COURSES, STROKES, STROKE_BY_ID, distancesFor, eventLabel, courseLabel } from '../lib/events';
+import { COURSES, STROKES, STROKE_BY_ID, distancesFor, eventLabel, courseLabel, fullEventKey } from '../lib/events';
 import { countsForRecords, pointsFor, chronoCompare } from '../lib/stats';
-import { todayISO, swimDate, seasonOf, seasonLabel, sportAge } from '../lib/dates';
+import { todayISO, swimDate, seasonOf, seasonLabel } from '../lib/dates';
 import { formatTime } from '../lib/time';
 import type { Course, Gender, Stroke, Swim, Swimmer } from '../store/types';
 import { findResultsNow } from './autoResults';
@@ -16,7 +16,8 @@ import { deName, queName } from '../lib/text';
 import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
-import { levelStatus } from '../lib/levels';
+import { levelStatus, officialLevelBests } from '../lib/levels';
+import { ageAt } from '../lib/clubRecords';
 
 /**
  * Meilleurs temps du nageur choisi (Nageur › « Tout voir ») : par bassin, à vie ou de la saison, nage par nage.
@@ -48,6 +49,9 @@ export function Records() {
     }
     return map;
   }, [data.swims, swimmer, course, include, scope, season]);
+
+  // Niveaux FFBN : meilleur temps de l'année en compétition (règle de la page Niveaux), pas le record à vie
+  const levelBests = useMemo(() => (swimmer ? officialLevelBests(data.swims, swimmer.id, levelYear()) : new Map<string, Swim>()), [data.swims, swimmer]);
 
   // Compteurs pour les onglets de bassin
   const courseCounts = useMemo(() => {
@@ -129,7 +133,7 @@ export function Records() {
                               <div className="row-title">
                                 {eventLabel(d, st.id)}
                                 {(() => {
-                                  const lv = levelStatus(swimmer, course, d, st.id, levelYear(), s.timeCs)?.reached;
+                                  const lv = levelStatus(swimmer, course, d, st.id, levelYear(), levelBests.get(fullEventKey(course, d, st.id))?.timeCs)?.reached;
                                   return lv ? <> <LevelChip level={lv} /></> : null;
                                 })()}
                               </div>
@@ -227,7 +231,8 @@ export function Rankings() {
       if (sw.former && !withFormer) continue;
       if (gender !== 'all' && sw.gender !== gender) continue;
       if (sameYear && selected?.birthYear && sw.birthYear !== selected.birthYear) continue;
-      if (club && group !== 'all' && sw.group !== group) continue;
+      // Les anciens n'ont plus de groupe : demandés, ils restent visibles quel que soit le groupe choisi
+      if (club && group !== 'all' && !sw.former && sw.group !== group) continue;
       const best = bestOf.get(sw.id);
       if (best) rows.push({ swimmer: sw, best });
     }
@@ -312,12 +317,14 @@ export function Rankings() {
           </div>
         ) : (
           <div className="list">
-            {ranking.map((r, i) => {
-              const age = sportAge(r.swimmer.birthYear);
+            {ranking.map((r) => {
+              // Âge le jour de la course ; ex æquo : même place
+              const age = ageAt(r.best, r.swimmer);
+              const rank = 1 + ranking.filter((x) => x.best.timeCs! < r.best.timeCs!).length;
               return (
                 <button key={r.swimmer.id} className="row rank-row" onClick={() => navigate(`/event/${r.swimmer.id}/${course}/${dist}/${stroke}`)}>
-                  <span style={{ width: 28, textAlign: 'center', fontWeight: 700, fontSize: i < 3 ? 22 : 16 }} className="tnum">
-                    {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}
+                  <span style={{ width: 28, textAlign: 'center', fontWeight: 700, fontSize: rank <= 3 ? 22 : 16 }} className="tnum">
+                    {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank}
                   </span>
                   <Avatar swimmer={r.swimmer} size={38} />
                   <div className="row-body">
@@ -337,7 +344,7 @@ export function Rankings() {
                   </div>
                   <div className="row-end" style={{ flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                     <span className="time-big">{formatTime(r.best.timeCs)}</span>
-                    {i > 0 && leader != null && <span className="small muted tnum">+{formatTime(r.best.timeCs! - leader)}</span>}
+                    {rank > 1 && leader != null && <span className="small muted tnum">+{formatTime(r.best.timeCs! - leader)}</span>}
                   </div>
                 </button>
               );

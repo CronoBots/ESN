@@ -1,3 +1,4 @@
+import { fetchSoon } from '../lib/net';
 import { queName } from '../lib/text';
 import { useEffect, useMemo, useState } from 'react';
 import type { Course, Stroke, Swim, Swimmer } from '../store/types';
@@ -45,7 +46,7 @@ const CLOSE_GAP = 0.1;
 let loading: Promise<QualifyingData | null> | null = null;
 
 function loadQualifying(): Promise<QualifyingData | null> {
-  loading ??= fetch(QUALIFYING_URL, { cache: 'no-cache' })
+  loading ??= fetchSoon(QUALIFYING_URL, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))
     .then((json) => (json ? parseQualifying(json) : null))
     .catch(() => null);

@@ -49,7 +49,8 @@ export function openTraining(it: AgendaItem, cal: ClubCalendar) {
 
 function StageSheet({ st, cal, close }: { st: ClubStage; cal: ClubCalendar; close: () => void }) {
   const today = todayISO();
-  const ongoing = st.start <= today;
+  const over = (st.end ?? st.start) < today;
+  const ongoing = st.start <= today && !over;
   return (
     <SheetLayout title="Stage du club" onCancel={close} cancelLabel="Fermer">
       <div className="club-event">
@@ -61,7 +62,7 @@ function StageSheet({ st, cal, close }: { st: ClubStage; cal: ClubCalendar; clos
           </div>
         </div>
         <div className="tl-badges">
-          <span className="badge first">{ongoing ? 'En cours' : capitalize(relativeDay(st.start, today))}</span>
+          <span className="badge first">{over ? 'Terminé' : ongoing ? 'En cours' : capitalize(relativeDay(st.start, today))}</span>
           {st.groups.length > 0 && <GroupsBadge groups={st.groups} names={cal.groupNames} />}
         </div>
         {st.note && (
