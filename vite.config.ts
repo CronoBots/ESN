@@ -33,7 +33,8 @@ function serviceWorkerPlugin(): Plugin {
         // pdf.js (≈ 1,9 Mo) : chargé seulement quand une compétition ne publie que des PDF, puis mis en cache.
         // Polices .woff : doublons des .woff2 (lus par tous les navigateurs actuels).
         // Données du club (data/) : lues par l'application quand elles changent, pas à chaque mise à jour du code.
-        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !/^assets\/pdf/.test(f) && !/\.woff$/.test(f) && !/^data\//.test(f))
+        // Grandes icônes (316 Ko) : lues par le téléphone à l'installation, jamais par l'application.
+        .filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !/^icons\/.*-512\.png$/.test(f) && !/^assets\/pdf/.test(f) && !/\.woff$/.test(f) && !/^data\//.test(f))
         .map((f) => (f === './' ? f : `./${f}`));
       const hash = createHash('sha256');
       for (const [name, chunk] of Object.entries(bundle)) {

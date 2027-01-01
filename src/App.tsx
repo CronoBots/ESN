@@ -225,6 +225,8 @@ export function App() {
       void import('./screens/EventDetail');
       void import('./screens/Progression');
       void import('./screens/Settings');
+      void import('./screens/SwimDetail');
+      void import('./screens/Poolside');
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const timer = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 4000 }) : load()), 1500);

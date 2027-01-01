@@ -31,8 +31,10 @@ class FakeCache {
   async keys() {
     return [...this.entries.keys()].map((url) => ({ url }));
   }
-  async addAll(list: string[]) {
-    for (const f of list) this.entries.set(href(f), new Response(`précache ${f}`));
+  added: string[] = [];
+  async add(r: Req | string) {
+    this.added.push(href(r));
+    this.entries.set(href(r), new Response(`précache ${href(r)}`));
   }
 }
 
@@ -60,7 +62,7 @@ class FakeCaches {
 type Net = (r: Req | string, init?: RequestInit) => Promise<Response>;
 
 /** Charge une version du service worker (comme le fait vite.config.ts au build). */
-function loadSw(version: string, store: FakeCaches, net: { fetch: Net }) {
+function loadSw(version: string, store: FakeCaches, net: { fetch: Net }, files = ['./']) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const self = {
     location: new URL('sw.js', BASE),
@@ -68,7 +70,7 @@ function loadSw(version: string, store: FakeCaches, net: { fetch: Net }) {
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
-  const source = template.replace('__CACHE_VERSION__', version).replace('__PRECACHE_FILES__', JSON.stringify(['./']));
+  const source = template.replace('__CACHE_VERSION__', version).replace('__PRECACHE_FILES__', JSON.stringify(files));
   new Function('self', 'caches', 'fetch', source)(self, store, (r: Req | string, init?: RequestInit) => net.fetch(r, init));
   const lifecycle = async (type: 'install' | 'activate') => {
     const waits: Promise<unknown>[] = [];
@@ -119,6 +121,21 @@ describe('service worker', () => {
     net.fetch = offline;
     const r2 = await v2.request('data/club-calendar.json').response;
     expect(r2 && (await r2.text())).toBe('{"club":"Club Fictif"}');
+  });
+
+  it('mise à jour : seuls les fichiers changés sont téléchargés, la page et les icônes toujours revérifiées', async () => {
+    const store = new FakeCaches();
+    const net = { fetch: offline };
+    const v1 = loadSw('v1', store, net, ['./', './icons/icon-192.png', './assets/a-111.js', './assets/b-111.js']);
+    await v1.lifecycle('install');
+    await v1.lifecycle('activate');
+    const v2 = loadSw('v2', store, net, ['./', './icons/icon-192.png', './assets/a-111.js', './assets/b-222.js']);
+    await v2.lifecycle('install');
+    const cache = await store.open('nageo-v2');
+    expect(cache.added.map((u) => u.replace(BASE, './')).sort()).toEqual(['./', './assets/b-222.js', './icons/icon-192.png']);
+    await v2.lifecycle('activate');
+    // Le fichier repris reste disponible hors connexion, une fois l'ancienne version effacée
+    expect(await (await v2.request('assets/a-111.js').response)!.text()).toContain('a-111.js');
   });
 
   it('manifeste (identité de l’application installée) relu sur le réseau, copie seulement hors connexion', async () => {

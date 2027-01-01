@@ -11,9 +11,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      // Fichiers relus sur le serveur, pas dans la copie du navigateur (gardée 10 minutes) : une nouvelle version
-      // ne doit pas garder l'ancien manifeste ni l'ancienne icône
-      .then((cache) => cache.addAll(PRECACHE.map((u) => new Request(new URL(u, self.location).href, { cache: 'reload' }))))
+      // Seulement ce qui a changé : un fichier de assets/ porte l'empreinte de son contenu, celui de la version
+      // précédente est donc repris tel quel. Les autres (page, manifeste, icônes) sont revérifiés sur le serveur, pas
+      // dans la copie du navigateur (gardée 10 minutes). Un seul échec annule l'installation : l'ancienne version reste.
+      .then((cache) =>
+        Promise.all(
+          PRECACHE.map(async (u) => {
+            const url = new URL(u, self.location).href;
+            const hashed = u.startsWith('./assets/');
+            const have = hashed ? await caches.match(url) : undefined;
+            return have ? cache.put(url, have) : cache.add(new Request(url, { cache: hashed ? 'reload' : 'no-cache' }));
+          }),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
