@@ -1,19 +1,18 @@
 {
- "updated": "2026-11-25",
+ "updated": "2027-01-01",
  "championships": [
   {
-   "id": "obk-25-2026",
+   "id": "obk-25-2027",
    "name": "Championnats de Belgique Open",
    "course": "SCM",
-   "place": "Sint-Niklaas",
-   "start": "2026-12-18",
-   "end": "2026-12-20",
-   "until": "2026-12-20",
-   "edition": 2026,
+   "start": "2027-12-18",
+   "end": "2027-12-20",
+   "until": "2027-12-20",
+   "edition": 2027,
    "limitsEdition": 2026,
    "window": {
-    "from": "2025-01-01",
-    "to": "2026-11-29"
+    "from": "2026-01-01",
+    "to": "2027-11-29"
    },
    "accepts": [
     "SCM",
