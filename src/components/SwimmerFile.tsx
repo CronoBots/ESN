@@ -104,7 +104,10 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
   const held = useMemo(() => (swimmer.member ? clubRecordsHeld(data.swims, data.swimmers, swimmer, data.officialRecords) : []), [data.swims, data.swimmers, swimmer, data.officialRecords]);
   const seasons = useMemo(() => seasonsSummary(mine, swimmer, pbFlags), [mine, swimmer, pbFlags]);
   const ranks = useMemo(() => topRanks(data.rankings, id), [data.rankings, id]);
-  const { reached } = useLevelGoals(swimmer, mine);
+  const levelGoals = useLevelGoals(swimmer, mine);
+  // Début d'année : les niveaux de l'année précédente, avec leur année, jusqu'au premier niveau de la nouvelle
+  const levelsNow = LEVELS.some((l) => levelGoals.reached[l]);
+  const reached = levelsNow ? levelGoals.reached : levelGoals.reachedBefore;
   const levelTotal = LEVELS.reduce((a, l) => a + reached[l], 0);
 
   // Comme la liste ouverte par « Toutes les courses » : temps, forfaits et abandons (sans le programme à venir)
@@ -256,7 +259,7 @@ export function SwimmerFile({ swimmer, home, afterHero, children }: { swimmer: S
       key: 'levels',
       kind: 'level',
       icon: 'target',
-      title: `${levelTotal}${NB}niveau${levelTotal > 1 ? 'x' : ''} FFBN`,
+      title: `${levelTotal}${NB}niveau${levelTotal > 1 ? 'x' : ''} FFBN${levelsNow ? '' : ` en${NB}${levelGoals.year - 1}`}`,
       detail: [...LEVELS]
         .reverse()
         .filter((l) => reached[l])

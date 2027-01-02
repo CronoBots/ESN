@@ -26,11 +26,22 @@ export function officialLevelBests(swims: Swim[], swimmerId: string, year: numbe
   return personalBests(yearSwims, swimmerId, false);
 }
 
+/**
+ * Épreuves pas encore nagées dans l'année : meilleur temps de l'année précédente, point de départ vers les
+ * nouveaux temps à réaliser. Il ne donne jamais un niveau de l'année (à refaire chaque année).
+ */
+export function previousLevelBests(swims: Swim[], swimmerId: string, year: number): Map<string, Swim> {
+  const now = officialLevelBests(swims, swimmerId, year);
+  return new Map([...officialLevelBests(swims, swimmerId, year - 1)].filter(([key]) => !now.has(key)));
+}
+
 export interface LevelTime {
   level: Level;
   cs: number;
   /** Atteint avec le temps donné. */
   reached: boolean;
+  /** Temps déjà réussi l'année précédente, à refaire cette année. */
+  before?: boolean;
   /** Temps encore à gagner (centièmes) quand le niveau n'est pas atteint. */
   gapCs?: number;
 }
@@ -66,6 +77,8 @@ export function levelStatus(
   stroke: Stroke,
   year: number,
   bestCs?: number | null,
+  /** Meilleur temps de l'année précédente, lu seulement sans temps dans l'année. */
+  previousCs?: number | null,
 ): LevelStatus | null {
   if (!sw.birthYear || !gridCovers(year)) return null;
   const age = year - sw.birthYear;
@@ -77,11 +90,13 @@ export function levelStatus(
     const cs = FFBN_GRID[sw.gender][level][course]?.[key]?.[i];
     if (!cs) continue;
     const reached = bestCs != null && bestCs <= cs;
-    levels.push({ level, cs, reached, gapCs: reached || bestCs == null ? undefined : bestCs - cs });
+    const from = bestCs ?? previousCs;
+    const before = bestCs == null && previousCs != null && previousCs <= cs;
+    levels.push({ level, cs, reached, ...(before ? { before } : {}), gapCs: reached || before || from == null ? undefined : from - cs });
   }
   if (!levels.length) return null;
   const reached = [...levels].reverse().find((l) => l.reached)?.level;
-  const next = levels.find((l) => !l.reached);
+  const next = levels.find((l) => !l.reached && !l.before);
   return { gender: sw.gender, age, year, levels, reached, next };
 }
 

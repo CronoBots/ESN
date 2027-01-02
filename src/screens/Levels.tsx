@@ -4,7 +4,7 @@ import { swimsOf, useSelectedSwimmer } from '../store/hooks';
 import { Empty, NavBar, Section, Segmented } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { LevelChip, gapLabel, levelYear, useLevelGoals } from '../components/Levels';
-import { gridLabel, levelStatus, LEVELS, officialLevelBests, type Level, type LevelStatus } from '../lib/levels';
+import { gridLabel, levelStatus, LEVELS, officialLevelBests, previousLevelBests, type Level, type LevelStatus } from '../lib/levels';
 import { FFBN_GRID_URL } from '../lib/ffbnGrid';
 import { COURSES, STROKES, distancesFor, eventLabel, fullEventKey } from '../lib/events';
 import { formatTime } from '../lib/time';
@@ -18,6 +18,8 @@ interface Row {
   stroke: Stroke;
   /** Meilleur temps de l'année ; absent : épreuve pas encore nagée, temps à viser seulement. */
   bestCs?: number;
+  /** Pas encore nagée cette année : meilleur temps de l'année précédente. */
+  previousCs?: number;
   status: LevelStatus;
 }
 
@@ -38,6 +40,14 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
       </span>
     );
   }
+  if (l.before) {
+    return (
+      <span className="lv-cell later before" aria-label={`${level} : ${formatTime(l.cs)}, déjà nagé plus vite en ${status.year - 1}, à refaire en ${status.year}`}>
+        <b>{formatTime(l.cs)}</b>
+        <small>fait en {status.year - 1}</small>
+      </span>
+    );
+  }
   if (status.next?.level === level && l.gapCs != null) {
     return (
       <span className={`lv-cell next lvl-${level.toLowerCase()}`} aria-label={`${level} : encore ${gapLabel(l.gapCs)} à gagner (${formatTime(l.cs)})`}>
@@ -47,7 +57,7 @@ function LevelCell({ status, level }: { status: LevelStatus; level: Level }) {
     );
   }
   return (
-    <span className={`lv-cell later${status.levels[0].gapCs == null && !status.reached ? ' aim' : ''}`} aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
+    <span className={`lv-cell later${status.levels[0].gapCs == null && !status.levels[0].before && !status.reached ? ' aim' : ''}`} aria-label={`${level} : ${formatTime(l.cs)} à réaliser`}>
       {formatTime(l.cs)}
     </span>
   );
@@ -61,26 +71,31 @@ export function LevelsScreen() {
   const data = useData();
   const swimmer = useSelectedSwimmer();
   const mine = swimsOf(data.swims, swimmer?.id);
-  const { reached } = useLevelGoals(swimmer, mine);
+  const { reached, reachedBefore } = useLevelGoals(swimmer, mine);
   const year = levelYear();
 
   const rowsBy = useMemo(() => {
     const out: Record<Course, Row[]> = { SCM: [], LCM: [] };
     if (!swimmer) return out;
     const bests = officialLevelBests(mine, swimmer.id, year);
+    const before = previousLevelBests(mine, swimmer.id, year);
     for (const c of COURSES)
       for (const st of STROKES)
         for (const d of distancesFor(st.id, c.id)) {
           const best = bests.get(fullEventKey(c.id, d, st.id));
-          const status = levelStatus(swimmer, c.id, d, st.id, year, best?.timeCs);
-          if (status) out[c.id].push({ distance: d, stroke: st.id, bestCs: best?.timeCs ?? undefined, status });
+          const previousCs = before.get(fullEventKey(c.id, d, st.id))?.timeCs ?? undefined;
+          const status = levelStatus(swimmer, c.id, d, st.id, year, best?.timeCs, previousCs);
+          if (status) out[c.id].push({ distance: d, stroke: st.id, bestCs: best?.timeCs ?? undefined, previousCs, status });
         }
     return out;
   }, [mine, swimmer, year]);
 
   /** Épreuves nagées cette année dans un bassin. */
   const swum = (c: Course) => rowsBy[c].filter((r) => r.bestCs != null).length;
-  const [course, setCourse] = useState<Course>(() => (swum('SCM') >= swum('LCM') ? 'SCM' : 'LCM'));
+  const [course, setCourse] = useState<Course>(() => {
+    const known = (c: Course) => rowsBy[c].filter((r) => r.bestCs != null || r.previousCs != null).length;
+    return known('SCM') >= known('LCM') ? 'SCM' : 'LCM';
+  });
   const wide = useWide();
   if (!swimmer) return <Empty level={2} icon="person" title="Aucun nageur suivi" />;
 
@@ -125,7 +140,7 @@ export function LevelsScreen() {
                 <button key={`${r.distance}-${r.stroke}`} className="lv-row" onClick={() => navigate(`/event/${swimmer.id}/${c}/${r.distance}/${r.stroke}`)}>
                   <span className="lv-event">
                     <span className="lv-name">{eventLabel(r.distance, r.stroke)}</span>
-                    <span className="lv-best">{r.bestCs != null ? `${formatTime(r.bestCs)} en ${year}` : `pas encore nagé en ${year}`}</span>
+                    <span className="lv-best">{r.bestCs != null ? `${formatTime(r.bestCs)} en ${year}` : r.previousCs != null ? `${formatTime(r.previousCs)} en ${year - 1}` : `pas encore nagé en ${year}`}</span>
                   </span>
                   {columns.map((l) => (
                     <LevelCell key={l} status={r.status} level={l} />
@@ -141,7 +156,9 @@ export function LevelsScreen() {
   // Ordinateur : les deux bassins côte à côte quand chacun a des épreuves (plus de bouton pour passer de l'un à l'autre)
   const bothPools = wide && rowsBy.SCM.length > 0 && rowsBy.LCM.length > 0;
 
+  const beforeText = LEVELS.filter((l) => reachedBefore[l]).map((l) => `${reachedBefore[l]}\u00a0${l}`).join(' · ');
   const summary = (
+    <>
     <div className="lv-summary" role="list" aria-label="Épreuves par plus haut niveau atteint">
       {LEVELS.map((l) => {
         // Requin : seulement dès 13 ans ; avant, pas de « 0 » décourageant
@@ -155,6 +172,12 @@ export function LevelsScreen() {
         );
       })}
     </div>
+    {beforeText && (
+      <p className="lv-note">
+        En {year - 1} : {beforeText}. Les niveaux se refont chaque année, avec les temps du nouvel âge.
+      </p>
+    )}
+    </>
   );
   const poolSwitch = (
     <div style={{ marginTop: 14 }}>
@@ -181,7 +204,7 @@ export function LevelsScreen() {
         <span className="muted">2:33.66 temps à viser</span>
       </div>
       <div className="section-foot">
-        Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au meilleur temps de {year} en compétition. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
+        Temps de référence de la fédération francophone (grille 2026-2028) des {age != null ? gridLabel(swimmer.gender, age) : swimmer.gender === 'F' ? 'filles' : 'garçons'} en {year}, comparés au meilleur temps de {year} en compétition, ou à celui de {year - 1} tant que l’épreuve n’a pas été nagée. Requin : bassin de 50&nbsp;m, dès 13 ans. {byPointer('Cliquez sur', 'Touchez')} une épreuve pour sa courbe.{' '}
         <a href={FFBN_GRID_URL} target="_blank" rel="noreferrer">
           Voir la grille
         </a>

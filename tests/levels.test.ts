@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelStatus, officialLevelBests, relativeGap } from '../src/lib/levels';
+import { levelStatus, officialLevelBests, previousLevelBests, relativeGap } from '../src/lib/levels';
 import { FFBN_GRID } from '../src/lib/ffbnGrid';
 
 // Valeurs lues dans la grille FFBN du 29/01/2026 (Messieurs, Trident, 25 m : 100 m libre 11 ans = 1:06,21)
@@ -34,6 +34,24 @@ describe('niveaux FFBN', () => {
     expect(relativeGap(s)).toBeCloseTo((mistral - 50 - trident) / trident);
     // L'année suivante, il a 12 ans : la grille des 12 ans s'applique
     expect(levelStatus(boy, 'SCM', 100, 'FREE', 2027)!.levels[0].cs).toBe(FFBN_GRID.M.Mistral.SCM!['100-FREE'][4]);
+  });
+
+  it('début d’année : le temps de l’année passée sert de point de départ, sans donner le niveau', () => {
+    const boy = { gender: 'M' as const, birthYear: 2015 }; // 12 ans en 2027
+    const [mistral, trident] = (['Mistral', 'Trident'] as const).map((l) => FFBN_GRID.M[l].SCM!['100-FREE'][12 - 8]);
+    const s = levelStatus(boy, 'SCM', 100, 'FREE', 2027, null, mistral - 10)!;
+    expect(s.reached).toBeUndefined();
+    expect(s.levels[0]).toMatchObject({ level: 'Mistral', before: true, reached: false });
+    expect(s.next).toMatchObject({ level: 'Trident', gapCs: mistral - 10 - trident });
+    // Dès le premier temps de l'année, lui seul compte
+    const now = levelStatus(boy, 'SCM', 100, 'FREE', 2027, mistral + 20, mistral - 10)!;
+    expect(now.reached).toBeUndefined();
+    expect(now.next).toMatchObject({ level: 'Mistral', gapCs: 20 });
+    expect(now.levels[0].before).toBeUndefined();
+
+    const swim = (id: string, date: string, distance: number, timeCs: number) => ({ id, swimmerId: 'n1', context: 'competition' as const, date, distance, stroke: 'FREE' as const, course: 'SCM' as const, timeCs, status: 'OK' as const, round: 'TIM' as const, source: 'swimrankings' as const, createdAt: 0, updatedAt: 0 });
+    const swims = [swim('a', '2025-05-01', 100, 6000), swim('b', '2026-05-01', 100, 6500), swim('c', '2026-05-01', 200, 14000), swim('d', '2027-01-10', 200, 14100)];
+    expect([...previousLevelBests(swims, 'n1', 2027).values()].map((x) => x.id)).toEqual(['b']);
   });
 
   it('égaler le temps suffit ; tous les niveaux atteints : plus de prochain', () => {

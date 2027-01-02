@@ -17,7 +17,7 @@ import type { Course, Stroke } from '../store/types';
 import { findResultsNow } from './autoResults';
 import { addCompare, openComparePicker, type CompareCandidate } from '../components/ComparePicker';
 import { LevelLadder, levelYear } from '../components/Levels';
-import { levelStatus, officialLevelBests } from '../lib/levels';
+import { levelStatus, officialLevelBests, previousLevelBests } from '../lib/levels';
 import { QualifyingSection } from '../components/Qualifying';
 import { NationalRankSection } from '../components/NationalRanks';
 
@@ -99,7 +99,8 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
   const best = stats.best;
   // Niveaux FFBN de l'âge atteint cette année : meilleur temps de l'année en compétition (règle de la page Niveaux)
   const levelBest = officialLevelBests(history, swimmerId, levelYear()).get(fullEventKey(course, distance, stroke));
-  const levels = levelStatus(swimmer, course, distance, stroke, levelYear(), levelBest?.timeCs);
+  const levelPrevious = previousLevelBests(history, swimmerId, levelYear()).get(fullEventKey(course, distance, stroke))?.timeCs;
+  const levels = levelStatus(swimmer, course, distance, stroke, levelYear(), levelBest?.timeCs, levelPrevious);
   const bestPts = best ? pointsFor(best, swimmer) : null;
   const otherCourse: Course = course === 'SCM' ? 'LCM' : 'SCM';
   const otherValid = isValidEvent(distance, stroke, otherCourse);
@@ -133,7 +134,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
         </div>
 
         {/* Épreuve pas encore nagée : les temps à viser quand même */}
-        {valid.length === 0 && levels && <LevelLadder status={levels} course={course} />}
+        {valid.length === 0 && levels && <LevelLadder status={levels} course={course} previousCs={levelPrevious} />}
         {valid.length === 0 ? (
           <div className="card" style={{ marginTop: 16 }}>
             <Empty
@@ -336,7 +337,7 @@ export function EventDetail({ swimmerId, course, distance, stroke }: { swimmerId
             </Section>
 
             {/* Objectifs : niveaux FFBN, puis temps limites des championnats */}
-            {levels && <LevelLadder status={levels} course={course} />}
+            {levels && <LevelLadder status={levels} course={course} previousCs={levelPrevious} />}
 
             <QualifyingSection swimmer={swimmer} swims={data.swims} course={course} distance={distance} stroke={stroke} />
 

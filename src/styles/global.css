@@ -1800,6 +1800,13 @@ a.row:active {
   font-weight: 700;
 }
 
+.lv-cell.before b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lv-cell.before small,
 .lv-cell.next small {
   color: var(--text-2);
   font-size: 11px;

@@ -16,7 +16,7 @@ import { deName, queName } from '../lib/text';
 import { groupName } from './Club';
 import { LevelChip, levelYear } from '../components/Levels';
 import { latestRankText, ranksFor } from '../lib/rankings';
-import { levelStatus, officialLevelBests } from '../lib/levels';
+import { levelStatus, officialLevelBests, previousLevelBests } from '../lib/levels';
 import { ageAt } from '../lib/clubRecords';
 
 /**
@@ -52,6 +52,8 @@ export function Records() {
 
   // Niveaux FFBN : meilleur temps de l'année en compétition (règle de la page Niveaux), pas le record à vie
   const levelBests = useMemo(() => (swimmer ? officialLevelBests(data.swims, swimmer.id, levelYear()) : new Map<string, Swim>()), [data.swims, swimmer]);
+  // Épreuve pas encore nagée cette année : le niveau de l'année précédente, affiché avec son année
+  const levelsBefore = useMemo(() => (swimmer ? previousLevelBests(data.swims, swimmer.id, levelYear()) : new Map<string, Swim>()), [data.swims, swimmer]);
 
   // Compteurs pour les onglets de bassin
   const courseCounts = useMemo(() => {
@@ -134,7 +136,10 @@ export function Records() {
                                 {eventLabel(d, st.id)}
                                 {(() => {
                                   const lv = levelStatus(swimmer, course, d, st.id, levelYear(), levelBests.get(fullEventKey(course, d, st.id))?.timeCs)?.reached;
-                                  return lv ? <> <LevelChip level={lv} /></> : null;
+                                  if (lv) return <> <LevelChip level={lv} /></>;
+                                  const old = levelsBefore.get(fullEventKey(course, d, st.id));
+                                  const was = old && levelStatus(swimmer, course, d, st.id, levelYear() - 1, old.timeCs)?.reached;
+                                  return was ? <> <LevelChip level={was} year={levelYear() - 1} /></> : null;
                                 })()}
                               </div>
                               <div className="row-sub">
